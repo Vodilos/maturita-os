@@ -6,11 +6,7 @@
 (function (root) {
   'use strict';
 
-  var SKOLA = 'Střední škola André Citroëna Boskovice';
   var PREDMET = 'Operační systémy';
-  var TRIDA = 'IT4';
-  var ROK = '2026/2027';
-  var DOTACE = '15 min (příprava 15 min + projev 15 min)';
   var EN = '\u2013';   // –
   var MID = '\u00B7';  // ·
   var BUL = '\u2022';  // •
@@ -24,11 +20,8 @@
   var C_CODE_FG = '0F172A';
   var C_CODE_BG = 'F1F5F9';
   var C_TINT = 'F8FAFC';
-  var C_META_LBL = 'F1F5F9';
   var C_BORDER = 'CBD5E1';
   var C_H1_RULE = 'D8E2EF';
-  var C_ROW_LINE = 'E2E8F0';
-  var C_WHITE = 'FFFFFF';
 
   // ---------- obecné pomocné funkce ----------
   function str(v) { return v == null ? '' : String(v); }
@@ -37,58 +30,20 @@
     if (!Array.isArray(v)) v = [v];
     return v.map(str).filter(function (s) { return s.trim() !== ''; });
   }
-  function num(v) {
-    var n = typeof v === 'number' ? v : parseFloat(str(v).replace(',', '.'));
-    return isFinite(n) && n > 0 ? n : 0;
-  }
-  function fmtTime(min) {
-    var total = Math.round(min * 60);
-    var m = Math.floor(total / 60), s = total % 60;
-    return m + ':' + (s < 10 ? '0' : '') + s;
-  }
-  function fmtMin(min) {
-    var v = Math.round(min * 10) / 10;
-    return String(v).replace('.', ',') + ' min';
-  }
   function pad2(id) {
     var s = str(id).trim();
     return /^\d+$/.test(s) && s.length < 2 ? '0' + s : s;
-  }
-  function pluralBlocks(count) {
-    if (count === 1) return '1 blok';
-    if (count >= 2 && count <= 4) return count + ' bloky';
-    return count + ' bloků';
-  }
-  function rep(ch, count) {
-    return count > 0 ? new Array(count + 1).join(ch) : '';
-  }
-  function padRight(s, w) {
-    s = str(s);
-    return s.length >= w ? s : s + rep(' ', w - s.length);
-  }
-  function padLeft(s, w) {
-    s = str(s);
-    return s.length >= w ? s : rep(' ', w - s.length) + s;
   }
 
   // ---------- normalizace vstupu ----------
   function norm(q) {
     q = q || {};
-    var t = 0;
     var bloky = (Array.isArray(q.bloky) ? q.bloky : []).filter(Boolean).map(function (b) {
-      var m = num(b.minuty);
-      var o = {
+      return {
         nadpis: str(b.nadpis).trim(),
-        minuty: m,
         body: arr(b.body),
-        priklady: arr(b.priklady),
-        cas: ''
+        priklady: arr(b.priklady)
       };
-      if (m > 0) {
-        o.cas = fmtTime(t) + EN + fmtTime(t + m);
-        t += m;
-      }
-      return o;
     });
     var id = pad2(q.id);
     return {
@@ -96,7 +51,6 @@
       skupina: str(q.skupina).trim(),
       nazev: str(q.nazev).trim(),
       bloky: bloky,
-      totalMinutes: Math.round(t * 100) / 100,
       doplnujici: arr(q.doplnujici),
       poznamky: str(q.poznamky).replace(/\r\n?/g, '\n')
     };
@@ -110,7 +64,7 @@
     return PREDMET + ' ' + MID + ' Maturitní otázka' + (n.id ? ' č. ' + n.id.replace(/^0+(?=\d)/, '') : '');
   }
   function blockHeading(b) {
-    return b.cas ? b.cas + ' ' + MID + ' ' + (b.nadpis || 'Blok') : (b.nadpis || 'Blok');
+    return b.nadpis || 'Blok';
   }
 
   // ---------- inline formátování (`code` + tučný úvod před `: `) ----------
@@ -210,167 +164,69 @@
     return name + '.' + ext;
   }
 
-  // ---------- TXT ----------
-  function wrapLine(line, maxW, hardBreak) {
-    line = str(line);
-    if (line === '') return [''];
-    if (line.length <= maxW) return [line];
-    var words = line.split(/(\s+)/);
-    var out = [];
-    var cur = '';
-    for (var i = 0; i < words.length; i++) {
-      var tok = words[i];
-      if (!tok) continue;
-      if (/^\s+$/.test(tok)) {
-        if (cur && cur.length + 1 <= maxW) cur += ' ';
-        continue;
-      }
-      if (tok.length > maxW && hardBreak) {
-        if (cur) { out.push(cur.replace(/\s+$/, '')); cur = ''; }
-        while (tok.length > maxW) {
-          out.push(tok.slice(0, maxW));
-          tok = tok.slice(maxW);
-        }
-        cur = tok;
-      } else if (!cur) {
-        cur = tok;
-      } else if (cur.length + tok.length <= maxW) {
-        cur += tok;
-      } else {
-        out.push(cur.replace(/\s+$/, ''));
-        cur = tok;
-      }
-    }
-    if (cur || !out.length) out.push(cur.replace(/\s+$/, ''));
-    return out;
+  // ---------- TXT (čistý Markdown pro Poznámkový blok ve Windows 11) ----------
+  function mdInline(s) {
+    return parseBackticks(s).map(function (seg) {
+      if (!seg.code) return seg.text;
+      if (seg.text.indexOf('*') !== -1) return seg.text;
+      var m = /^(\s*)(.*?)(\s*)$/.exec(seg.text);
+      if (!m || !m[2]) return seg.text;
+      return m[1] + '*' + m[2] + '*' + m[3];
+    }).join('');
   }
 
-  function wrapPrefixed(text, width, firstPrefix, nextPrefix, hardBreak) {
-    var firstW = Math.max(12, width - firstPrefix.length);
-    var nextW = Math.max(12, width - nextPrefix.length);
-    var out = [];
-    var paras = str(text).split('\n');
-    var firstPara = true;
-    paras.forEach(function (p) {
-      var clean = p.trim();
-      if (!clean) {
-        out.push(firstPara ? firstPrefix.replace(/\s+$/, '') : '');
-        firstPara = false;
-        return;
+  function mdLine(text, allowLeadIn) {
+    var clean = str(text).replace(/\s*\r?\n\s*/g, ' ').trim();
+    if (allowLeadIn) {
+      var split = splitLeadIn(clean);
+      if (split) {
+        var cleanLead = stripBackticks(split.lead);
+        return '**' + cleanLead + '**' + mdInline(split.rest);
       }
-      var lines = wrapLine(clean, firstPara ? firstW : nextW, hardBreak);
-      lines.forEach(function (ln, li) {
-        if (firstPara && li === 0) {
-          out.push(firstPrefix + ln);
-        } else {
-          out.push(nextPrefix + ln);
-        }
-      });
-      firstPara = false;
-    });
-    return out;
+    }
+    return mdInline(clean);
   }
 
   function toTxt(q) {
     var n = norm(q), L = [];
-    var W = 78;
-    var BOX_INNER = W - 4; // 74 znaků uvnitř '║ ' ... ' ║'
 
-    function pushBoxLines(text, hard) {
-      str(text).split('\n').forEach(function (ln) {
-        wrapLine(ln, BOX_INNER, hard).forEach(function (wl) {
-          L.push('║ ' + padRight(wl, BOX_INNER) + ' ║');
-        });
-      });
-    }
-
-    // Rámečková hlavička dokumentu
-    L.push('╔' + rep('═', W - 2) + '╗');
-    pushBoxLines(title(n), true);
-    L.push('╠' + rep('═', W - 2) + '╣');
-    pushBoxLines('Škola:   ' + SKOLA, true);
-    pushBoxLines('Předmět: ' + PREDMET + '  ' + MID + '  Třída: ' + TRIDA + ' (' + ROK + ')', true);
-    pushBoxLines('Skupina: ' + (n.skupina || '—'), true);
-    pushBoxLines('Dotace:  ' + DOTACE, true);
-    L.push('╚' + rep('═', W - 2) + '╝');
+    L.push('# ' + title(n));
     L.push('');
 
-    // Přehled časového rozvržení (zarovnaná tabulka)
-    var schedTitle = 'Přehled časového rozvržení (15 min)';
-    L.push(schedTitle);
-    L.push(rep('=', W));
-    var wNum = 3, wTime = 11, wName = 45, wDur = 8;
-    L.push('  ' + padRight('Č.', wNum) + ' | ' + padRight('Čas', wTime) + ' | ' + padRight('Blok', wName) + ' | ' + padLeft('Délka', wDur));
-    L.push('  ' + rep('-', wNum) + '-+-' + rep('-', wTime) + '-+-' + rep('-', wName) + '-+-' + rep('-', wDur));
-    if (n.bloky.length) {
-      n.bloky.forEach(function (b, idx) {
-        var nameLines = wrapLine(b.nadpis || ('Blok ' + (idx + 1)), wName, true);
-        nameLines.forEach(function (nl, ni) {
-          var cNum = ni === 0 ? padLeft((idx + 1) + '.', wNum) : rep(' ', wNum);
-          var cTime = ni === 0 ? padRight(b.cas || '—', wTime) : rep(' ', wTime);
-          var cDur = ni === 0 ? padLeft(b.minuty > 0 ? fmtMin(b.minuty) : '—', wDur) : rep(' ', wDur);
-          L.push('  ' + cNum + ' | ' + cTime + ' | ' + padRight(nl, wName) + ' | ' + cDur);
-        });
-      });
-    } else {
-      L.push('  ' + rep(' ', wNum) + ' | ' + padRight('—', wTime) + ' | ' + padRight('(Žádné časové bloky)', wName) + ' | ' + padLeft('0 min', wDur));
-    }
-    L.push('  ' + rep('-', wNum) + '-+-' + rep('-', wTime) + '-+-' + rep('-', wName) + '-+-' + rep('-', wDur));
-    var totalCas = n.totalMinutes > 0 ? ('0:00' + EN + fmtTime(n.totalMinutes)) : '—';
-    L.push('  ' + rep(' ', wNum) + ' | ' + padRight(totalCas, wTime) + ' | ' + padRight('Celkem (' + pluralBlocks(n.bloky.length) + ')', wName) + ' | ' + padLeft(fmtMin(n.totalMinutes), wDur));
-    L.push('');
-
-    // Obsahové bloky
     n.bloky.forEach(function (b) {
-      var bh = blockHeading(b);
-      L.push(bh);
-      L.push(rep('-', Math.max(Math.min(bh.length, W), 40)));
-      b.body.forEach(function (x) {
-        wrapPrefixed(stripBackticks(x), W, '  ' + BUL + ' ', '    ', false).forEach(function (ln) {
-          L.push(ln);
+      L.push('## ' + blockHeading(b));
+      if (b.body.length) {
+        L.push('');
+        b.body.forEach(function (x) {
+          L.push('- ' + mdLine(x, true));
         });
-      });
+      }
       if (b.priklady.length) {
         L.push('');
-        L.push('  ' + ARR + ' Příklady:');
+        L.push('### Příklady z praxe');
+        L.push('');
         b.priklady.forEach(function (x) {
-          wrapPrefixed(stripBackticks(x), W, '    ' + EN + ' ', '      ', false).forEach(function (ln) {
-            L.push(ln);
-          });
+          L.push('- ' + mdLine(x, true));
         });
       }
       L.push('');
     });
 
-    // Doplňující otázky zkušební komise
     if (n.doplnujici.length) {
-      L.push('Doplňující otázky zkušební komise');
-      L.push(rep('=', W));
+      L.push('## Doplňující otázky zkušební komise');
+      L.push('');
       n.doplnujici.forEach(function (x, i) {
-        var pref = '  ' + (i + 1) + '. ';
-        wrapPrefixed(stripBackticks(x), W, pref, rep(' ', pref.length), false).forEach(function (ln) {
-          L.push(ln);
-        });
+        L.push((i + 1) + '. ' + mdLine(x, false));
       });
       L.push('');
     }
 
-    // Moje poznámky v rámečku
-    L.push('Moje poznámky');
-    L.push(rep('=', W));
-    L.push('┌' + rep('─', W - 2) + '┐');
-    var noteBody = n.poznamky.replace(/\s+$/, '');
-    if (noteBody.trim()) {
-      noteBody.split('\n').forEach(function (ln) {
-        wrapLine(ln, BOX_INNER, true).forEach(function (wl) {
-          L.push('│ ' + padRight(wl, BOX_INNER) + ' │');
-        });
-      });
-    } else {
-      L.push('│ ' + padRight('(Zatím bez vlastních poznámek)', BOX_INNER) + ' │');
+    if (n.poznamky.trim()) {
+      L.push('## Moje poznámky');
+      L.push('');
+      L.push(n.poznamky.trim());
+      L.push('');
     }
-    L.push('└' + rep('─', W - 2) + '┘');
-    L.push('');
 
     return '\uFEFF' + L.join('\r\n').replace(/\r?\n/g, '\r\n');
   }
@@ -496,144 +352,7 @@
       border: { bottom: { style: d.BorderStyle.SINGLE, size: 12, color: C_ACCENT, space: 6 } }
     }));
 
-    // 2. Hlavičková informační tabulka (metadata)
-    var metaRows = [
-      ['Škola:', SKOLA],
-      ['Předmět:', PREDMET + ' (' + TRIDA + ', ' + ROK + ')'],
-      ['Okruh / skupina:', n.skupina || '—'],
-      ['Časová dotace:', DOTACE]
-    ];
-    var META_W1 = 2400;
-    var META_W2 = CONTENT_W - META_W1; // 7238
-    kids.push(new d.Table({
-      width: { size: CONTENT_W, type: d.WidthType.DXA },
-      layout: d.TableLayoutType.FIXED,
-      columnWidths: [META_W1, META_W2],
-      borders: makeBorders(
-        C_BORDER,
-        6,
-        { style: d.BorderStyle.SINGLE, size: 4, color: C_ROW_LINE },
-        { style: d.BorderStyle.NONE }
-      ),
-      rows: metaRows.map(function (row) {
-        return new d.TableRow({
-          cantSplit: true,
-          children: [
-            new d.TableCell({
-              width: { size: META_W1, type: d.WidthType.DXA },
-              verticalAlign: d.VerticalAlign.CENTER,
-              shading: { type: d.ShadingType.CLEAR, color: 'auto', fill: C_META_LBL },
-              margins: cellMargins(75, 75, 140, 120),
-              children: [new d.Paragraph({
-                spacing: { before: 0, after: 0, line: 240 },
-                children: [new d.TextRun({ text: row[0], bold: true, color: C_NAVY, size: 20 })]
-              })]
-            }),
-            new d.TableCell({
-              width: { size: META_W2, type: d.WidthType.DXA },
-              verticalAlign: d.VerticalAlign.CENTER,
-              shading: { type: d.ShadingType.CLEAR, color: 'auto', fill: C_TINT },
-              margins: cellMargins(75, 75, 140, 140),
-              children: [new d.Paragraph({
-                spacing: { before: 0, after: 0, line: 240 },
-                children: [new d.TextRun({ text: row[1], color: C_TEXT, size: 20 })]
-              })]
-            })
-          ]
-        });
-      })
-    }));
-
-    // 3. Přehled časového rozvržení (skutečná tabulka <w:tbl>)
-    kids.push(P('Přehled časového rozvržení (15 min)', {
-      heading: d.HeadingLevel.HEADING_2,
-      keepNext: true,
-      spacing: { before: 240, after: 90 }
-    }));
-
-    var COL_W = [850, 1650, 5838, 1300]; // součet = 9638
-    var schedRows = [];
-
-    function schedCell(text, width, opts) {
-      opts = opts || {};
-      return new d.TableCell({
-        width: { size: width, type: d.WidthType.DXA },
-        verticalAlign: d.VerticalAlign.CENTER,
-        shading: opts.fill ? { type: d.ShadingType.CLEAR, color: 'auto', fill: opts.fill } : undefined,
-        margins: cellMargins(75, 75, 110, 110),
-        children: [new d.Paragraph({
-          alignment: opts.align || d.AlignmentType.LEFT,
-          spacing: { before: 0, after: 0, line: 240 },
-          children: [new d.TextRun({
-            text: text,
-            bold: opts.bold ? true : undefined,
-            italics: opts.italics ? true : undefined,
-            color: opts.color || C_TEXT,
-            size: 20
-          })]
-        })]
-      });
-    }
-
-    // Záhlaví tabulky
-    schedRows.push(new d.TableRow({
-      tableHeader: true,
-      cantSplit: true,
-      children: [
-        schedCell('Blok', COL_W[0], { fill: C_NAVY, bold: true, color: C_WHITE, align: d.AlignmentType.CENTER }),
-        schedCell('Čas', COL_W[1], { fill: C_NAVY, bold: true, color: C_WHITE }),
-        schedCell('Téma bloku', COL_W[2], { fill: C_NAVY, bold: true, color: C_WHITE }),
-        schedCell('Délka', COL_W[3], { fill: C_NAVY, bold: true, color: C_WHITE, align: d.AlignmentType.RIGHT })
-      ]
-    }));
-
-    // Řádky bloků
-    if (n.bloky.length) {
-      n.bloky.forEach(function (b, idx) {
-        var fill = idx % 2 === 1 ? C_TINT : C_WHITE;
-        schedRows.push(new d.TableRow({
-          cantSplit: true,
-          children: [
-            schedCell((idx + 1) + '.', COL_W[0], { fill: fill, bold: true, color: C_ACCENT, align: d.AlignmentType.CENTER }),
-            schedCell(b.cas || '—', COL_W[1], { fill: fill, color: C_TEXT }),
-            schedCell(b.nadpis || ('Blok ' + (idx + 1)), COL_W[2], { fill: fill, color: C_TEXT }),
-            schedCell(b.minuty > 0 ? fmtMin(b.minuty) : '—', COL_W[3], { fill: fill, color: C_TEXT, align: d.AlignmentType.RIGHT })
-          ]
-        }));
-      });
-    } else {
-      schedRows.push(new d.TableRow({
-        cantSplit: true,
-        children: [
-          schedCell('—', COL_W[0], { fill: C_WHITE, color: C_MUTED, align: d.AlignmentType.CENTER }),
-          schedCell('—', COL_W[1], { fill: C_WHITE, color: C_MUTED }),
-          schedCell('(Žádné časové bloky)', COL_W[2], { fill: C_WHITE, color: C_MUTED, italics: true }),
-          schedCell('0 min', COL_W[3], { fill: C_WHITE, color: C_MUTED, align: d.AlignmentType.RIGHT })
-        ]
-      }));
-    }
-
-    // Souhrnný řádek celkem
-    var totalRange = n.totalMinutes > 0 ? ('0:00' + EN + fmtTime(n.totalMinutes)) : '—';
-    schedRows.push(new d.TableRow({
-      cantSplit: true,
-      children: [
-        schedCell('', COL_W[0], { fill: C_META_LBL, bold: true, color: C_NAVY }),
-        schedCell(totalRange, COL_W[1], { fill: C_META_LBL, bold: true, color: C_NAVY }),
-        schedCell('Celkem (' + pluralBlocks(n.bloky.length) + ')', COL_W[2], { fill: C_META_LBL, bold: true, color: C_NAVY }),
-        schedCell(fmtMin(n.totalMinutes), COL_W[3], { fill: C_META_LBL, bold: true, color: C_NAVY, align: d.AlignmentType.RIGHT })
-      ]
-    }));
-
-    kids.push(new d.Table({
-      width: { size: CONTENT_W, type: d.WidthType.DXA },
-      layout: d.TableLayoutType.FIXED,
-      columnWidths: COL_W,
-      borders: makeBorders(C_BORDER, 4),
-      rows: schedRows
-    }));
-
-    // 4. Jednotlivé tematické bloky
+    // 2. Jednotlivé tematické bloky
     var blockHeadingBorder = { bottom: { style: d.BorderStyle.SINGLE, size: 6, color: C_H1_RULE, space: 4 } };
     var calloutShading = { type: d.ShadingType.CLEAR, color: 'auto', fill: C_TINT };
     var calloutBorder = { left: { style: d.BorderStyle.SINGLE, size: 18, color: C_ACCENT, space: 10 } };
@@ -658,7 +377,7 @@
       });
 
       if (b.priklady.length) {
-        kids.push(P('Příklady a příkazy z praxe', {
+        kids.push(P('Příklady z praxe', {
           heading: d.HeadingLevel.HEADING_2,
           keepNext: true,
           spacing: { before: 150, after: 60 }
@@ -678,7 +397,7 @@
       }
     });
 
-    // 5. Doplňující otázky zkušební komise (číslovaný seznam v odděleném bloku)
+    // 3. Doplňující otázky zkušební komise (číslovaný seznam v odděleném bloku)
     if (n.doplnujici.length) {
       kids.push(P('Doplňující otázky zkušební komise', {
         heading: d.HeadingLevel.HEADING_1,
@@ -700,46 +419,40 @@
       });
     }
 
-    // 6. Moje poznámky (orámovaný box se zachováním konců řádků)
-    kids.push(P('Moje poznámky', {
-      heading: d.HeadingLevel.HEADING_1,
-      keepNext: true,
-      border: blockHeadingBorder,
-      spacing: { before: 320, after: 110 }
-    }));
-    var noteParas = [];
+    // 4. Moje poznámky (orámovaný box, pouze pokud jsou vyplněné)
     if (n.poznamky.trim()) {
-      n.poznamky.replace(/\s+$/, '').split(/\n{2,}/).forEach(function (para, pi, arrParas) {
+      kids.push(P('Moje poznámky', {
+        heading: d.HeadingLevel.HEADING_1,
+        keepNext: true,
+        border: blockHeadingBorder,
+        spacing: { before: 320, after: 110 }
+      }));
+      var noteParas = [];
+      n.poznamky.trim().split(/\n{2,}/).forEach(function (para, pi, arrParas) {
         noteParas.push(P(para, {
           color: C_TEXT,
           spacing: { before: 0, after: pi < arrParas.length - 1 ? 100 : 0, line: 276 }
         }));
       });
-    } else {
-      noteParas.push(P('(Zatím bez vlastních poznámek)', {
-        color: C_MUTED,
-        italics: true,
-        spacing: { before: 0, after: 0, line: 276 }
+      kids.push(new d.Table({
+        width: { size: CONTENT_W, type: d.WidthType.DXA },
+        layout: d.TableLayoutType.FIXED,
+        columnWidths: [CONTENT_W],
+        borders: makeBorders(C_BORDER, 6),
+        rows: [
+          new d.TableRow({
+            children: [
+              new d.TableCell({
+                width: { size: CONTENT_W, type: d.WidthType.DXA },
+                shading: { type: d.ShadingType.CLEAR, color: 'auto', fill: C_TINT },
+                margins: cellMargins(120, 120, 160, 160),
+                children: noteParas
+              })
+            ]
+          })
+        ]
       }));
     }
-    kids.push(new d.Table({
-      width: { size: CONTENT_W, type: d.WidthType.DXA },
-      layout: d.TableLayoutType.FIXED,
-      columnWidths: [CONTENT_W],
-      borders: makeBorders(C_BORDER, 6),
-      rows: [
-        new d.TableRow({
-          children: [
-            new d.TableCell({
-              width: { size: CONTENT_W, type: d.WidthType.DXA },
-              shading: { type: d.ShadingType.CLEAR, color: 'auto', fill: C_TINT },
-              margins: cellMargins(120, 120, 160, 160),
-              children: noteParas
-            })
-          ]
-        })
-      ]
-    }));
 
     function hs(size, color, before, after) {
       return {
@@ -768,7 +481,7 @@
           border: { top: { style: d.BorderStyle.SINGLE, size: 4, color: C_BORDER, space: 4 } },
           spacing: { before: 80, after: 0 },
           children: [
-            new d.TextRun({ text: SKOLA + ' ' + MID + ' ' + TRIDA + ' (' + ROK + ')', color: C_MUTED, size: 18 }),
+            new d.TextRun({ text: PREDMET, color: C_MUTED, size: 18 }),
             new d.TextRun({
               children: [new d.Tab(), 'Strana ', d.PageNumber.CURRENT, ' z ', d.PageNumber.TOTAL_PAGES],
               color: C_MUTED,
@@ -782,7 +495,7 @@
     var doc = new d.Document({
       creator: 'Maturita OS',
       title: title(n),
-      description: 'Maturitní otázka – ' + PREDMET + ' (' + SKOLA + ')',
+      description: 'Maturitní otázka ' + EN + ' ' + PREDMET,
       styles: {
         default: {
           document: {
