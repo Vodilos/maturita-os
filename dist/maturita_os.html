@@ -3593,10 +3593,15 @@ window.QUESTIONS.push({
   'use strict';
 
   var PREDMET = 'Operační systémy';
-  var EN = '\u2013';   // –
-  var MID = '\u00B7';  // ·
-  var BUL = '\u2022';  // •
-  var ARR = '\u2192';  // →
+  var EN = '\u2013';      // –
+  var MID = '\u00B7';     // ·
+  var BUL = '\u2022';     // •
+  var ARR = '\u2192';     // →
+  var MD_LT = '\u2039';   // ‹
+  var MD_GT = '\u203A';   // ›
+  var MD_PIPE = '\u2502'; // │
+  var MD_TILDE = '\u223C';// ∼
+  var MD_AST = '\u2217';  // ∗
 
   // Barvy pro DOCX (bez #)
   var C_NAVY = '1F3864';
@@ -3751,14 +3756,136 @@ window.QUESTIONS.push({
   }
 
   // ---------- MD (čistý Markdown bez BOM pro Poznámkový blok ve Windows 11) ----------
+  function mdSanitizeChars(s) {
+    return str(s)
+      .replace(/</g, MD_LT)
+      .replace(/>/g, MD_GT)
+      .replace(/\|/g, MD_PIPE)
+      .replace(/~/g, MD_TILDE)
+      .replace(/`/g, '');
+  }
+
+  function mdCodeText(s) {
+    return mdSanitizeChars(s).replace(/\*/g, MD_AST);
+  }
+
+  function mdSanitizeStarsLine(line, allowBold) {
+    if (line.indexOf('*') === -1) return line;
+    var n = line.length;
+    var keep = new Array(n);
+    var i = 0;
+
+    function isWord(ch) {
+      return !!ch && /[A-Za-z0-9\u00C0-\u024F]/.test(ch);
+    }
+    function isOpenAfter(ch) {
+      return !!ch && /[A-Za-z0-9\u00C0-\u024F„"'(\u201E\u201C\u2018\u00AB\u2039]/.test(ch);
+    }
+    function isCloseBefore(ch) {
+      return !!ch && /[A-Za-z0-9\u00C0-\u024F"“')»›.!?,\u201D\u2019\u00BB\u203A:;%]/.test(ch);
+    }
+
+    while (i < n) {
+      if (line.charAt(i) !== '*') { i++; continue; }
+      var j = i;
+      while (j < n && line.charAt(j) === '*') j++;
+      var runLen = j - i;
+
+      if (runLen === 2 && allowBold) {
+        var prevB = i > 0 ? line.charAt(i - 1) : '';
+        var nextB = j < n ? line.charAt(j) : '';
+        if (!isWord(prevB) && prevB !== '\\' && isOpenAfter(nextB)) {
+          var k = j;
+          var foundB = -1;
+          while (k < n) {
+            if (line.charAt(k) === '*') {
+              var kEnd = k;
+              while (kEnd < n && line.charAt(kEnd) === '*') kEnd++;
+              if (kEnd - k === 2) {
+                var innerPrevB = line.charAt(k - 1);
+                var afterB = kEnd < n ? line.charAt(kEnd) : '';
+                if (isCloseBefore(innerPrevB) && !isWord(afterB) && afterB !== '\\' && /[A-Za-z0-9\u00C0-\u024F]/.test(line.slice(j, k))) {
+                  foundB = k;
+                }
+              }
+              break;
+            }
+            k++;
+          }
+          if (foundB !== -1) {
+            keep[i] = keep[i + 1] = keep[foundB] = keep[foundB + 1] = true;
+            i = foundB + 2;
+            continue;
+          }
+        }
+      } else if (runLen === 1) {
+        var prevS = i > 0 ? line.charAt(i - 1) : '';
+        var nextS = j < n ? line.charAt(j) : '';
+        if (!isWord(prevS) && prevS !== '\\' && isOpenAfter(nextS)) {
+          var k2 = j;
+          var foundS = -1;
+          while (k2 < n) {
+            if (line.charAt(k2) === '*') {
+              var k2End = k2;
+              while (k2End < n && line.charAt(k2End) === '*') k2End++;
+              if (k2End - k2 === 1) {
+                var innerPrevS = line.charAt(k2 - 1);
+                var afterS = k2End < n ? line.charAt(k2End) : '';
+                if (isCloseBefore(innerPrevS) && !isWord(afterS) && afterS !== '\\' && /[A-Za-z0-9\u00C0-\u024F]/.test(line.slice(j, k2))) {
+                  foundS = k2;
+                }
+              }
+              break;
+            }
+            k2++;
+          }
+          if (foundS !== -1) {
+            keep[i] = keep[foundS] = true;
+            i = foundS + 1;
+            continue;
+          }
+        }
+      }
+      i = j;
+    }
+
+    var out = '';
+    for (var p = 0; p < n; p++) {
+      out += (line.charAt(p) === '*' && !keep[p]) ? MD_AST : line.charAt(p);
+    }
+    return out;
+  }
+
+  function mdSanitizeProse(s) {
+    return mdSanitizeStarsLine(mdSanitizeChars(s), false);
+  }
+
   function mdInline(s) {
-    return parseBackticks(s).map(function (seg) {
-      if (!seg.code) return seg.text;
-      if (seg.text.indexOf('*') !== -1) return seg.text;
-      var m = /^(\s*)(.*?)(\s*)$/.exec(seg.text);
-      if (!m || !m[2]) return seg.text;
-      return m[1] + '*' + m[2] + '*' + m[3];
-    }).join('');
+    var out = '';
+    parseBackticks(s).forEach(function (seg) {
+      var chunk;
+      if (!seg.code) {
+        chunk = mdSanitizeProse(seg.text);
+      } else {
+        var safe = mdCodeText(seg.text);
+        var m = /^(\s*)(.*?)(\s*)$/.exec(safe);
+        if (!m || !m[2] || !/[A-Za-z0-9\u00C0-\u024F]/.test(m[2]) || /(?:^|[^\\])(?:\\\\)*\\$/.test(m[2])) {
+          chunk = safe;
+        } else {
+          chunk = m[1] + '*' + m[2] + '*' + m[3];
+        }
+      }
+      if (!chunk) return;
+      if (out.slice(-1) === '*' && chunk.charAt(0) === '*') {
+        out += ' ';
+      }
+      out += chunk;
+    });
+    return out.replace(/\*\/\*/g, '* / *');
+  }
+
+  function mdHeading(s) {
+    return mdInline(str(s).replace(/\s*\r?\n\s*/g, ' ').trim());
   }
 
   function mdLine(text, allowLeadIn) {
@@ -3766,21 +3893,30 @@ window.QUESTIONS.push({
     if (allowLeadIn) {
       var split = splitLeadIn(clean);
       if (split) {
-        var cleanLead = stripBackticks(split.lead);
-        return '**' + cleanLead + '**' + mdInline(split.rest);
+        var cleanLead = mdCodeText(stripBackticks(split.lead));
+        var restOut = mdInline(split.rest);
+        if (restOut.charAt(0) === '*') restOut = ' ' + restOut;
+        return '**' + cleanLead + '**' + restOut;
       }
     }
     return mdInline(clean);
   }
 
+  function mdNotes(text) {
+    return str(text).trim().split('\n').map(function (ln) {
+      var safe = mdSanitizeStarsLine(mdSanitizeChars(ln), true);
+      return safe.replace(/\*\/\*/g, '* / *');
+    }).join('\r\n');
+  }
+
   function toMd(q) {
     var n = norm(q), L = [];
 
-    L.push('# ' + title(n));
+    L.push('## ' + mdHeading(title(n)));
     L.push('');
 
     n.bloky.forEach(function (b) {
-      L.push('## ' + blockHeading(b));
+      L.push('### ' + mdHeading(blockHeading(b)));
       if (b.body.length) {
         L.push('');
         b.body.forEach(function (x) {
@@ -3789,7 +3925,7 @@ window.QUESTIONS.push({
       }
       if (b.priklady.length) {
         L.push('');
-        L.push('### Příklady z praxe');
+        L.push('#### Příklady z praxe');
         L.push('');
         b.priklady.forEach(function (x) {
           L.push('- ' + mdLine(x, true));
@@ -3798,19 +3934,10 @@ window.QUESTIONS.push({
       L.push('');
     });
 
-    if (n.doplnujici.length) {
-      L.push('## Doplňující otázky zkušební komise');
-      L.push('');
-      n.doplnujici.forEach(function (x, i) {
-        L.push((i + 1) + '. ' + mdLine(x, false));
-      });
-      L.push('');
-    }
-
     if (n.poznamky.trim()) {
-      L.push('## Moje poznámky');
+      L.push('### Moje poznámky');
       L.push('');
-      L.push(n.poznamky.trim());
+      L.push(mdNotes(n.poznamky));
       L.push('');
     }
 
@@ -3948,7 +4075,7 @@ window.QUESTIONS.push({
         heading: d.HeadingLevel.HEADING_1,
         keepNext: true,
         border: blockHeadingBorder,
-        spacing: { before: 320, after: 110 }
+        spacing: { before: 220, after: 80 }
       }));
 
       b.body.forEach(function (x) {
@@ -3966,7 +4093,7 @@ window.QUESTIONS.push({
         kids.push(P('Příklady z praxe', {
           heading: d.HeadingLevel.HEADING_2,
           keepNext: true,
-          spacing: { before: 150, after: 60 }
+          spacing: { before: 110, after: 45 }
         }));
         b.priklady.forEach(function (x) {
           kids.push(P(x, {
@@ -3983,35 +4110,13 @@ window.QUESTIONS.push({
       }
     });
 
-    // 3. Doplňující otázky zkušební komise (číslovaný seznam v odděleném bloku)
-    if (n.doplnujici.length) {
-      kids.push(P('Doplňující otázky zkušební komise', {
-        heading: d.HeadingLevel.HEADING_1,
-        keepNext: true,
-        border: blockHeadingBorder,
-        spacing: { before: 320, after: 110 }
-      }));
-      n.doplnujici.forEach(function (x) {
-        kids.push(P(x, {
-          bullet: 0,
-          numRef: 'num',
-          rich: true,
-          allowLeadIn: true,
-          color: C_TEXT,
-          shading: calloutShading,
-          border: calloutBorder,
-          spacing: { before: 30, after: 70, line: 276 }
-        }));
-      });
-    }
-
-    // 4. Moje poznámky (orámovaný box, pouze pokud jsou vyplněné)
+    // 3. Moje poznámky (orámovaný box, pouze pokud jsou vyplněné)
     if (n.poznamky.trim()) {
       kids.push(P('Moje poznámky', {
         heading: d.HeadingLevel.HEADING_1,
         keepNext: true,
         border: blockHeadingBorder,
-        spacing: { before: 320, after: 110 }
+        spacing: { before: 220, after: 80 }
       }));
       var noteParas = [];
       n.poznamky.trim().split(/\n{2,}/).forEach(function (para, pi, arrParas) {
@@ -4046,9 +4151,9 @@ window.QUESTIONS.push({
         paragraph: { spacing: { before: before, after: after } }
       };
     }
-    var h1 = hs(28, C_NAVY, 320, 110);
-    var h2 = hs(23, C_ACCENT, 150, 60);
-    var ti = hs(38, C_NAVY, 0, 120);
+    var h1 = hs(24, C_NAVY, 220, 80);
+    var h2 = hs(21, C_ACCENT, 110, 45);
+    var ti = hs(28, C_NAVY, 0, 120);
 
     var header = new d.Header({
       children: [
