@@ -10,123 +10,141 @@ window.QUESTIONS.push({
       nadpis: "Úvod",
       minuty: 1,
       body: [
-        "Počítač je stroj na zpracování dat – uvnitř existují jen dva napěťové stavy (je/není napětí), proto veškerá data, ať text, obraz, zvuk nebo program, ukládá jako posloupnost nul a jedniček.",
-        "V této otázce půjdu od obecného pojmu data a informace přes způsob zápisu (kódování a číselné soustavy) k tomu, jak se data měří (jednotky), jak se rozlišují (datové typy) a jak se zmenšují (komprese).",
-        "Znalost těchto základů je nutná pro práci s operačním systémem: velikost souborů a disků, kódování češtiny v textech, přenosové rychlosti sítě i formáty souborů z toho všeho vycházejí."
+        "Digitální podstata počítače: uvnitř procesorů, sběrnic a pamětí se rozlišují pouze dva fyzické stavy napětí, proudu či náboje, které interpretujeme jako `0` a `1`, takže veškerý text, obraz, zvuk i programy musejí být převedeny na binární posloupnosti.",
+        "Struktura maturitního výkladu: postupně projdu rozdíl mezi daty a informací, způsoby kódování znaků a signálů, číselné soustavy včetně záporných a desetinných čísel, měřicí jednotky, datové typy a metody komprese.",
+        "Význam pro správu operačního systému: pochopení těchto principů přímo vysvětluje rozdílné kapacity disků zobrazené v systému a na obalu výrobce, chyby českého kódování v textech, výpočty přenosové rychlosti sítě i volbu souborových formátů.",
+        "Základní pojmová osa: nejmenší nedělitelnou jednotkou je bit, osm bitů tvoří bajt a z něj se budují datové typy i soubory ukládané na úložiště.",
+        "Cíl prezentace: ukázat přímou souvislost mezi hardwarovou reprezentací nul a jedniček a praktickými situacemi, s nimiž se setká běžný uživatel i správce IT."
       ],
-      priklady: [
-        "Jedno písmeno „A“ je v paměti uloženo jako 01000001 (65 dekadicky, 41 hexadecimálně)."
-      ]
+      priklady: []
     },
     {
       nadpis: "Data a informace",
-      minuty: 1.5,
+      minuty: 2,
       body: [
-        "Data jsou surové, nezpracované údaje (znaky, čísla, signály) bez významu; informace vzniká, když data dostanou kontext a interpretaci – informace je data, kterým rozumíme a která snižují nejistotu příjemce.",
-        "Řetězec data → informace → znalost → moudrost (model DIKW): samotné číslo 38,5 jsou data (surový údaj), „pacient má teplotu 38,5 °C“ je informace, „má horečku a má jít k lékaři“ je znalost.",
-        "Vlastnosti informace: správnost, úplnost, aktuálnost, srozumitelnost, dostupnost, důvěrnost a hodnověrnost; informaci lze uchovávat, přenášet, kopírovat a zpracovávat.",
-        "Množství informace měří teorie informace (Claude Shannon, 1948): základní jednotkou je bit – množství informace potřebné k rozlišení dvou stejně pravděpodobných stavů (ano/ne, 0/1).",
-        "Zpracování dat má fáze: vstup (sběr), uložení, zpracování, výstup a přenos; analogový signál je spojitý, digitální je diskrétní (vzorkování a kvantování) a odolnější vůči šumu."
+        "Definice pojmu data: jde o surové, nezpracované údaje, znaky, čísla nebo naměřené signály, které samy o sobě nenesou kontext ani jednoznačný význam pro rozhodování.",
+        "Definice pojmu informace: informace vzniká teprve interpretací dat v určitém kontextu; snižuje míru nejistoty příjemce a přináší mu smysluplné sdělení použitelné k jednání.",
+        "Hierarchický model DIKW: znázorňuje řetězec `Data → Informace → Znalost → Moudrost`, kdy se z izolované hodnoty postupným zasazením do souvislostí, pravidel a zkušeností stává podklad pro kvalifikované rozhodnutí.",
+        "Kvalitativní vlastnosti informace: hodnotná informace musí být pravdivá, úplná, aktuální, srozumitelná, relevantní, dostupná oprávněným osobám a chráněná před neoprávněnou změnou či únikem (triáda bezpečnosti `CIA`).",
+        "Teorie informace a entropie: zakladatel teorie informace Claude Shannon definoval v roce 1948 základní jednotku `bit` jako množství informace potřebné k rozlišení dvou stejně pravděpodobných stavů a entropii jako míru neurčitosti zprávy.",
+        "Fáze zpracování a formy signálu: data procházejí sběrem, uložením, zpracováním, výstupem a přenosem; spojitý analogový signál se převádí na diskrétní digitální pomocí vzorkování (podle Nyquistova teorému alespoň dvojnásobnou frekvencí) a kvantování, což přináší vysokou odolnost proti šumu a možnost bezztrátového kopírování."
       ],
       priklady: [
-        "Seznam čísel 12, 15, 9 je data; po označení „počty žáků ve třídách“ a výpočtu průměru 12 je to informace."
+        "Model DIKW v praxi: samotné číslo `38,5` jsou data; údaj „tělesná teplota pacienta je `38,5 °C`“ je informace; závěr „pacient má horečku a potřebuje klid či lékaře“ je znalost.",
+        "Digitalizace zvuku: spojitá akustická vlna z mikrofonu se u standardního Audio CD vzorkuje frekvencí `44 100 Hz` a kvantuje s hloubkou `16 bitů` na každý vzorek a kanál.",
+        "Shannonův bit v rozhodování: zjištění výsledku hodu spravedlivou mincí (panna/orel) nese přesně `1 bit` informace, zatímco rozpoznání jedné z 16 stejně pravděpodobných možností vyžaduje `4 bity` (`log₂ 16 = 4`)."
       ]
     },
     {
       nadpis: "Kódování",
       minuty: 3,
       body: [
-        "Kódování je přiřazení jednoznačné kódové posloupnosti (bitů) znakům či jiným údajům; je potřeba, aby odesílatel i příjemce používali stejnou kódovou tabulku, jinak vzniká nečitelný text.",
-        "ASCII (1963) je 7bitová tabulka se 128 znaky: řídicí znaky 0–31 (např. LF = 10, CR = 13), mezera 32, číslice 48–57, velká písmena 65–90, malá 97–122; neobsahuje diakritiku, proto vznikla rozšíření na 8 bitů.",
-        "České kódové stránky: ISO 8859-2 (Latin 2, Unix/web), Windows-1250 (Microsoft), CP852 (PC Latin 2 v DOSu) a CP895 (kódování bratří Kamenických v DOSu) – stejný bajt znamená v každé jiný znak, což vedlo k „zničené“ češtině (mojibake, např. „Ĺ˜ĂĄdek“).",
-        "Unicode je jednotná tabulka pro všechna písma světa (více než 150 000 znaků, každý má číslo – tzv. code point, zapisovaný U+0159 pro „ř“); kódování UTF-8 ukládá znaky proměnnou délkou 1–4 bajty a je zpětně kompatibilní s ASCII, UTF-16 používá 2 nebo 4 bajty (interně ho používá Windows), UTF-32 vždy 4 bajty.",
-        "Další kódy: Morseova abeceda, BCD (každá číslice 4 bity), Grayův kód (sousední hodnoty se liší jedním bitem), Base64 (binární data jako text, 3 bajty → 4 znaky; e-maily), čárový a QR kód, barvy RGB (3 × 8 bitů, např. #FF8800).",
-        "Kódy odolné proti chybám: paritní bit (sudá/lichá parita odhalí jednobitovou chybu), kontrolní součty a CRC (kontrola souborů a síťových rámců), Hammingův kód a ECC paměti opravují chyby; hashe (MD5, SHA-256) slouží k ověření integrity."
+        "Princip kódování dat: jde o jednoznačné přiřazení binární posloupnosti znakům, barvám či řídicím povelům; podmínkou čitelnosti je použití totožné kódové tabulky na straně tvůrce i příjemce, jinak vzniká poškozený text (`mojibake`).",
+        "Standard ASCII: původně 7bitový kód z roku 1963 obsahující `128` znaků – řídicí kódy `0–31` (např. `LF = 10` a `CR = 13` pro konce řádků), mezeru `32`, číslice `48–57`, velká písmena `65–90`, malá písmena `97–122` a `DEL = 127`; neobsahuje však národní diakritiku.",
+        "Osmibitové české kódové stránky: přidáním osmého bitu vzniklo `256` pozic, avšak bez jednotné dohody – v MS-DOSu se používalo kódování bratří Kamenických (`CP895`) a `CP852`, v Unixu a na webu `ISO 8859-2` a ve Windows `Windows-1250`, kde stejný bajt znamenal odlišné české znaky.",
+        "Univerzální standard Unicode: sjednocuje všechna světová písma a symboly do jediné tabulky (verze `Unicode 18.0` obsahuje přes `172 000` zakódovaných znaků v prostoru `1 114 112` kódových bodů od `U+0000` po `U+10FFFF` v 17 rovinách), přičemž každému znaku náleží jedinečný kódový bod, např. `U+0159` pro `ř`.",
+        "Transformace UTF-8, UTF-16 a UTF-32: kódování `UTF-8` ukládá znak do `1–4 bajtů` (úvodní bity určují délku `0xxxxxxx`, `110xxxxx`, `1110xxxx`, `11110xxx`, pokračovací bajty začínají `10xxxxxx`), je plně zpětně kompatibilní s `ASCII` a dominuje internetu i Linuxu; `UTF-16` užívá `2` nebo `4 bajty` (interně ve Windows NT a `NTFS`), `UTF-32` vždy `4 bajty` a značka `BOM` rozlišuje pořadí bajtů (`LE`/`BE`).",
+        "Speciální a přenosové kódy: `BCD` kóduje každou desítkovou číslici čtveřicí bitů, Grayův kód mění mezi sousedními hodnotami jediný bit (snímače polohy), `Base64` převádí trojici binárních bajtů na čtyři tisknutelné znaky ASCII pro e-maily (`MIME`) a web.",
+        "Kódování barev a optických kódů: barvy se zapisují modelem `RGB` po `8 bitech` na složku (`24 bitů` neboli `16,7 milionu` barev v hexadecimálním tvaru `#RRGGBB`), zboží nese 1D čárový kód `EAN-13` s kontrolní číslicí a 2D `QR` kód přidává opravu poškození Reed-Solomon.",
+        "Kódy pro detekci a opravu chyb: sudý nebo lichý paritní bit odhalí jednobitovou chybu, kontrolní součty `CRC32` chrání síťové rámce a archivy `ZIP`, Hammingův kód v pamětech `ECC` dokáže jednobitové chyby přímo opravit a kryptografický otisk `SHA-256` ověřuje integritu stažených obrazů systémů."
       ],
       priklady: [
-        "„Čaj“ má v UTF-8 4 bajty (Č = 2 B, a = 1 B, j = 1 B), v kódování Windows-1250 jen 3 bajty a v ASCII ho zapsat nelze (chybí „Č“).",
-        "Soubor v UTF-8 otevřený jako Windows-1250 zobrazí „ÄŚaj“ – typická chyba kódování; řešením je zvolit správné kódování v editoru (UTF-8)."
+        "Kódování slova „Čaj“ v UTF-8 a Windows-1250: v `UTF-8` zabere `4 bajty` (`C4 8C` pro `Č` `U+010C`, `61` pro `a`, `6A` pro `j`), zatímco ve `Windows-1250` jen `3 bajty` (`C8 61 6A`); otevření `UTF-8` souboru jako `Windows-1250` zobrazí zkomoleninu `ÄŚaj`.",
+        "Dvoubajtové kódování písmene ř: kódový bod `U+0159` (`1 0101 1001` binárně) se rozloží do šablony `110xxxxx 10xxxxxx` jako `11000101 10011001`, tedy `C5 99` hexadecimálně.",
+        "Čtyřbajtové emoji a Base64: smajlík `😀` (`U+1F600`) má v `UTF-8` bajty `F0 9F 98 80`; tříbajtový text `Man` (`0x4D 0x61 0x6E`) se v `Base64` rozdělí po 6 bitech na čtveřici znaků `TWFu`.",
+        "Hexadecimální barvy RGB: tmavě modrá hlavička `#1F3864` znamená červenou složku `31` (`0x1F`), zelenou `56` (`0x38`) a modrou `100` (`0x64`)."
       ]
     },
     {
       nadpis: "Číselné soustavy",
       minuty: 3,
       body: [
-        "Poziční číselná soustava: hodnota číslice závisí na její pozici; číslo = součet (číslice × základ^pozice). Dekadická (základ 10), dvojková/binární (2), osmičková (8) a šestnáctková/hexadecimální (16, číslice 0–9 a A–F, kde A=10 … F=15).",
-        "Binární soustava je základem počítačů, protože ji jde snadno realizovat dvěma napěťovými stavy; hexadecimální zápis je zkratka: jedna hexa číslice = 4 bity (půlbajt/nibble), dvě hexa číslice = 1 bajt – proto se používá pro adresy, barvy a MAC adresy.",
-        "Převod dvojkové → desítkové: sečteme váhy jedniček (128, 64, 32, 16, 8, 4, 2, 1). Převod desítkové → dvojkové: opakované dělení dvěma se zbytky čtenými odzadu, nebo odečítání vah.",
-        "Převod binární ↔ hexadecimální: dělíme po čtveřicích bitů zprava; binární ↔ osmičková po trojicích bitů. Osmičková se používá např. pro oprávnění v Linuxu (chmod 755).",
-        "Záporná celá čísla se v počítači ukládají ve dvojkovém doplňku (nejvyšší bit je znaménko): 8bitové číslo má rozsah −128 až 127; doplněk získáme inverzí bitů a přičtením 1.",
-        "Desetinná čísla se ukládají v pohyblivé řádové čárce (IEEE 754): float 32 bitů (1 znaménko, 8 exponent, 23 mantisa), double 64 bitů (1/11/52); nejsou přesná – 0,1 nelze přesně zapsat dvojkově, proto 0,1 + 0,2 ≠ 0,3."
+        "Princip pozičních soustav: hodnota každé číslice je násobena mocninou základu soustavy podle její pozice od řádové čárky; používáme desítkovou (`základ 10`), dvojkovou (`2`), osmičkovou (`8`) a šestnáctkovou (`16` se symboly `0–9` a `A–F`, kde `A = 10` až `F = 15`).",
+        "Význam binární a hexadecimální soustavy: dvojková soustava přímo odpovídá dvěma stabilním stavům elektroniky, zatímco šestnáctková slouží jako kompaktní zápis pro lidi – `1 hexadecimální číslice` reprezentuje `4 bity` (`nibble`) a `2 číslice` přesně `1 bajt` (využití u `MAC` adres, `IPv6`, barev a výpisů paměti).",
+        "Převody mezi desítkovou a dvojkovou soustavou: z desítkové převádíme opakovaným celočíselným dělením dvěma se čtením zbytků od konce nebo odečítáním vah `128, 64, 32, 16, 8, 4, 2, 1`; zpět do desítkové součtem vah bitů rovných jedničce, přičemž desetinnou část převádíme opakovaným násobením dvěma.",
+        "Přímé převody (dvojková, osmičková, šestnáctková): binární číslo rozdělíme od řádové čárky po trojicích bitů pro osmičkovou soustavu (využívá se v Linuxu u příkazu `chmod 755`) nebo po čtveřicích bitů pro šestnáctkovou soustavu bez nutnosti mezivýpočtu v desítkové.",
+        "Zápis záporných celých čísel: namísto přímého kódu se dvěma nulami používají procesory `dvojkový doplněk` (`two's complement`), kde nejvyšší bit nese zápornou váhu znaménka; získáme ho bitovou inverzí kladného čísla a přičtením `1`, čímž 8bitový rozsah pokrývá `−128 až +127` a sčítání i odčítání řeší tentýž obvod.",
+        "Desetinná čísla v pohyblivé řádové čárce: norma `IEEE 754` ukládá reálná čísla jako `1 bit znaménka`, exponent s posunem a mantisu – jednoduchá přesnost `float` má `32 bitů` (`1 + 8 + 23`, posun `127`), dvojitá `double` má `64 bitů` (`1 + 11 + 52`, posun `1023`); protože `0,1` má ve dvojkové soustavě nekonečný periodický rozvoj, vznikají drobné chyby jako `0,1 + 0,2 !== 0,3`.",
+        "Binární aritmetika a bitové operace: procesor provádí logické operace `AND`, `OR`, `XOR`, `NOT` a bitové posuny na úrovni jednotlivých bitů; maskování operací `AND` je základem výpočtu adresy sítě v protokolu `IPv4`."
       ],
       priklady: [
-        "202₁₀ = 128 + 64 + 8 + 2 = 11001010₂ = CA₁₆ (1100 = C, 1010 = A).",
-        "FF₁₆ = 255₁₀ = 11111111₂; 10.0.0.1 má binárně 00001010.00000000.00000000.00000001.",
-        "−5 v 8 bitech: 5 = 00000101 → inverze 11111010 → +1 = 11111011."
+        "Převod desítkového čísla 202 krok za krokem: `202 ÷ 2 = 101 zb. 0`, `101 ÷ 2 = 50 zb. 1`, `50 ÷ 2 = 25 zb. 0`, `25 ÷ 2 = 12 zb. 1`, `12 ÷ 2 = 6 zb. 0`, `6 ÷ 2 = 3 zb. 0`, `3 ÷ 2 = 1 zb. 1`, `1 ÷ 2 = 0 zb. 1` → zapsáno odzadu `11001010₂`; po čtveřicích `1100` (`C`) a `1010` (`A`) dává `CA₁₆`, po trojicích `011 001 010` dává `312₈`.",
+        "Převod z dvojkové do desítkové a šestnáctkové soustavy: `10110110₂ = 128 + 32 + 16 + 4 + 2 = 182₁₀`, rozděleno na čtveřice `1011` (`11 = B`) a `0110` (`6`) dává `B6₁₆`.",
+        "Záporné číslo ve dvojkovém doplňku (8 bitů): číslo `42` je `00101010₂` → bitová inverze dá `11010101₂` → přičtením `1` vznikne `11010110₂` pro `−42`; číslo `−5` je pak `11111011₂`.",
+        "Síťová maska pomocí bitového AND: adresa `192.168.10.25` (`11000000.10101000.00001010.00011001`) po operaci `AND` s maskou `255.255.255.0` poskytne adresu sítě `192.168.10.0`; číslo `−5,25` v 32bitovém `IEEE 754` odpovídá `0xC0A80000`."
       ]
     },
     {
       nadpis: "Jednotky",
       minuty: 2,
       body: [
-        "Bit (b) je nejmenší jednotka informace (0 nebo 1); bajt (B) je 8 bitů a může nabývat 256 hodnot; slovo je počet bitů zpracovaných procesorem najednou (32 nebo 64 bitů).",
-        "Násobky SI (desítkové): kB = 1 000 B, MB = 10⁶ B, GB = 10⁹ B, TB = 10¹² B – používají výrobci disků a flash; binární násobky IEC: KiB = 1 024 B, MiB = 2²⁰ B, GiB = 2³⁰ B, TiB = 2⁴⁰ B.",
-        "Windows zobrazuje velikosti binárně, ale píše zkratku GB (ve skutečnosti GiB) – proto disk „1 TB“ ukazuje jen asi 931 GB; rozdíl mezi 10³ a 2¹⁰ roste s předponou (u kilo 2,4 %, u tera téměř 10 %).",
-        "Přenosové rychlosti se udávají v bitech za sekundu (kbit/s, Mbit/s, Gbit/s), velikosti souborů v bajtech; dělíme osmi: 100 Mbit/s ≈ 12,5 MB/s teoreticky.",
-        "Další jednotky: frekvence procesoru v Hz (GHz = 10⁹ Hz), šířka pásma, rozlišení v pixelech, hustota ve dpi/ppi, latence v ms, výkon v FLOPS a otáčky disku v ot/min."
+        "Základní jednotky množství dat: nejmenší jednotkou je `bit` (`b`, hodnota `0` nebo `1`), čtveřice bitů tvoří půlbajt (`nibble`), osmice bitů tvoří `bajt` (`B`, `256` kombinací pro uložení jednoho ASCII znaku) a `slovo` (`word`) označuje přirozenou šířku registru procesoru (`32` nebo `64 bitů`).",
+        "Desítkové násobky SI: využívají mocniny desíti (`kB = 10³ B`, `MB = 10⁶ B`, `GB = 10⁹ B`, `TB = 10¹² B`, `PB = 10¹⁵ B`); tímto standardem udávají kapacitu výrobci pevných disků, SSD, flash pamětí i poskytovatelé internetu.",
+        "Binární násobky IEC: norma IEC zavedená v roce 1998 používá mocniny dvojky s písmenem `i` uprostřed – `KiB = 2¹⁰ = 1 024 B`, `MiB = 2²⁰ = 1 048 576 B`, `GiB = 2³⁰ B` a `TiB = 2⁴⁰ B`, což přirozeně odpovídá adresování operační paměti `RAM`.",
+        "Rozpor zobrazovaných velikostí ve Windows: systém Windows vypočítává velikost svazků a souborů binárně (v `GiB`/`TiB`), ale zobrazuje matoucí desítkové zkratky `GB`/`TB`, takže odchylka vůči štítku výrobce narůstá od `2,4 %` u kilo přes `7,4 %` u giga až po zhruba `9,1 %` u terabajtu.",
+        "Jednotky přenosové rychlosti: rychlost linky a sítě se vyjadřuje v bitech za sekundu (`bit/s`, `kbit/s`, `Mbit/s`, `Gbit/s`), zatímco rychlost zápisu souborů v `MB/s`; pro přepočet dělíme osmi (`100 Mbit/s ≈ 12,5 MB/s`), přičemž reálnou propustnost snižuje režie hlaviček protokolů `TCP/IP` a linkového kódování.",
+        "Doplňující technické jednotky v IT: frekvence procesoru v `Hz`/`GHz`, výpočetní výkon v `FLOPS` (nebo `TOPS` u neuronových čipů `NPU`), rozlišení obrazu v pixelech (`px`), jemnost tisku a displejů v `dpi`/`ppi`, odezva sítě či disku v `ms` a počet vstupně-výstupních operací za sekundu v `IOPS`."
       ],
       priklady: [
-        "Disk 1 TB = 10¹² B ÷ 2³⁰ ≈ 931 GiB. USB 3.0 s 5 Gbit/s přenese teoreticky ~625 MB/s.",
-        "Obrázek Full HD (1920 × 1080 px, 24 bitů/pixel) nekomprimovaný: 1920 × 1080 × 3 B = 6 220 800 B ≈ 5,9 MiB."
+        "Skutečná kapacita disku ve Windows: disk označený výrobcem jako `2 TB` (`2 × 10¹² B`) zobrazí Průzkumník Windows jako `2 × 10¹² ÷ 2⁴⁰ ≈ 1,819 TiB` (vypsáno jako `1,81 TB`); u `1 TB` disku je to `931 GB`.",
+        "Výpočet doby stažení souboru: soubor o velikosti `4 GiB` (`4 294 967 296 B = 34,36 Gbit`) se po lince `100 Mbit/s` při plném využití přenese za `343,6 s`, tedy asi `5 minut 44 sekund` (v praxi s režií kolem `6 minut`).",
+        "Velikost nekomprimovaného obrazu 4K: snímek `3840 × 2160 px` v `24bitové` barevné hloubce (`3 B/pixel`) zabere `24 883 200 B`, což je `24,88 MB` (SI) neboli `23,73 MiB` (IEC)."
       ]
     },
     {
       nadpis: "Datové typy",
       minuty: 1.5,
       body: [
-        "Datový typ určuje, jaké hodnoty proměnná může nabývat, kolik zabírá paměti a jaké operace s ní jdou provádět; typ je důležitý pro programy, databáze i tabulkové procesory.",
-        "Celočíselné typy: byte (8 bitů: 0–255 bez znaménka, −128 až 127 se znaménkem), short (16 bitů), int (32 bitů: −2 147 483 648 až 2 147 483 647), long (64 bitů); při překročení rozsahu nastane přetečení (overflow).",
-        "Reálné typy float a double, logický typ boolean (pravda/nepravda, fakticky 1 bit), znakový char (jeden znak), řetězec string (posloupnost znaků), datum a čas, a složené typy: pole, struktura/záznam, objekt; ukazatel obsahuje adresu v paměti.",
-        "Typování může být statické (C, Java – typ se určí při překladu) nebo dynamické (Python, JavaScript – typ má hodnota); přetypování (konverze) převádí hodnotu z jednoho typu na jiný, např. řetězec „12“ na číslo 12.",
-        "Na úrovni souborů rozlišujeme data textová (čitelná v textovém editoru, např. .txt, .csv, .html) a binární (.exe, .jpg, .mp3), podle struktury strukturovaná a nestrukturovaná."
+        "Úloha datového typu: definuje množinu přípustných hodnot, počet zabraných bajtů v paměti a sadu povolených operací; brání nesmyslným výpočtům (např. sčítání textu s datem) v programech, tabulkách i databázích.",
+        "Celočíselné datové typy: rozlišujeme typy bez znaménka (`byte`/`uint8` `0–255`) a se znaménkem (`int8` `−128..127`, `short`/`int16`, `int`/`int32` od `−2 147 483 648` do `2 147 483 647`, `long`/`int64`); překročení maximální hodnoty vyvolá celočíselné přetečení (`overflow`).",
+        "Desetinné, logické a znakové typy: `float` a `double` slouží pro vědecké výpočty, zatímco pro účetnictví a měny se volí pevná řádová čárka `decimal` bez binárních zaokrouhlovacích odchylek; dále používáme logický typ `boolean` (`true`/`false`), znakový `char`, textový `string` a typ pro datum a čas (`datetime`).",
+        "Složené typy a odkazy na paměť: z jednoduchých typů se skládají homogenní pole (`array`), heterogenní záznamy a struktury (`struct`), objekty spojující data s metodami a ukazatele (`pointer`) či reference uchovávající přímo adresu v operační paměti.",
+        "Typová kontrola a konverze: jazyky se statickým typováním (`C`, `C#`, `Java`) kontrolují typy při překladu, dynamicky typované jazyky (`Python`, `JavaScript`) až za běhu; přetypování (`casting`) převádí hodnotu mezi typy, například řetězec `\"42\"` na celé číslo `42`, případně s ořezáním desetinné části.",
+        "Datové typy na úrovni souborů: operační systém a aplikace rozlišují čitelné textové soubory (`.txt`, `.csv`, `.json`, `.html`, `.xml`) od binárních souborů (`.exe`, `.png`, `.mp3`, `.docx`), které v prvních bajtech nesou identifikátor formátu (tzv. magické bajty); rozlišujeme také data strukturovaná (tabulky `SQL`) a nestrukturovaná (video, volný text)."
       ],
       priklady: [
-        "Rok narození stačí uložit jako 16bitové celé číslo; věk jako byte; cena jako desetinné číslo (u peněz raději decimal, aby nevznikaly chyby zaokrouhlení).",
-        "255 + 1 u 8bitového čísla bez znaménka dá 0 (přetečení)."
+        "Návrh typů v databázi e-shopu: ID objednávky `int`/`long`, věk či stav skladu `short`, cena položky přesný typ `decimal(10,2)`, příznak zaplaceno `boolean`, čas vytvoření `datetime`.",
+        "Celočíselné přetečení v praxi: v 8bitové proměnné bez znaménka dá operace `255 + 1` výsledek `0`; obdobně 32bitový čítač sekund `Unix epoch` přeteče v roce `2038`, proto moderní systémy přešly na 64bitový čas.",
+        "Magické bajty binárních souborů: soubor `.png` začíná vždy hexadecimální hlavičkou `89 50 4E 47` (`‰PNG`), archiv `.zip` či moderní dokument `.docx` hlavičkou `50 4B 03 04` (`PK`), díky čemuž systém pozná formát i při chybné příponě."
       ]
     },
     {
       nadpis: "Komprese",
       minuty: 2,
       body: [
-        "Komprese zmenšuje velikost dat odstraněním redundance (nadbytečnosti), aby se ušetřilo místo a čas přenosu; opak je dekomprese. Míra se udává kompresním poměrem nebo procentem úspory.",
-        "Bezeztrátová komprese (lossless) umožňuje přesnou rekonstrukci původních dat – nutná pro programy, dokumenty a texty: ZIP, 7z, RAR, gzip (algoritmy Deflate, LZ77, LZW, Huffmanovo kódování, RLE); obrazové formáty PNG, GIF, zvukový FLAC.",
-        "Ztrátová komprese (lossy) trvale zahodí informace, které lidské smysly téměř nevnímají: JPEG (obraz), MP3 a AAC (zvuk), MPEG-4/H.264/H.265 a AV1 (video), WebP; vysoká úspora (10× i víc), ale opakovaným ukládáním kvalita klesá.",
-        "Princip RLE: posloupnost opakujících se znaků nahradí dvojicí počet+znak; Huffmanův kód přiřazuje častým znakům kratší kódy a vzácným delší; slovníkové metody (LZ) nahrazují opakující se řetězce odkazem na dřívější výskyt.",
-        "Komprimované soubory (JPEG, MP3, ZIP) se už dál zmenšit prakticky nedají; data bez redundance (náhodná, šifrovaná) také ne. Souborový systém NTFS umí kompresi souborů transparentně, archivace (spojení souborů do jednoho) není totéž co komprese."
+        "Účel a metriky komprese: zmenšuje datový objem odstraněním opakování a nadbytečných informací (`redundance`), čímž šetří místo na disku i čas síťového přenosu; úspěšnost vyjadřuje kompresní poměr a procento úspory, zpětný proces se nazývá dekomprese.",
+        "Bezeztrátová komprese (lossless): umožňuje bitově totožnou rekonstrukci původních dat, což je nezbytné pro spustitelné programy, zdrojové kódy, texty a zálohy; patří sem formáty `ZIP`, `7z`, `RAR`, `gzip`, `zstd`, obrazové `PNG` a `GIF` nebo zvukové `FLAC` a `ALAC`.",
+        "Algoritmy bezeztrátové komprese: `RLE` (`Run-Length Encoding`) nahrazuje souvislé řady stejných hodnot počtem a hodnotou, `Huffmanovo kódování` dává kratší bitové kódy nejčastějším znakům a slovníkové metody (`LZ77`, `LZW`, `LZMA`, kombinace `Deflate`) nahrazují opakované pasáže odkazem do předchozího textu.",
+        "Ztrátová komprese (lossy): dosahuje násobně vyšší úspory (často `10:1` i více) tím, že nevratně zahodí složky pod prahem lidského vnímání – psychoakustické maskování u `MP3`, `AAC` a `Opus`, diskrétní kosinovou transformaci `DCT` a podvzorkování barev u `JPEG`, `WebP` či `AVIF` a predikci pohybu u videa `H.264`, `H.265` a `AV1`.",
+        "Limity komprese a archivace: soubory s maximální entropií (již komprimované `JPEG`/`ZIP`, náhodná či šifrovaná data) nelze bezeztrátově dál zmenšit; pouhá archivace (např. kontejner `.tar`) jen spojí soubory a jejich metadata do jednoho celku bez komprese, proto se kombinuje do `.tar.gz` či `.tar.zst`.",
+        "Komprese v operačním systému Windows 11: souborový systém `NTFS` nabízí transparentní kompresi složek za chodu, příkaz `compact /compactos:always` zmenší systémové soubory na malých discích a `Průzkumník souborů` od verzí `23H2`/`24H2` nativně rozbaluje archivy `ZIP`, `7z`, `RAR` i `TAR`."
       ],
       priklady: [
-        "RLE: „AAAAABBBCC“ (10 znaků) → „5A3B2C“ (6 znaků).",
-        "Audio CD: 44 100 Hz × 16 bit × 2 kanály = 1 411 200 bit/s ≈ 10,6 MB za minutu; MP3 při 128 kbit/s má jen ~1 MB za minutu (poměr zhruba 11 : 1)."
+        "Kódování RLE a Huffmanův princip: řetězec `AAAAABBBCCCCCD` (14 znaků) zapíše `RLE` jako `5A3B5C1D` (8 znaků); v češtině dostane časté písmeno `e` například 3bitový kód, zatímco vzácné `q` 10bitový.",
+        "Srovnání hudby na CD vs. MP3 a FLAC: 1 minuta nekomprimovaného sterea (`44 100 Hz × 16 bit × 2 kanály`) zabere `10,58 MB`, bezeztrátový `FLAC` kolem `6 MB` a ztrátové `MP3` při `192 kbit/s` pouze `1,44 MB` (úspora přes `86 %`).",
+        "Komprese a archivace v příkazovém řádku: v Linuxu i Windows Terminal vytvoříme komprimovaný archiv příkazem `tar -czvf zaloha.tar.gz dokumenty`, na disku `NTFS` pak stav komprese systému ověříme přes `compact /compactos:query`."
       ]
     },
     {
       nadpis: "Závěr",
-      minuty: 1,
+      minuty: 0.5,
       body: [
-        "Shrnutí: data jsou surové údaje, informace je jejich interpretace; počítač je ukládá binárně, k čemuž potřebuje kódování (ASCII, Unicode) a práci v dvojkové a šestnáctkové soustavě.",
-        "Množství dat měříme v bitech a bajtech (pozor na rozdíl SI a binárních předpon), typ dat určuje velikost a operace a komprese (bezeztrátová i ztrátová) šetří místo a přenosovou kapacitu.",
-        "V praxi to uživatel pozná při správné češtině v souborech, při odhadu velikosti disku a rychlosti stahování i při výběru formátu pro fotky, hudbu a archivy."
+        "Přeměna surových dat v informaci: binární data získávají užitnou hodnotu teprve správnou interpretací, kontextem a ochranou před chybami či zkreslením.",
+        "Standardy kódování a soustavy: přechod na `Unicode` a `UTF-8` vyřešil historické kolize českých znakových sad, zatímco `dvojková` a `šestnáctková` soustava propojují svět hardwaru s lidskou čitelností.",
+        "Jednotky a datové typy v praxi: rozlišování předpon `SI` (`GB`) a `IEC` (`GiB`), bitů a bajtů i správná volba datového typu zabraňují zmatkům u disků, síťových rychlostí a zaokrouhlovacích chyb.",
+        "Smysluplná volba komprese: bezeztrátová komprese chrání přesnost programů a dokumentů, kdežto ztrátová efektivně zmenšuje multimédia s ohledem na nepřijatelnost opakovaného překódování.",
+        "Návaznost na operační systémy: všechny následující oblasti – souborové systémy, konfigurace, správa paměti i síťová bezpečnost – staví přímo na těchto základech reprezentace dat."
       ],
       priklady: []
     }
   ],
   doplnujici: [
-    "Proč se v počítačích používá dvojková soustava a k čemu slouží šestnáctková?",
-    "Jaký je rozdíl mezi ASCII a Unicode a proč se v UTF-8 mohou znaky skládat z různého počtu bajtů?",
-    "Proč má disk o kapacitě 1 TB ve Windows jen asi 931 GB a jak dlouho bude trvat stažení souboru 600 MB při rychlosti 100 Mbit/s?",
-    "Převeďte číslo 45 do dvojkové a šestnáctkové soustavy a číslo 10110110₂ do desítkové.",
-    "Jaký je rozdíl mezi bezeztrátovou a ztrátovou kompresí a kdy se hodí která?"
+    "Proč počítače pracují ve dvojkové soustavě a k čemu v praxi slouží šestnáctková a osmičková soustava?",
+    "Vysvětlete rozdíl mezi znakovou sadou Unicode a kódováním UTF-8, UTF-16 a UTF-32; proč při chybném výběru kódování vznikají znaky jako „ÄŚaj“?",
+    "Proč má nový disk označený výrobcem jako 2 TB ve Windows kapacitu jen přibližně 1,82 TB a jak dlouho potrvá stažení souboru 2 GiB na lince 50 Mbit/s?",
+    "Převeďte číslo 173₁₀ postupně do dvojkové, osmičkové a šestnáctkové soustavy a zapište číslo −18 v 8bitovém dvojkovém doplňku.",
+    "Proč v normě IEEE 754 neplatí přesně rovnost 0,1 + 0,2 = 0,3 a jaký datový typ zvolíte pro ukládání peněžních částek?",
+    "Jaký je rozdíl mezi archivací (TAR) a kompresí (ZIP, 7z), mezi bezeztrátovou a ztrátovou kompresí a proč nelze zašifrovaný soubor dále zkomprimovat?"
   ]
 });
 
@@ -140,9 +158,11 @@ window.QUESTIONS.push({
       nadpis: "Úvod",
       minuty: 1,
       body: [
-        "Windows je rodina proprietárních (komerčních) operačních systémů společnosti Microsoft s grafickým uživatelským rozhraním (GUI), založených na oknech, ikonách, nabídkách a ovládání myší.",
-        "Microsoft založili Bill Gates a Paul Allen v roce 1975; Windows jsou nejrozšířenějším operačním systémem pro stolní počítače a notebooky (zhruba 70 % podíl).",
-        "Historii dělíme do linií: DOS-ová větev (Windows 1.0 až Me) a větev NT (od 1993, dnešní Windows), a podle zařízení na klientské systémy a serverové (Windows Server)."
+        "Charakteristika rodiny Windows: jde o proprietární komerční operační systém společnosti Microsoft postavený na grafickém uživatelském rozhraní (`GUI`) s okny, ikonami, nabídkami a ukazatelem myši, který definuje vzhled osobních počítačů již přes čtyři desetiletí.",
+        "Historické postavení Microsoftu: firmu založili v roce `1975` Bill Gates a Paul Allen; rodina Windows si dlouhodobě drží dominantní postavení na stolních počítačích a noteboocích se zhruba 70% celosvětovým podílem.",
+        "Rozdělení do dvou hlavních větví: vývoj se v devadesátých letech rozdělil na spotřebitelskou větev postavenou na DOSu (`Windows 1.0–Me`) a profesionální 32/64bitovou architekturu `Windows NT` (`1993` až současnost), na níž běží veškeré dnešní verze.",
+        "Členění podle nasazení: vedle klientských edic pro osobní počítače a notebooky vyvíjí Microsoft serverovou linii `Windows Server` a specializované systémy pro mobilní, průmyslová či vestavěná zařízení (`Windows CE`, `Windows IoT`).",
+        "Přehled výkladu: chronologicky projdeme vývoj od `MS-DOS` přes revoluční `Windows 95`, sjednocující `Windows XP`, éru `Visty`, `7` a `8` až po moderní `Windows 10` a `Windows 11` a shrneme technickou charakteristiku jádra a subsystémů."
       ],
       priklady: []
     },
@@ -150,97 +170,127 @@ window.QUESTIONS.push({
       nadpis: "Počátky: MS-DOS a Windows 1.0–3.x",
       minuty: 1.5,
       body: [
-        "MS-DOS (1981, pro IBM PC) byl 16bitový, jednoúlohový systém s příkazovým řádkem; Microsoft ho koupil a upravil (86-DOS od Seattle Computer Products).",
-        "Windows 1.0 (listopad 1985) nebyl samostatný systém, ale grafická nadstavba nad MS-DOS; okna se nemohla překrývat (dlaždicové uspořádání), Windows 2.0 (1987) přinesl překrývající se okna.",
-        "Windows 3.0 (1990) a 3.1 (1992) zpopularizovaly GUI díky Správci programů, souborů a TrueType písmům; Windows for Workgroups 3.11 (1993) přidal podporu sítí (peer-to-peer).",
-        "Šlo o kooperativní multitasking (aplikace se musely dobrovolně vzdát procesoru); konkurencí byl Apple Macintosh s grafickým rozhraním (1984)."
+        "Základ jménem MS-DOS: uveden v srpnu `1981` pro `IBM PC` odkoupením a úpravou systému `86-DOS` od Seattle Computer Products; šlo o 16bitový, jednoúlohový a jednouživatelský systém s textovým příkazovým řádkem omezený na `640 KB` konvenční paměti.",
+        "Windows 1.0 a 2.0: první grafické prostředí (`20. 11. 1985`) nebylo samostatným operačním systémem, ale grafickou nadstavbou spouštěnou z DOSu; okna v `1.0` se skládala vedle sebe jako dlaždice, teprve `Windows 2.0` (`1987`) zavedla překrývající se okna, minimalizaci a podporu chráněné paměti `286`/`386`.",
+        "Průlom s Windows 3.0 a 3.1: verze `3.0` (`1990`) a `3.1` (`1992`) naplno využily chráněný režim procesorů `80286`/`80386` a správce paměti `HIMEM.SYS`, přidaly `Správce programů`, `Správce souborů`, vektorová písma `TrueType`, vkládání objektů `OLE` a staly se prvním masově úspěšným GUI pro PC.",
+        "Windows for Workgroups 3.11: verze z let `1993–1994` integrovala nativní síťové funkce typu `peer-to-peer` pro sdílení souborů a tiskáren v lokálních sítích (`NetBEUI`/`IPX`) i rychlejší 32bitový přístup k souborům a diskům.",
+        "Technické limity nadstaveb: celá řada `1.0–3.x` používala `kooperativní multitasking`, při kterém musela běžící aplikace dobrovolně předat řízení procesoru další úloze; jediný zaseknutý program tak dokázal zablokovat celý počítač.",
+        "Dobová konkurence: hlavním impulsem pro vznik Windows byl komerční úspěch grafického rozhraní počítače `Apple Macintosh` (`1984`) a následný rozchod s projektem `OS/2`, který Microsoft původně vyvíjel společně s firmou `IBM`."
       ],
-      priklady: []
+      priklady: [
+        "Spouštění Windows 3.1 z MS-DOSu: po naběhnutí DOSu se grafické rozhraní spouštělo ručně příkazem `win` (`C:\\WINDOWS\\WIN.COM`) nebo na konci dávky `AUTOEXEC.BAT` a předvolby uchovávaly textové soubory `WIN.INI` a `SYSTEM.INI`.",
+        "Správa paměti v éře 3.x: díky ovladači `HIMEM.SYS` a režimu `386 Enhanced Mode` dokázaly Windows 3.1 adresovat rozšířenou paměť `XMS` nad `1 MB` a spouštět více DOSových oken současně.",
+        "Kooperativní multitasking v praxi: pokud ve Windows 3.1 program zůstal v nekonečné výpočetní smyčce bez zpracování fronty zpráv systému, uživatel nemohl přepnout do jiného okna ani aplikaci bezpečně ukončit."
+      ]
     },
     {
-      nadpis: "Windows 95, 98 a Me (větev DOS)",
+      nadpis: "Větev 9x: Windows 95, 98 a Me",
       minuty: 2,
       body: [
-        "Windows 95 (24. 8. 1995) byl první samostatný systém s 32bitovými aplikacemi a preemptivním multitaskingem; přinesl tlačítko Start, hlavní panel, dlouhé názvy souborů (až 255 znaků), Plug and Play a Koš.",
-        "Windows 98 (1998) – podpora USB, FAT32 (od OSR2 u 95), integrace Internet Exploreru, AGP; Windows 98 SE (1999) přidal sdílení připojení k internetu.",
-        "Windows Me (Millennium Edition, 2000) byl poslední systém založený na DOSu, nestabilní a neoblíbený; přidal Obnovení systému a Windows Movie Maker.",
-        "Slabiny větve: nízká stabilita (modrá obrazovka, „pády“), žádná skutečná správa oprávnění a ochrana paměti, souborový systém FAT/FAT32 bez zabezpečení."
+        "Revoluční Windows 95: vydaná `24. 8. 1995` (interně verze `4.0`, build `950`) sice při zavádění stále startovala nad jádrem `MS-DOS 7.0`, ale uživateli se jevila jako samostatný systém s podporou `32bitových` aplikací (`Win32`) a `preemptivního multitaskingu` pro 32bitové programy.",
+        "Návrh moderního rozhraní a PnP: právě `Windows 95` poprvé zavedla tlačítko `Start`, `hlavní panel`, pracovní plochu s `Košem`, `Průzkumníka`, centrální `Registr`, automatickou konfiguraci hardwaru `Plug and Play` a dlouhé názvy souborů až `255` znaků (`VFAT`).",
+        "Herní a multimediální rozhraní DirectX: v návaznosti na Windows 95 vznikla sada rozhraní `DirectX`, která vývojářům her umožnila rychlý přístup ke grafické a zvukové kartě přímo z Windows bez nutnosti opouštět systém do čistého DOSu.",
+        "Windows 98 a 98 SE: verze z června `1998` přinesla nativní podporu sběrnice `USB`, souborový systém `FAT32` pro oddíly nad `2 GB`, akceleraci `AGP`, jednotný model ovladačů `WDM` sdílený s Windows 2000 a integraci `Internet Exploreru`; vydání `98 SE` (`1999`) přidalo sdílení internetového připojení (`ICS`).",
+        "Závěr řady v podobě Windows Me: systém `Millennium Edition` (`14. 9. 2000`, verze `4.90`, build `3000`) zablokoval spouštění do reálného režimu DOSu, přidal `Obnovení systému`, ochranu systémových souborů `SFP` a `Movie Maker`, ale proslul vysokou nestabilitou a problémy s ovladači.",
+        "Architektonické slabiny větve 9x: kvůli zpětné kompatibilitě s 16bitovým softwarem a hrami zůstala část jádra 16bitová bez striktní ochrany paměti, což vedlo k častým modrým obrazovkám (`BSOD`), a souborový systém `FAT32` postrádal oprávnění k souborům."
       ],
       priklady: [
-        "Windows 95 byl vydán s velkou reklamní kampaní (Rolling Stones – „Start Me Up“) a prodával se na 3,5″ disketách i CD."
+        "Dlouhé názvy souborů VFAT vs. DOS: zatímco MS-DOS vyžadoval krátký tvar `8.3` (např. `MATURI~1.TXT`), Windows 95 umožnila ukládat název `Maturitní otázka ze sítí.txt` při zachování záložního aliasu `8.3`.",
+        "Start Windows 95/98 ze skrytých souborů: systém při zavádění stále načítal `IO.SYS` a `MSDOS.SYS`, takže stiskem klávesy `F8` při startu mohl uživatel přejít přímo do textového `MS-DOSu` bez grafiky.",
+        "Rozdíl FAT16 a FAT32: přechod na `FAT32` ve Windows 95 OSR2 a Windows 98 odstranil limit `2 GB` na diskový oddíl a výrazně zmenšil velikost alokačních jednotek (clusterů) na velkých discích."
       ]
     },
     {
-      nadpis: "Větev NT: NT 3.1, 4.0, 2000 a XP",
+      nadpis: "Větev NT a sjednocení: NT 3.1, 4.0, 2000 a XP",
       minuty: 2.5,
       body: [
-        "Windows NT (New Technology) vznikl pod vedením Davea Cutlera: Windows NT 3.1 (1993) byl od základu nový 32bitový, plně preemptivní, víceuživatelský systém s ochranou paměti, zabezpečením a souborovým systémem NTFS, určený pro firmy a servery.",
-        "Windows NT 4.0 (1996) převzal rozhraní Windows 95; Windows 2000 (NT 5.0, únor 2000) přinesl Active Directory, Plug and Play, podporu USB a dynamické disky – stabilní systém pro firmy.",
-        "Windows XP (NT 5.1, 25. 10. 2001) sjednotil domácí a firemní řadu: nové grafické rozhraní Luna, aktivace produktu, Windows Firewall (SP2 2004), edice Home a Professional; verze x64 vyšla 2005.",
-        "Podpora XP skončila 8. dubna 2014 – systém se používal více než 12 let, což je výjimečné; po skončení podpory přestaly vycházet bezpečnostní opravy, takže se XP stal snadným terčem malwaru.",
-        "Paralelně vznikal Windows Server (2003, 2008, 2012, 2016, 2019, 2022, 2025) a Windows CE / Windows Mobile pro kapesní zařízení."
-      ],
-      priklady: []
-    },
-    {
-      nadpis: "Windows Vista, 7 a 8",
-      minuty: 3,
-      body: [
-        "Windows Vista (firmám listopad 2006, veřejnosti 30. 1. 2007) přinesla grafické rozhraní Aero (průhlednost), Řízení uživatelských účtů (UAC), vyhledávání v nabídce Start, BitLocker; kritizována pro vysoké nároky, pomalost a nekompatibilní ovladače.",
-        "Windows 7 (říjen 2009) dopracovala Vistu: rychlejší, nová hlavní lišta se zástupci (Superbar), Aero Snap, knihovny, HomeGroup; byla velmi oblíbená, podpora skončila 14. ledna 2020.",
-        "Windows 8 (26. 10. 2012) přinesly dlaždicové rozhraní Metro/Modern UI pro dotyková zařízení a Windows Store, ale zrušily tlačítko Start; uživatelé na PC je odmítali.",
-        "Windows 8.1 (2013) tlačítko Start vrátil, umožnil start přímo na plochu a zlepšil rozhraní; vyšla i varianta Windows RT pro ARM tablety (bez spouštění klasických aplikací).",
-        "V této době se prosazuje 64bitová architektura, UEFI a Secure Boot, SSD disky a cloudové služby (OneDrive, účet Microsoft)."
+        "Zrod jádra Windows NT: systém `New Technology` vyvíjel tým architekta Davea Cutlera od roku `1988` (původně jako `NT OS/2`) a první verze `Windows NT 3.1` vyšla `27. 7. 1993` (build `528`); šlo o čistě 32bitový, víceuživatelský a plně preemptivní systém s ochranou paměti, přenositelnou vrstvou `HAL` (podporovala i `MIPS`, `Alpha`, `PowerPC`) a bezpečným souborovým systémem `NTFS`.",
+        "Windows NT 3.5 a 4.0: verze `3.5`/`3.51` zrychlily práci se sítí a pamětí, zatímco `Windows NT 4.0` (`29. 7. 1996`, build `1381`) převzala moderní vzhled `Windows 95` a přesunula grafický subsystém `GDI` (`win32k.sys`) do režimu jádra kvůli výrazně vyššímu výkonu.",
+        "Podniková Windows 2000: vydaná `17. 2. 2000` (`NT 5.0`, build `2195`) přinesla podnikovou adresářovou službu `Active Directory`, podporu `Plug and Play`, `USB`, dynamické disky, šifrování souborů `EFS` a proslavila se mimořádnou stabilitou na pracovních stanicích i serverech.",
+        "Sjednocení ve Windows XP: vydána `25. 10. 2001` (`NT 5.1`, build `2600`), čímž Microsoft definitivně ukončil DOSovou větev a spojil stabilitu jádra `NT` s multimediální výbavou pro domácnosti; přinesla vzhled `Luna`, rychlé přepínání uživatelů, vyhlazování písem `ClearType`, aktivaci licence, v `SP2` (`2004`) vylepšený `Windows Firewall` a v roce `2005` 64bitovou edici `x64` (`NT 5.2`).",
+        "Dlouhá životnost a konec podpory XP: díky oblibě a odkladům nástupce se `Windows XP` udržela na trhu přes `12 let` až do ukončení podpory `8. 4. 2014`; provoz neaktualizovaného systému připojeného k internetu však znamená kritické riziko zneužití známých děr síťovými červy.",
+        "Serverová a mobilní linie NT: souběžně s klientskými verzemi vznikaly edice `Windows Server 2003, 2008, 2012, 2016, 2019, 2022` až po aktuální `Windows Server 2025` (build `26100`, vydán `1. 11. 2024` se sdíleným základem Windows 11) a pro kapesní či průmyslová zařízení systémy `Windows CE`, `Windows Mobile` a `Windows Phone`."
       ],
       priklady: [
-        "Windows 7 si udržely vysoký podíl i několik let po vydání Windows 8 a 10; zvlášť ve firmách se používaly až do konce podpory v roce 2020."
+        "Interní číslování jádra NT: `Windows 2000` nese interní číslo `5.0`, `Windows XP` je `5.1`, `Windows Vista` `6.0`, `Windows 7` `6.1`, `Windows 8` `6.2`, `Windows 8.1` `6.3` a od `Windows 10` i `Windows 11` se číslo ustálilo na `10.0`.",
+        "Rozdíl XP Home vs. Professional: domácí edice nepodporovala připojení do domény `Active Directory`, vzdálenou plochu `RDP` jako hostitel, dynamické disky ani šifrování `EFS`.",
+        "Ověření sestavení systému: spuštění dialogu `winver` nebo příkazu `ver` v příkazovém řádku odhalí skutečné číslo jádra a buildu nezávisle na obchodním názvu."
       ]
     },
     {
-      nadpis: "Windows 10 a Windows 11",
+      nadpis: "Moderní přechod: Windows Vista, 7, 8 a 8.1",
       minuty: 2.5,
       body: [
-        "Windows 10 (29. 7. 2015) – kompromis mezi klasickým a dotykovým rozhraním, vrácená nabídka Start s živými dlaždicemi, virtuální plochy, Microsoft Edge, Cortana, univerzální aplikace (UWP), Windows Hello, Windows Defender.",
-        "Windows 10 se označoval jako „Windows jako služba“: místo nových čísel přicházejí pololetní aktualizace funkcí (1507, 1803 … 22H2) a kumulativní měsíční opravy (Patch Tuesday – druhé úterý v měsíci); podpora skončila 14. října 2025.",
-        "Windows 11 (5. 10. 2021) – zaoblené moderní rozhraní Fluent Design, nabídka Start a hlavní panel uprostřed, Snap Layouts, widgety, nový Obchod Microsoft, podpora aplikací pro Android (později ukončena), Copilot s umělou inteligencí.",
-        "Hardwarové požadavky Windows 11: 64bitový procesor 1 GHz s 2+ jádry, 4 GB RAM, 64 GB úložiště, UEFI se Secure Boot, čip TPM 2.0, grafika s DirectX 12 – řada starších počítačů proto není podporována.",
-        "Windows 11 má jednu aktualizaci funkcí ročně (22H2, 23H2, 24H2 – 2024, 25H2 – 2025); edice Home, Pro, Enterprise a Education."
+        "Přelomová Windows Vista: uvedená firemně v listopadu `2006` a veřejně `30. 1. 2007` (`NT 6.0`, build `6000`) přinesla skleněné rozhraní `Aero` vykreslované novým správcem oken `DWM` přes `WDDM`, bezpečnostní mechanismus `UAC`, indexované vyhledávání ve Startu, `Stínové kopie` a šifrování `BitLocker`; doplatila však na vysoké nároky na `RAM` a nezralé ovladače výrobců.",
+        "Mimořádně úspěšná Windows 7: vydaná `22. 10. 2009` (`NT 6.1`, build `7600`/`7601`) výrazně zrychlila a odladila architekturu Visty, přinesla modernizovaný hlavní panel `Superbar` s připínáním a náhledy, přichytávání oken `Aero Snap`/`Aero Shake`, knihovny, nativní podporu `TRIM` pro SSD a sdílení `HomeGroup`; rozšířená podpora trvala do `14. 1. 2020`.",
+        "Experiment s dotykovými Windows 8: vydaná `26. 10. 2012` (`NT 6.2`, build `9200`) zavedla celoobrazovkovou dlaždicovou nabídku `Metro`/`Modern UI`, platformu `WinRT` s obchodem `Windows Store`, výrazně rychlejší start pomocí `Hybrid Boot` a nativní podporu `USB 3.0`, avšak odstranění tlačítka `Start` vyvolalo na běžných PC silnou nevoli.",
+        "Náprava ve Windows 8.1: vydaná `17. 10. 2013` (`NT 6.3`, build `9600`) vrátila tlačítko Start a kontextové menu `Win+X`, povolila spuštění přímo na klasickou plochu, zlepšila ovládání myší v aplikacích Store a vyladila škálování pro jemné displeje; paralelní varianta `Windows RT` pro procesory `ARM` bez možnosti spouštět klasické `x86` aplikace zanikla.",
+        "Technologické posuny této éry: definitivně převládla `64bitová` architektura `x64` překračující limit `4 GB` RAM, standardem se stalo rozhraní `UEFI` s tabulkou `GPT` a funkcí `Secure Boot`, nástup rychlých `SSD` disků a provázání s cloudovým úložištěm `OneDrive` a účtem Microsoft.",
+        "Poučení pro model vydávání: odmítnutí radikálních změn mezi velkými krabicovými verzemi přimělo Microsoft sjednotit desktopové i dotykové ovládání a přejít na postupné aktualizace."
       ],
       priklady: [
-        "Příkaz winver zobrazí verzi a build Windows; příkaz systeminfo detailní informace o systému."
+        "Dědictví Windows Vista v dnešních Windows 11: technologie `UAC`, šifrování celého disku `BitLocker`, `Stínové kopie` svazku i model grafických ovladačů `WDDM` vznikly právě ve Vistě a tvoří základ dnešní bezpečnosti.",
+        "Přechod z BIOS/MBR na UEFI/GPT: od éry Windows 7 a 8 se pro systémové disky větší než `2 TB` a ověřený start proti rootkitům (`Secure Boot`) prosadilo moderní rozhraní `UEFI`.",
+        "Úspěch Windows 7 ve firmách: díky stabilitě a konzervativnímu rozhraní si `Windows 7` udržela vysoký podíl téměř deset let a mnoho podniků z ní přecházelo přímo na Windows 10 až před rokem 2020."
       ]
     },
     {
-      nadpis: "Základní charakteristika Windows",
+      nadpis: "Éra Windows 10 a Windows 11",
+      minuty: 2.5,
+      body: [
+        "Windows 10 jako služba: uvedená `29. 7. 2015` (`NT 10.0`, od buildu `10240` po finální `22H2` build `19045`) sjednotila pracovní plochu a dotykový režim, vrátila nabídku Start s živými dlaždicemi, přidala virtuální plochy, prohlížeč `Microsoft Edge`, biometrii `Windows Hello`, subsystém `WSL` a výrazně posílený `Microsoft Defender`.",
+        "Aktualizační cyklus a konec podpory Windows 10: namísto velkých číselných skoků přicházely aktualizace funkcí (`1507` až `22H2`) a měsíční kumulativní záplaty každé druhé úterý v měsíci (`Patch Tuesday`); standardní podpora Windows 10 skončila `14. 10. 2025` s možností placených rozšířených bezpečnostních aktualizací `ESU`.",
+        "Nástup Windows 11: vydaná `5. 10. 2021` (`NT 10.0`, build `22000`) přinesla zaoblený vzhled `Fluent Design`, vycentrovaný hlavní panel a nabídku Start, rozložení oken `Snap Layouts`, přepracovaný `Microsoft Store` a integraci umělé inteligence `Copilot`; experimentální subsystém pro Android (`WSA`) byl k `5. 3. 2025` ukončen.",
+        "Hardwarové požadavky Windows 11: vyžaduje výhradně `64bitový` procesor (`1 GHz`, min. 2 jádra z podporované řady), `4 GB` RAM, `64 GB` úložiště, `UEFI` se `Secure Boot`, bezpečnostní čip `TPM 2.0` a grafiku `DirectX 12` (`WDDM 2.0`); od verze `24H2` jádro bezpodmínečně vyžaduje procesorové instrukce `SSE4.2` a `POPCNT`.",
+        "Roční verze Windows 11 (21H2–26H2): systém přešel na jednu hlavní aktualizaci funkcí ročně – po `22H2` (`22621`) a `23H2` (`22631`) přišla zásadní `24H2` (`26100`, základ `Germanium` sdílený s `Windows Server 2025`, `Wi-Fi 7`, `sudo`, `Copilot+ PC` s `NPU`), navazující `25H2` (`26200`, září `2025`) a aktuální `26H2` (`26300`, `29. 9. 2026`) doručená rychlým povolovacím balíčkem se zaměřením na `Administrator Protection`, vestavěný `Sysmon` a vylepšení Startu.",
+        "Aktuální edice a procesorové platformy: vedle klientských edic `Home`, `Pro`, `Enterprise` a `Education` existují dlouhodobé edice `LTSC` pro speciální stroje a větev pro úsporné procesory `ARM64` (`Snapdragon X`, pro něž vyšla samostatná platformní řada `26H1`)."
+      ],
+      priklady: [
+        "Kontrola verze a sestavení: příkaz `winver` na aktuálním systému vypíše např. `Verze 26H2 (build operačního systému 26300.xxxx)`, kde první číslo označuje hlavní vydání a číslo za tečkou měsíční kumulativní opravu.",
+        "Ověření požadavků před upgradem: nástroj `PC Health Check` nebo příkaz `tpm.msc` ověří aktivaci čipu `TPM 2.0`, zatímco `msinfo32` ukáže položky `Režim systému BIOS: UEFI` a `Stav zabezpečeného spuštění: Zapnuto`.",
+        "Rozdíl mezi Home a Pro edicí: `Windows 11 Pro` navíc obsahuje šifrování `BitLocker`, virtualizaci `Hyper-V`, hostování vzdálené plochy `RDP`, správce `lusrmgr.msc`, `Editor místních zásad skupiny` `gpedit.msc` a připojení do domény `Active Directory`."
+      ]
+    },
+    {
+      nadpis: "Základní technická charakteristika Windows",
       minuty: 2,
       body: [
-        "Jádro je hybridní (NT kernel), systém je víceúlohový (preemptivní multitasking), víceuživatelský, vícevláknový, podporuje 32/64bitové procesory (Windows 11 pouze 64bitové; architektury x64 a ARM64).",
-        "Souborový systém NTFS (oprávnění, šifrování EFS, komprese, žurnálování, odkazy), dále FAT32, exFAT (flash disky) a ReFS (servery); disky se označují písmeny (C:), cesty používají zpětné lomítko.",
-        "Hardware se ovládá pomocí ovladačů, systém podporuje Plug and Play; správa paměti zahrnuje virtuální paměť (soubor pagefile.sys), vlastní procesy pro služby (services) a registr (centrální databáze nastavení).",
-        "Zabezpečení: uživatelské účty, UAC, Windows Defender/Zabezpečení Windows, brána firewall, BitLocker, Windows Update; licenční model proprietární, placená licence (OEM, retail, volume).",
-        "Výhody: široká podpora aplikací, her a hardwaru, snadné ovládání, správa v podnicích (Active Directory, skupinové zásady). Nevýhody: cena, největší cíl malwaru, vyšší nároky na hardware a nucené aktualizace; alternativy jsou Linux a macOS."
+        "Hybridní jádro a plánování úloh: `NT kernel` (`ntoskrnl.exe`) spojuje výkon monolitického jádra s modularitou mikrojádra; výkonné vrstvy (`Executive`, plánovač vláken, správce paměti, I/O manažer) a vrstva `HAL` běží v privilegovaném režimu `Ring 0`, aplikace v chráněném režimu `Ring 3` a systém poskytuje preemptivní multitasking, vícevláknový běh i symetrické víceprocesorové zpracování (`SMP`).",
+        "Startovací řetězec systému: po zapnutí PC ověří firmware `UEFI` podpis zavaděče (`Secure Boot`), předá řízení správci spouštění `bootmgfw.efi` a zavaděči `winload.efi`, který načte jádro `ntoskrnl.exe`, ovladače, správce relací `smss.exe`, přihlašovací subsystém `winlogon.exe` a grafické prostředí `explorer.exe`.",
+        "Architektura a virtuální paměť: Windows 11 běží výhradně v 64bitovém režimu (`x64` a `ARM64`), kompatibilitu 32bitových aplikací zajišťuje emulační subsystém `WoW64`; virtuální paměť rozšiřuje fyzickou `RAM` stránkováním po `4 KB` blocích pomocí `C:\\pagefile.sys` a režim spánku využívá `C:\\hiberfil.sys`.",
+        "Souborové systémy a značení jednotek: výchozím systémem je žurnálovaný `NTFS` (opravy chyb, oprávnění `ACL`, šifrování `EFS`, komprese, pevné a symbolické odkazy), vedle něj `FAT32` (limit souboru `4 GB`), `exFAT` pro velké flash disky a odolný `ReFS` pro servery či vývojářskou jednotku `Dev Drive`; disky se značí písmeny (`C:`, `D:`) a cesty používají zpětné lomítko `\\`.",
+        "Ovladače, služby a centrální registr: hardware komunikuje přes digitálně podepsané ovladače (`WHCP`) s automatickou detekcí `Plug and Play`; procesy běžící na pozadí bez okna fungují jako služby (`services.msc`) a veškeré systémové i uživatelské předvolby ukládá hierarchická databáze `Registr` (`HKLM`, `HKCU`).",
+        "Virtualizace a integrované subsystémy: Windows 11 obsahuje nativní hypervizor `Hyper-V` (v Pro+), izolovaný testovací `Windows Sandbox`, plnohodnotné linuxové jádro v `WSL 2` pro spouštění linuxových nástrojů i kontejnerů `Docker` a akceleraci načítání her `DirectStorage`.",
+        "Bezpečnostní model a licencování: ochrana kombinuje bezpečnostní identifikátory `SID`, `UAC`, `Microsoft Defender`, firewall, `SmartScreen`, `BitLocker` a izolaci jádra (`VBS`); jde o uzavřený komerční software s licencemi `OEM` (vázanými na základní desku), přenositelnými `Retail` a hromadnými `Volume`.",
+        "Silné a slabé stránky systému: hlavní předností je bezkonkurenční podpora her, profesionálního softwaru, ovladačů a podnikové správy (`Active Directory`, `Intune`); nevýhodou zůstávají licenční náklady, největší zájem tvůrců malwaru, vyšší nároky na hardware a telemetrie ve srovnání s `Linuxem` či uzavřeným ekosystémem `macOS`."
       ],
       priklady: [
-        "Typické soubory: C:\\Windows (systém), C:\\Program Files (programy), C:\\Users\\jmeno (profil uživatele)."
+        "Standardní adresářová struktura disku C: systémové soubory leží v `C:\\Windows` (`System32`), 64bitové aplikace v `C:\\Program Files`, 32bitové přes `WoW64` v `C:\\Program Files (x86)` a data uživatelů v `C:\\Users\\<jméno>`.",
+        "Diagnostika systému příkazem: příkaz `systeminfo` v `Terminálu` vypíše název OS, přesnou verzi buildu, datum původní instalace, čas spuštění, model procesoru, velikost fyzické i virtuální paměti a seznam nainstalovaných aktualizací `KB`.",
+        "Volba souborového systému na USB flash disku: pro uložení instalačního obrazu většího než `4 GiB` musíme jednotku naformátovat na `exFAT` nebo `NTFS`, protože `FAT32` takový soubor odmítne.",
+        "Výpis startovacích položek: příkaz `bcdedit /enum` v Terminálu spuštěném jako správce zobrazí konfiguraci zavaděče `Windows Boot Manager` a cestu k souboru `winload.efi`."
       ]
     },
     {
       nadpis: "Závěr",
-      minuty: 0.5,
+      minuty: 1,
       body: [
-        "Vývoj vedl od grafické nadstavby MS-DOS (1985) přes řadu 9x a jádro NT až k dnešnímu Windows 11; klíčové mezníky jsou Windows 95 (Start), XP (sjednocení) a 10 (systém jako služba).",
-        "Dnešní Windows jsou stabilní, víceúlohový a bezpečnější 64bitový systém na jádru NT, který se vyvíjí průběžnými aktualizacemi.",
-        "Pro správce i běžné uživatele je důležité používat podporovanou verzi kvůli bezpečnostním záplatám a rozumět základům architektury (NTFS, ovladače, služby, registr)."
+        "Vývojová linie k dnešním Windows: systém ušel za více než 40 let cestu od grafické nadstavby `Windows 1.0` nad DOSem z roku `1985` přes masové rozšíření `Windows 95` a profesionální architekturu `NT` až k modernímu `Windows 11 26H2`.",
+        "Tři rozhodující zlomové verze: `Windows 95` dalo základ ovládání s nabídkou Start, `Windows XP` sjednotilo domácí a firemní trh na stabilním jádru `NT` a `Windows 10/11` přinesla průběžný servisní model aktualizací a hardwarového zabezpečení.",
+        "Shrnutí technické podstaty: současná Windows jsou 64bitovým, víceúlohovým a víceuživatelským operačním systémem na hybridním jádru `NT` s `NTFS`, `Registrem` a vrstveným zabezpečením.",
+        "Nutnost používat podporované verze: po ukončení podpory starších systémů (`Windows 7` v roce `2020`, `Windows 10` v říjnu `2025` mimo `ESU`) přestávají vycházet bezpečnostní záplaty a počítač se stává zranitelným.",
+        "Praktický přínos přehledu historie: znalost vývoje vysvětluje řadu zdánlivých zvláštností dnešních Windows, od písmen jednotek přes existenci dvou složek `Program Files` až po rozdíly mezi edicemi."
       ],
       priklady: []
     }
   ],
   doplnujici: [
-    "V čem se Windows 95 lišily od Windows NT a proč se větve nakonec sjednotily ve Windows XP?",
-    "Co je to Patch Tuesday a proč je důležité mít podporovanou verzi Windows?",
-    "Proč Windows 11 vyžaduje TPM 2.0 a Secure Boot?",
-    "Jaké souborové systémy Windows používá a k čemu se hodí NTFS, FAT32 a exFAT?",
-    "Jaký je rozdíl mezi Windows Home a Pro a mezi klientským Windows a Windows Serverem?"
+    "Jak se technicky lišila větev Windows 9x od větve Windows NT a proč musel Microsoft s příchodem Windows XP obě větve sjednotit?",
+    "Co znamená pojem Patch Tuesday, jak funguje model „Windows jako služba“ a jaká rizika přináší používání Windows 10 po říjnu 2025 bez ESU?",
+    "Proč Windows 11 vyžaduje čip TPM 2.0, rozhraní UEFI se Secure Boot a od verze 24H2 i procesorové instrukce SSE4.2 a POPCNT?",
+    "Vysvětlete rozdíl mezi hybridním jádrem Windows NT, ochrannými kruhy Ring 0 a Ring 3 a rolí vrstvy WoW64.",
+    "Porovnejte souborové systémy FAT32, exFAT, NTFS a ReFS z pohledu velikosti souborů, oprávnění a odolnosti proti chybám.",
+    "Jaký je rozdíl mezi klientskými edicemi Windows 11 Home, Pro a Enterprise a jakou roli plní serverová edice Windows Server 2025?"
   ]
 });
 
@@ -254,9 +304,11 @@ window.QUESTIONS.push({
       nadpis: "Úvod",
       minuty: 1,
       body: [
-        "Windows 11 (říjen 2021) je aktuální klientský systém Microsoftu s moderním, zaobleným designem Fluent; ve své přednášce projdu prostředí, plochu, Start, hlavní panel, Průzkumníka a správu aplikací.",
-        "Grafické uživatelské rozhraní (GUI) tvoří okna, ikony, nabídky a ukazatel; hlavním místem pro nastavení jsou Nastavení (Win + I), vedle nich zůstaly i starší Ovládací panely.",
-        "Základní klávesové zkratky ušetří hodně času a budu je uvádět průběžně: Win, Win + E, Win + D, Win + X, Win + I, Win + L, Win + Tab, Alt + Tab."
+        "Vizuální identita Windows 11: od vydání `5. 10. 2021` staví systém na moderním designovém jazyku `Fluent Design`, zaoblených oknech, poloprůhledném materiálu `Mica` a čistém rozvržení optimalizovaném pro ovládání myší, klávesnicí i dotykem.",
+        "Struktura výkladu otázky: postupně rozeberu přihlášení a orientaci v prostředí, plochu a práci s okny, nabídku `Start`, hlavní panel s oznamovací oblastí, `Průzkumníka souborů` a správu aplikací.",
+        "Dvě vrstvy systémové konfigurace: primárním centrem předvoleb je moderní aplikace `Nastavení` (`Win+I`), zatímco pro vybrané pokročilé úlohy (správa napájení, síťové adaptéry, zvukové profily) zůstávají v systému klasické `Ovládací panely` (`control`).",
+        "Produktivita pomocí klávesnice: znalost základních zkratek jako `Win+E`, `Win+I`, `Win+X`, `Win+D`, `Win+V` či `Ctrl+Shift+Esc` zásadně zrychluje každodenní práci i obsluhu systému bez myši.",
+        "Průběžné inovace rozhraní: aktualizace `22H2` až `26H2` výrazně obohatily prostředí o záložky v Průzkumníku, nativní práci s archivy `7z`/`RAR`, vylepšené vyhledávání a flexibilnější nabídku Start i hlavní panel."
       ],
       priklady: []
     },
@@ -264,101 +316,133 @@ window.QUESTIONS.push({
       nadpis: "Prostředí systému a přihlášení",
       minuty: 1.5,
       body: [
-        "Po spuštění se zobrazí zamykací obrazovka (hodiny, pozadí) a přihlášení heslem, PIN kódem nebo Windows Hello (obličej, otisk prstu); uživatel může mít místní účet nebo účet Microsoft.",
-        "Při instalaci Windows 11 Home (a nově i Pro) se vyžaduje internet a účet Microsoft; edice: Home, Pro, Enterprise, Education; minimální požadavky: TPM 2.0, Secure Boot, 4 GB RAM, 64 GB disk, 64bitový procesor.",
-        "Hlavní součásti prostředí: plocha s ikonami a pozadím, hlavní panel, nabídka Start, Průzkumník souborů, Nastavení, Správce úloh, oznamovací oblast a rychlá nastavení.",
-        "Menu Win + X (nabídka pro zkušené uživatele) rychle otevře Správu zařízení, Správu disků, Terminál, Správce úloh, Nastavení, Průzkumník a vypnutí počítače."
-      ],
-      priklady: []
-    },
-    {
-      nadpis: "Plocha",
-      minuty: 2,
-      body: [
-        "Plocha (Desktop) je pracovní prostředí, kam se ukládají ikony souborů, složek a zástupců; ve výchozím stavu obsahuje jen Koš, ostatní systémové ikony (Tento počítač, Ovládací panely, Síť) zapneme v Nastavení → Přizpůsobení → Motivy → Nastavení ikon plochy.",
-        "Přizpůsobení: pozadí (obrázek, jednolitá barva, prezentace, Windows Spotlight), barvy akcentu, tmavý/světlý režim, motivy, zamykací obrazovka a písma; pravý klik na plochu → Přizpůsobit.",
-        "Pravé tlačítko na plochu: Zobrazit (velikost ikon), Seřadit, Nové (složka, zástupce, dokument), Nastavení zobrazení (rozlišení, měřítko 100–125 %, více monitorů, noční světlo).",
-        "Virtuální plochy (Win + Tab; nová Win + Ctrl + D, přepínání Win + Ctrl + šipky) umožňují oddělit pracovní a soukromé aplikace; Snap Layouts (Win + Z, najetí na tlačítko maximalizace) rozloží okna do mřížky.",
-        "Zástupce (.lnk) je odkaz na soubor či program, smazání zástupce nesmaže originál; Koš uchová smazané soubory do vyprázdnění (Shift + Delete maže natrvalo)."
+        "Zamykací a přihlašovací obrazovka: po startu nebo po zamknutí (`Win+L`) se zobrazí zamykací obrazovka s hodinami, stavem sítě, rychlými informacemi a dynamickým pozadím `Windows Spotlight`; stiskem klávesy či kliknutím přejdeme na přihlášení uživatele.",
+        "Moderní možnosti ověření identity: systém podporuje přihlášení pomocí `Windows Hello` (rozpoznání obličeje přes IR kameru, otisk prstu s ochranou `Enhanced Sign-in Security`, hardwarový klíč `FIDO2` nebo `Passkey`), rychlý místní `PIN` vázaný na čip `TPM 2.0`, klasické heslo i funkci `Dynamické zamknutí` po vzdálení spárovaného telefonu přes `Bluetooth`.",
+        "Účet Microsoft vs. místní účet: instalace edice `Home` (a standardně při průvodci `OOBE` i `Pro`) vyžaduje internet a `účet Microsoft`, který synchronizuje nastavení, cloud `OneDrive`, nákupy v `Microsoft Store` a šifrovací klíč `BitLocker`; místní účet je vázaný pouze na jeden počítač bez cloudové synchronizace.",
+        "Hlavní stavební kameny rozhraní: pracovní prostředí tvoří `plocha` s ikonami, `hlavní panel` při spodním okraji, `nabídka Start`, `Průzkumník souborů`, panely `Rychlá nastavení` a `Centrum oznámení`.",
+        "Nabídka pro zkušené uživatele: stiskem `Win+X` nebo pravým kliknutím na logo `Start` se otevře textové menu s přímým přístupem ke `Správci zařízení`, `Správě disků`, `Správě počítače`, `Správci úloh`, `Terminálu`, `Nastavení` a možnostem vypnutí.",
+        "Přístupnost a přepínání relací: přímo z přihlašovací obrazovky lze změnit rozložení klávesnice, připojit se k `Wi-Fi`, zapnout nástroje usnadnění přístupu (`Předčítač`, `Lupa`, `Klávesnice na obrazovce`) nebo rychle přepnout uživatele bez ukončení spuštěných programů."
       ],
       priklady: [
-        "Win + D zobrazí plochu; Win + M minimalizuje okna; Alt + Tab přepíná mezi okny; Win + ← / → přichytí okno k polovině obrazovky."
+        "Rychlé zabezpečení stanice: před odchodem od počítače vždy zamkneme relaci zkratkou `Win+L`; pokud chceme přenechat PC kolegovi bez zavření svých oken, zvolíme `Přepnout uživatele`.",
+        "Otevření správy přes Win+X: kombinace `Win+X` a následně klávesy `M` spustí `Správce zařízení`, písmeno `K` `Správu disků`, `G` `Správu počítače` a `T` `Správce úloh`.",
+        "Přepnutí klávesnice při přihlášení: zkratkou `Win+Mezerník` nebo `Alt+Shift` snadno přepneme mezi českou `QWERTZ` a anglickou `QWERTY` klávesnicí, což brání překlepům v heslech."
+      ]
+    },
+    {
+      nadpis: "Plocha a práce s okny",
+      minuty: 2,
+      body: [
+        "Úloha plochy a systémové ikony: `Plocha` (`C:\\Users\\<jméno>\\Desktop` doplněná sdílenou složkou `C:\\Users\\Public\\Desktop`) slouží pro spouštění programů a odkládání dokumentů; po instalaci obsahuje pouze `Koš`, přičemž ikony `Tento počítač`, `Uživatelské soubory`, `Síť` a `Ovládací panely` zapneme v `Nastavení → Přizpůsobení → Motivy → Nastavení ikon plochy`.",
+        "Práce se zástupci a Košem: zástupce (`.lnk`) je pouze malý odkazový soubor ukazující na program či složku – jeho smazáním cílová data nezmizí; smazané soubory putují do `Koše` k případnému obnovení, kdežto `Shift+Delete` je odstraní okamžitě bez přesunu do Koše.",
+        "Přizpůsobení vzhledu a více monitorů: pravý klik na prázdnou plochu → `Přizpůsobit` mění tapetu, motiv (`.theme`), tmavý či světlý režim a barvu motivu; volba `Nastavení zobrazení` řídí rozlišení, obnovovací frekvenci (`Hz`), měřítko (`100 %`, `125 %`), `Noční osvětlení` a režim projekce `Win+P` (`Duplikovat`, `Rozšířit`, `Jen druhá obrazovka`), přičemž Windows si pamatuje pozice oken po odpojení monitoru.",
+        "Rozvržení oken Snap Layouts a Snap Groups: najetím kurzoru na tlačítko maximalizace okna nebo stiskem `Win+Z` se zobrazí mřížky pro rozdělení obrazovky na poloviny, třetiny či čtvrtiny s funkcí `Snap Assist` pro výběr dalšího okna; seskupená okna tvoří na hlavním panelu společnou `skupinu přichycení` (`Snap Group`), kterou lze obnovit jedním kliknutím.",
+        "Přichycení oken dotykem a myší: přetažením okna k hornímu okraji displeje se vysune lišta rozvržení `Snap Bar`, přičemž zatřesením titulkovým pruhem okna (`Aero Shake`, volitelné v `Nastavení → Systém → Multitasking`) lze minimalizovat ostatní okna.",
+        "Virtuální plochy pro oddělení agend: zobrazení úloh (`Win+Tab`) umožňuje vytvářet samostatné pracovní plochy (např. jedna pro školní projekt a druhá pro komunikaci) včetně rozdílných tapet; zkratka `Win+Ctrl+D` vytvoří novou plochu, `Win+Ctrl+←/→` mezi nimi přepíná a `Win+Ctrl+F4` plochu zavře.",
+        "Klávesová správa oken a schránky: `Alt+Tab` přepíná otevřené aplikace, `Win+D` jedním stiskem minimalizuje i obnoví všechna okna na plochu, `Win+Home` minimalizuje vše kromě aktivního okna, `Win+.` otevírá panel emoji a speciálních symbolů a `Win+V` otevře historii schránky včetně připínání textů a vkládání prostého textu."
+      ],
+      priklady: [
+        "Rozdělení obrazovky při psaní poznámek: okno prohlížeče přichytíme vlevo (`Win+←`) a okno textového editoru vpravo, případně zvolíme třísloupcovou mřížku přes `Win+Z` na širokoúhlém monitoru.",
+        "Oddělení prezentace virtuální plochou: před připojením projektoru vytvoříme zkratkou `Win+Ctrl+D` čistou druhou plochu jen s prezentací a přes `Win+P` zvolíme režim `Rozšířit` nebo `Duplikovat`.",
+        "Rozšířená schránka Win+V: po jednorázovém povolení v `Nastavení → Systém → Schránka` uchovává posledních 25 zkopírovaných textů a snímků obrazovky i po zkopírování další položky; `Ctrl+Shift+V` vloží obsah bez formátování.",
+        "Práce se skupinou přichycených oken: pokud jsme si rozdělili `Word` a `Edge` do `Snap Group`, po přepnutí k jiné hře či prezentaci stačí najet myší na ikonu na panelu a jedním kliknutím obnovit celou dvojici vedle sebe."
       ]
     },
     {
       nadpis: "Nabídka Start",
-      minuty: 2.5,
+      minuty: 2,
       body: [
-        "Nabídka Start se ve Windows 11 ve výchozím stavu zobrazuje uprostřed (zarovnání vlevo se přepne v Nastavení → Přizpůsobení → Hlavní panel → Chování hlavního panelu); otevírá se klávesou Win nebo tlačítkem s logem Windows.",
-        "Obsahuje vyhledávací pole, oddíl Připnuté (mřížka ikon aplikací, které si uživatel připnul), oddíl Doporučené (nedávno otevřené soubory a nově nainstalované aplikace) a tlačítko Všechny aplikace s abecedním seznamem.",
-        "Dole je profil uživatele (změna nastavení účtu, zamknutí, odhlášení) a tlačítko napájení (Režim spánku, Vypnout, Restartovat); živé dlaždice z Windows 10 zmizely.",
-        "Úpravy: klik pravým tlačítkem na ikonu → Odepnout od nabídky Start / Připnout na hlavní panel / Odinstalovat / Přesunout; složky zobrazené vedle vypínače (Dokumenty, Stahování, Nastavení) lze volit v Nastavení → Přizpůsobení → Start → Složky.",
-        "Hledání: po stisknutí Win a začátku psaní se hledá v aplikacích, souborech, nastaveních i na webu (Bing); z příkazu Win + R (Spustit) lze rychle spouštět programy, např. notepad, cmd, control, msconfig, appwiz.cpl."
+        "Pozice a vyvolání nabídky Start: ve Windows 11 je tlačítko `Start` standardně vycentrované uprostřed hlavního panelu; v `Nastavení → Přizpůsobení → Hlavní panel → Chování hlavního panelu` lze zarovnání vrátit doleva; otevírá se klávesou `Win` nebo `Ctrl+Esc`.",
+        "Struktura nabídky Start: v horní části je vyhledávací lišta, pod ní oddíl `Připnuté` s mřížkou ikon (nahradily živé dlaždice z Windows 10 a lze je seskupovat do složek), tlačítko `Všechny aplikace` s abecedním rejstříkem a oddíl `Doporučené` s nedávno upravenými soubory a novými instalacemi.",
+        "Uživatelský profil a napájení: ve spodní liště vlevo je avatar přihlášeného uživatele (rychlé zamknutí, odhlášení, správa účtu) a vpravo tlačítko napájení nabízející `Režim spánku`, `Vypnout`, `Restartovat`, případně `Režim hibernace`.",
+        "Přizpůsobení a správa ikon: pravý klik na libovolnou ikonu nabídne `Připnout na Start`, `Připnout na hlavní panel`, `Spustit jako správce`, `Otevřít umístění souboru` nebo `Odinstalovat`; v `Nastavení → Přizpůsobení → Start` lze zvolit rozvržení (`Více připnutých`, `Výchozí`, `Další doporučení`) a přidat zástupce složek (`Dokumenty`, `Stažené soubory`, `Nastavení`) vedle vypínače.",
+        "Systémové vyhledávání a filtry: stisknutím `Win` a napsáním dotazu systém prohledává lokální aplikace, dokumenty, ovládací prvky i web (vyhledávání lze zúžit předponou `aplikace:`, `dokumenty:` či `nastavení:`); rozsah indexování souborů se nastavuje v `Nastavení → Soukromí a zabezpečení → Hledání ve Windows` (`Klasický` vs. `Rozšířený`).",
+        "Historie hledání a ochrana soukromí: v `Nastavení → Soukromí a zabezpečení → Oprávnění k vyhledávání` může uživatel vypnout ukládání lokální historie hledání, zobrazování zajímavostí ve vyhledávání nebo prohledávání obsahu účtu Microsoft.",
+        "Spouštění příkazů přes dialog Spustit: zkratka `Win+R` otevírá přímý spouštěč pro spustitelné soubory, konzole `.msc`, moduly Ovládacích panelů `.cpl`, virtuální složky (`shell:appsfolder`) i přímé odkazy `ms-settings:`."
       ],
       priklady: [
-        "Win + R → „appwiz.cpl“ otevře Programy a funkce; „services.msc“ Služby; „compmgmt.msc“ Správu počítače."
+        "Tvorba složek v nabídce Start: přetažením jedné připnuté ikony na druhou vznikne v oddílu `Připnuté` pojmenovatelná složka, například „Kancelář“ nebo „Vývojové nástroje“.",
+        "Rychlé příkazy do dialogu Win+R: `appwiz.cpl` otevře klasický seznam programů, `ncpa.cpl` síťová připojení, `dxdiag` diagnostiku grafiky a zvuku, `services.msc` služby a `ms-settings:windowsupdate` rovnou aktualizace.",
+        "Přepnutí Startu do klasické pozice: `Nastavení → Přizpůsobení → Hlavní panel → Chování hlavního panelu → Zarovnání hlavního panelu → Vlevo`."
       ]
     },
     {
-      nadpis: "Hlavní panel",
+      nadpis: "Hlavní panel a oznamovací oblast",
       minuty: 2.5,
       body: [
-        "Hlavní panel (taskbar) je lišta u dolního okraje obrazovky: vlevo/uprostřed tlačítko Start, Hledání, Zobrazení úloh (Task View), Widgety, připnuté a spuštěné aplikace; vpravo oznamovací oblast s hodinami.",
-        "Spuštěné aplikace mají pod ikonou čárku; kliknutí aplikaci aktivuje či minimalizuje, najetí ukáže náhled oken, pravé tlačítko zobrazí Skokový seznam (naposledy otevřené soubory) a možnost Připnout; střední tlačítko spustí novou instanci.",
-        "Oznamovací oblast (systémová lišta, tray) obsahuje skryté ikony (šipka nahoru), jazyk klávesnice (CES/ENG), zvuk, Wi-Fi, baterii; kliknutí na ni otevře Rychlá nastavení (Win + A: Wi-Fi, Bluetooth, jas, zvuk, režim spánku, režim Letadlo) a kalendář s centrem oznámení (Win + N).",
-        "Přizpůsobení hlavního panelu (pravý klik → Nastavení hlavního panelu): zobrazit/skrýt Hledání, Zobrazení úloh, Widgety, ikony v rohu, automatické skrytí a zarovnání; hlavní panel ve Windows 11 nelze oficiálně přesunout na bok či nahoru.",
-        "Další ovládací prvky: tlačítko Zobrazit plochu (pravý dolní okraj), Správce úloh (Ctrl + Shift + Esc nebo pravý klik na Start), Win + číslo (1–9) spustí aplikaci připnutou na dané pozici."
+        "Rozvržení prvků na hlavním panelu: spodní lišta sdružuje tlačítko `Start`, vyhledávání, `Zobrazení úloh` (`Task View`), panel `Widgety` (`Win+W`) vlevo, připnuté i právě spuštěné aplikace uprostřed a `oznamovací oblast` s hodinami vpravo; novější sestavení `26H2` rozšiřují volby velikosti i přesouvání panelu.",
+        "Práce s běžícími okny a přetečením: aktivní či minimalizovaná aplikace má pod ikonou barevný indikátor (včetně odznaků s počtem nepřečtených zpráv či indikátoru průběhu stahování); najetí myší ukáže živé miniatury oken s křížkem pro zavření, klik středním tlačítkem nebo `Shift+klik` otevře další nezávislou instanci a při nedostatku místa vznikne nabídka přetečení.",
+        "Skokové seznamy (Jump Lists): pravým kliknutím na ikonu aplikace na hlavním panelu se otevře seznam naposledy otevíraných dokumentů, častých akcí (např. nové anonymní okno prohlížeče), možnost připnutí a příkaz pro zavření všech oken.",
+        "Oznamovací oblast a Rychlá nastavení: pravý okraj panelu obsahuje šipku se skrytými ikonami aplikací na pozadí, přepínač jazyka klávesnice, ikony sítě, hlasitosti a baterie; kliknutí na sdruženou ikonu sítě/zvuku nebo zkratka `Win+A` otevře `Rychlá nastavení` pro `Wi-Fi`, `Bluetooth`, jas, zvuk, `Úsporu energie`, `Režim v letadle` a `Sdílení nablízko` (přes ikonku tužky lze dlaždice upravit).",
+        "Centrum oznámení a kalendář: kliknutí na datum a čas či stisk `Win+N` zobrazí měsíční kalendář s minutkou režimu `Soustředění` a chronologický přehled doručených oznámení od aplikací i systému.",
+        "Panel Widgety a sdílení na dálku: levá ikona počasí nebo zkratka `Win+W` otevírá karty `Widgetů` (kalendář, poznámky, burza, zprávy), zatímco funkce `Sdílení nablízko` (`Near Share`) v Rychlých nastaveních přenáší soubory přes `Bluetooth` a `Wi-Fi` mezi blízkými PC.",
+        "Konfigurace a klávesové zkratky panelu: přes pravý klik na prázdné místo → `Nastavení hlavního panelu` vypneme nepotřebné položky (`Widgety`, `Hledání`), zapneme automatické skrývání, nastavíme sdružování tlačítek (`Vždy` / `Když je plný` / `Nikdy`) a vybereme ikony viditelné trvale v rohu; zkratky `Win+1` až `Win+9` spouštějí prvních devět připnutých aplikací zleva."
       ],
       priklady: [
-        "Win + 1 spustí první aplikaci na hlavním panelu (např. Edge), Win + T přepíná mezi ikonami panelu."
+        "Spouštění aplikací číselnou zkratkou: `Win+1` aktivuje první aplikaci na hlavním panelu, `Shift+Win+1` otevře její nové okno a `Ctrl+Shift+Win+1` ji spustí s právy správce.",
+        "Rychlé nastavení bez hledání v menu: kombinace `Win+A` během vteřiny zpřístupní přepnutí výstupního zvukového zařízení (sluchátka vs. reproduktory) a jasu displeje.",
+        "Pohyb po hlavním panelu klávesnicí: `Win+T` přesouvá výběr mezi ikonami aplikací, `Win+B` zaměří skryté ikony v oznamovací oblasti a `Win+Alt+Enter` nad ikonou otevře nastavení panelu."
       ]
     },
     {
       nadpis: "Průzkumník souborů",
-      minuty: 2.5,
+      minuty: 3,
       body: [
-        "Průzkumník souborů (explorer.exe, Win + E) je správce souborů a složek; ve Windows 11 má novou příkazovou lištu (ikony Nový, Vyjmout, Kopírovat, Vložit, Přejmenovat, Sdílet, Odstranit, Seřadit, Zobrazit) místo pásu karet a od verze 22H2 také karty (záložky).",
-        "Rozložení: navigační podokno vlevo (Domů, Galerie, OneDrive, Tento počítač, Síť, Rychlý přístup), adresní řádek nahoře, vyhledávací pole, seznam souborů, podokno náhledu/podrobností; Domů obsahuje oblíbené a nedávné soubory.",
-        "Struktura disků: Tento počítač zobrazuje jednotky (C: systém, D:…), složky C:\\Windows, C:\\Program Files, C:\\Users; knihovny/složky Dokumenty, Obrázky, Stahování, Plocha; soubory mají příponu (.docx, .exe) – příponu zobrazíme v Zobrazit → Zobrazit → Přípony názvů souborů.",
-        "Operace se soubory: kopírování Ctrl + C/V, přesun Ctrl + X/V, přetažení myší (přesun na stejném disku, kopie mezi disky), přejmenování F2, vyhledávání Ctrl + E, výběr více souborů Ctrl nebo Shift, vlastnosti Alt + Enter; skryté soubory a atributy (jen pro čtení, skrytý).",
-        "Sdílení a zabezpečení: karta Zabezpečení (oprávnění NTFS), sdílení do sítě (SMB), OneDrive synchronizuje složky do cloudu; komprese a práce s archivy přímo v nabídce (ZIP, od verze 23H2 nativně i rozbalování 7z, RAR a TAR)."
+        "Moderní prostředí Průzkumníka: proces `explorer.exe` (`Win+E`) nabízí ve Windows 11 zjednodušenou horní příkazovou lištu (tlačítka `Nový`, `Vyjmout`, `Kopírovat`, `Vložit`, `Přejmenovat`, `Sdílet`, `Odstranit`, `Seřadit`, `Zobrazit`) a od verze `22H2` také práci s `kartami` (záložkami) v jednom okně.",
+        "Navigační podokno a speciální zobrazení: levý panel zpřístupňuje pohled `Domů` (rychlý přístup, oblíbené položky a nedávné soubory), `Galerii` (chronologická časová osa fotografií od `23H2`), cloudový `OneDrive`, `Tento počítač` s diskovými jednotkami a `Síť` pro přístup ke sdíleným složkám protokolem `SMB`.",
+        "Adresní řádek, vyhledávání a náhled: horní adresní řádek zobrazuje klikací drobečkovou cestu i přímý vstup pro zápis cesty či spuštění `cmd`/`powershell`; vyhledávací pole podporuje filtry podle typu, velikosti a data, zatímco vpravo lze otevřít podokno `Náhled` (`Alt+P`) nebo `Podrobnosti` (`Alt+Shift+P`).",
+        "Adresářová struktura a přípony souborů: na systémovém oddílu `C:` jsou klíčové složky `C:\\Windows`, `C:\\Program Files`, `C:\\Program Files (x86)`, skrytá `C:\\ProgramData` a uživatelské profily `C:\\Users`; v menu `Zobrazit → Zobrazit → Přípony názvů souborů` je zásadní zapnout zobrazování přípon proti podstrčeným souborům typu `dokument.pdf.exe`.",
+        "Operace se soubory, atributy a klávesnice: přetažení myší na témže disku soubor přesouvá, mezi různými disky kopíruje (držením `Ctrl` vynutíme kopii, `Shift` přesun); klávesa `F2` přejmenuje položku, `Ctrl+Shift+N` založí novou složku, `Ctrl+Shift+C` zkopíruje cestu vybraného souboru a `Alt+Enter` otevře vlastnosti s atributy (`Jen pro čtení`, `Skrytý`).",
+        "Kontextové menu, archivy a obrazy disků: Windows 11 používá zkrácenou kontextovou nabídku s volbou `Zobrazit další možnosti` (`Shift+F10`); od verzí `23H2` a `24H2` Průzkumník nativně rozbaluje i vytváří nezašifrované archivy `ZIP`, `7z`, `RAR` a `TAR`, a poklepáním na obraz `.iso` jej připojí jako virtuální mechaniku.",
+        "Sdílení, síťové jednotky a cloud: ve vlastnostech složky nastavíme na kartě `Sdílení` přístup v lokální síti (včetně připojení síťové jednotky přes `\\\\server\\sdileni`) a na kartě `Zabezpečení` podrobná práva `NTFS`; složky `Plocha`, `Dokumenty` a `Obrázky` lze přímo synchronizovat do `OneDrive` včetně funkce `Soubory na vyžádání`.",
+        "Připojení obrazů a přepínání pohledů: v Průzkumníku lze zkratkami `Ctrl+Shift+1` až `8` přepínat velikost ikon a podrobností, zatímco dvakrát kliknutý instalační obraz `.iso` či virtuální disk `.vhdx` se ihned připojí jako samostatná písmenná jednotka bez externího softwaru."
       ],
       priklady: [
-        "Ctrl + Shift + N vytvoří novou složku; Win + E otevře Průzkumníka; F5 obnoví zobrazení; Alt + ← (nebo Backspace) vrací zpět v historii, Alt + ↑ o úroveň výš."
+        "Práce s kartami a navigací v Průzkumníku: `Ctrl+T` otevře novou záložku, `Ctrl+W` ji zavře, `Ctrl+Tab` mezi kartami přepíná, `Alt+←` vrací zpět v historii a `Alt+↑` skočí do nadřazené složky.",
+        "Rychlý skok do systémových složek a kopie cesty: zadáním `%AppData%` nebo `%Temp%` do adresního řádku se ihned otevřou aplikační či dočasné složky uživatele; výběr souboru a `Ctrl+Shift+C` zkopíruje jeho celou cestu do schránky.",
+        "Terminál a filtrování přímo v okně: napsáním `cmd` nebo `wt` do adresního řádku (`Alt+D`) spustíme terminál přímo v dané složce; vyhledávací dotaz `druh:=dokument velikost:>5MB` okamžitě vyfiltruje velké dokumenty.",
+        "Klasické kontextové menu jedním stiskem: výběr souboru a stisk `Shift+F10` (nebo `Shift+pravý klik`) okamžitě vyvolá kompletní kontextovou nabídku bez mezikroku."
       ]
     },
     {
       nadpis: "Aplikace a jejich správa",
       minuty: 2.5,
       body: [
-        "Aplikace se instalují z Microsoft Store (ověřené balíčky, automatické aktualizace), ze souborů .exe nebo .msi (instalační průvodce) a příkazem winget (správce balíčků, např. winget install 7zip.7zip).",
-        "Odinstalace: Nastavení → Aplikace → Nainstalované aplikace (Win + I → Aplikace) nebo pravý klik na položku ve Startu → Odinstalovat; klasicky přes appwiz.cpl (Programy a funkce); u zbytkových dat pomáhá čištění složek AppData.",
-        "Výchozí aplikace (Nastavení → Aplikace → Výchozí aplikace) určují, čím se otevře typ souboru či odkaz (např. PDF, http); Aplikace při spuštění (Nastavení → Aplikace → Po spuštění) umožňují zakázat spouštění programů se systémem a zrychlit start.",
-        "Správce úloh (Ctrl + Shift + Esc): karty Procesy (využití CPU, paměti, disku, sítě; Ukončit úlohu u zamrzlé aplikace), Výkon, Historie aplikací, Aplikace při spuštění, Uživatelé, Podrobnosti a Služby.",
-        "Volitelné funkce Windows (optionalfeatures: Hyper-V, Subsystém Windows pro Linux – WSL, Windows Sandbox), aktualizace aplikací v Obchodě, oprávnění aplikací (kamera, mikrofon, poloha v Nastavení → Soukromí), režim kompatibility starších programů a omezení v režimu S (S mode)."
+        "Způsoby a formáty instalace: programy instalujeme bezpečně z `Microsoft Store` (balíčky `.msix`/`.appx` v izolovaném sandboxu s čistou odinstalací a automatickými aktualizacemi), klasickými instalátory `.exe` a `.msi` (databázový Windows Installer podporující tichou instalaci `msiexec`), jako přenosné `portable` programy nebo příkazem `winget`.",
+        "Správce balíčků winget: oficiální nástroj příkazového řádku (`Windows Package Manager`) umí vyhledávat, instalovat, odinstalovávat, exportovat seznam programů do JSON pro přenos na nový počítač a hromadně aktualizovat desítky aplikací najednou bez klikání na klamavé reklamy.",
+        "Odinstalace, oprava a reset aplikací: aplikace odebíráme v `Nastavení → Aplikace → Nainstalované aplikace`, pravým klikem ve Startu nebo přes klasické `appwiz.cpl`; u moderních aplikací lze v `Upřesnit možnosti` provést rychlou `Opravu` nebo `Obnovení`, kdežto klasické `.exe` mohou zanechat data v `%AppData%` a `%LocalAppData%`.",
+        "Výchozí aplikace a oprávnění soukromí: v `Nastavení → Aplikace → Výchozí aplikace` přiřazujeme konkrétní programy ke konkrétním příponám (`.pdf`, `.mp4`) a protokolům (`HTTP`, `MAILTO`); v `Nastavení → Soukromí a zabezpečení` omezujeme aplikacím přístup ke kameře, mikrofonu či poloze.",
+        "Správa aplikací po spuštění: v `Nastavení → Aplikace → Po spuštění` nebo ve `Správci úloh` na stejnojmenné kartě můžeme zakázat automatické spouštění programů při startu Windows a zkontrolovat jejich dopad na rychlost přihlášení.",
+        "Správce úloh pro dohled nad procesy: zkratka `Ctrl+Shift+Esc` otevírá `Správce úloh`, kde na kartě `Procesy` vidíme aktuální spotřebu `CPU`, `RAM`, disku, sítě i `GPU` a tlačítkem `Ukončit úlohu` zastavíme zamrzlý program; další karty ukazují `Výkon`, `Historii aplikací`, `Uživatele`, `Podrobnosti` (s `PID` a prioritou) a `Služby`.",
+        "Volitelné funkce, Sandbox a PowerToys: dialog `optionalfeatures` umožňuje zapnout `Subsystém Windows pro Linux (WSL)`, `Hyper-V` či izolovaný `Windows Sandbox` pro bezpečné testování podezřelých souborů; starší software lze spustit přes `Vlastnosti → Kompatibilita`, pokročilí uživatelé často instalují sadu `Microsoft PowerToys` (např. `FancyZones`, `PowerToys Run`) a levná zařízení v `režimu S` povolují jen aplikace ze Store."
       ],
       priklady: [
-        "winget upgrade --all aktualizuje všechny programy; winget search firefox vyhledá balíček; taskkill /im notepad.exe ukončí proces z příkazového řádku.",
-        "Instalace aplikace z cizího zdroje může obsahovat malware – SmartScreen a UAC před spuštěním upozorní."
+        "Správa softwaru přes winget: `winget search vlc` vyhledá balíček, `winget install VideoLAN.VLC` jej tiše nainstaluje, `winget export -o balicky.json` uloží seznam aplikací pro nový PC a `winget upgrade --all` aktualizuje všechny podporované programy.",
+        "Ukončení zaseklého programu z příkazového řádku: vedle tlačítka ve `Správci úloh` (`Ctrl+Shift+Esc`) lze proces násilně zastavit příkazem `taskkill /IM notepad.exe /F` nebo podle čísla procesu `taskkill /PID 4512 /F`.",
+        "Otevření složky po spuštění a volitelných funkcí: příkaz `shell:startup` zadaný do `Win+R` otevře složku pro automatické spouštění programů; příkaz `optionalfeatures` otevře zapnutí `Windows Sandbox` nebo `WSL`.",
+        "Zabezpečení při instalaci z internetu: před spuštěním neznámého `.exe` z webu provede kontrolu reputace filtr `SmartScreen` a systémové změny pohlídá výzva `UAC`."
       ]
     },
     {
       nadpis: "Závěr",
       minuty: 0.5,
       body: [
-        "Windows 11 nabízí sjednocené prostředí: plochu pro práci, Start a hlavní panel ke spouštění a přepínání aplikací, Průzkumník pro soubory a Nastavení se Správcem úloh pro správu aplikací.",
-        "Při práci pomáhají klávesové zkratky (Win + E, Win + I, Win + D, Ctrl + Shift + Esc) a přizpůsobení prostředí potřebám uživatele.",
-        "Bezpečnou a přehlednou práci podpoří instalace aplikací z ověřených zdrojů (Microsoft Store, winget) a pravidelná kontrola programů spouštěných po startu."
+        "Jednotná stavba prostředí Windows 11: přihlašovací obrazovka s `Windows Hello`, plocha s okny, nabídka Start, hlavní panel a kartový `Průzkumník` tvoří ergonomický celek pro každodenní práci.",
+        "Zrychlení práce přes zkratky a okna: kombinace `Win+E`, `Win+I`, `Win+X`, `Win+V`, mřížky `Snap Layouts` a virtuální plochy dramaticky zvyšují přehlednost při práci s více dokumenty.",
+        "Čitelnost a bezpečnost v Průzkumníku: zapnutí přípon souborů a vědomá práce s oprávněními i košem předcházejí ztrátě dat a nechtěnému spuštění maskovaného škodlivého kódu.",
+        "Moderní správa aplikací: využívání `Microsoft Store`, formátu `.msix` a správce `winget` zajišťuje legální, čistou a průběžně aktualizovanou softwarovou výbavu počítače.",
+        "Udržování svižného chodu: pravidelná kontrola programů spouštěných po startu a diagnostika zátěže ve `Správci úloh` jsou základem spolehlivého fungování stanice."
       ],
       priklady: []
     }
   ],
   doplnujici: [
-    "Jak změníte zarovnání nabídky Start do levé strany a jaké části Start obsahuje?",
-    "Jak zastavíte aplikaci, která zamrzla, a jak zjistíte, který program nejvíc zatěžuje procesor či paměť?",
-    "Jaký je rozdíl mezi zástupcem, přesunem a kopií souboru a co se stane při Shift + Delete?",
-    "Jak nainstalujete a odinstalujete aplikaci ve Windows 11 a co je winget?",
-    "Co je nového v Průzkumníku souborů Windows 11 oproti Windows 10?"
+    "Jak vrátíte nabídku Start na levou stranu obrazovky, jaké sekce Start ve Windows 11 obsahuje a jak v něm vytvoříte složku ikon?",
+    "Jakými způsoby zjistíte, která aplikace vytěžuje procesor či paměť, a jak bezpečně ukončíte zamrzlý program?",
+    "Jaký je rozdíl mezi zástupcem (.lnk), přesunem souboru v rámci disku, kopií mezi disky a smazáním klávesou Delete oproti Shift+Delete?",
+    "Proč je důležité zapnout v Průzkumníku zobrazování přípon názvů souborů a jaké novinky přinesl Průzkumník ve Windows 11 22H2–24H2?",
+    "Jak nainstalujete, aktualizujete a odinstalujete aplikaci přes správce balíčků winget a v čem se liší instalace ze Store (.msix) od klasického .exe instalátoru?",
+    "K čemu slouží virtuální plochy, Snap Layouts a historie schránky Win+V a jakými klávesovými zkratkami se ovládají?"
   ]
 });
 
@@ -372,104 +456,132 @@ window.QUESTIONS.push({
       nadpis: "Úvod",
       minuty: 0.5,
       body: [
-        "V této otázce se zaměřím na to, jak Windows 11 komunikuje s uživatelem (oznámení), jak chrání systém před neoprávněnými změnami (řízení uživatelských účtů, účty a skupiny) a jak lze zrychlit pomalý počítač.",
-        "Všechna nastavení najdeme hlavně v Nastavení (Win + I), v Ovládacích panelech a v nástrojích typu Správce úloh či Správa počítače.",
-        "Správné nastavení oprávnění i údržba výkonu patří mezi základní praktické dovednosti při každodenní správě stanice."
+        "Tematický záběr otázky: zaměříme se na to, jak Windows 11 předává zprávy uživateli (`Oznámení`), jak chrání systém před neoprávněnými změnami (`UAC`, účty a skupiny) a jak systematicky odstraňovat příčiny pomalého počítače.",
+        "Propojení moderního a pokročilého ovládání: většinu nastavení obslouží aplikace `Nastavení` (`Win+I`), ale pro hlubší konfiguraci oprávnění a výkonu využívá technik nástroje `MMC`, `Správce úloh`, `Terminál` a `PowerShell`.",
+        "Princip nejmenších oprávnění v praxi: správné oddělení běžné práce pod standardním účtem od administrátorských zásahů potvrzovaných přes `UAC` brání nechtěnému poškození systému i šíření škodlivého kódu.",
+        "Struktura pěti hlavních částí: nejprve projdu `oznámení` a režim `Soustředění`, poté princip `UAC`, následně `uživatelské účty`, `skupiny a oprávnění NTFS` a nakonec diagnostiku a `zvyšování výkonu počítače`.",
+        "Praktická využitelnost: jde o úkony, které správce IT i pokročilý uživatel řeší nejčastěji při zakládání pracovních stanic, sdílení počítače a odstraňování zpomalení systému."
       ],
       priklady: []
     },
     {
-      nadpis: "Oznámení",
+      nadpis: "Oznámení a režim Soustředění",
       minuty: 2,
       body: [
-        "Oznámení jsou krátké zprávy od systému a aplikací (nová pošta, aktualizace, upozornění Zabezpečení Windows, připomenutí) – zobrazují se jako bublina (toast) v pravém dolním rohu a ukládají se do centra oznámení.",
-        "Centrum oznámení a kalendář otevřeme kliknutím na datum a čas na hlavním panelu nebo Win + N; Rychlá nastavení (Win + A) jsou samostatný panel pro Wi-Fi, Bluetooth, jas, zvuk a režim Letadlo.",
-        "Nastavení → Systém → Oznámení: zapnutí/vypnutí všech oznámení, nastavení pro každou aplikaci zvlášť (banner, zvuk, zobrazení na zamykací obrazovce, priorita), a Nerušit (Do not disturb), který zprávy tiše shromažďuje.",
-        "Soustředění (Focus): časovač v aplikaci Hodiny, který zapne Nerušit, skryje odznaky a blikání na hlavním panelu; lze nastavit automatická pravidla (např. při duplikaci obrazovky nebo hře na celou obrazovku) a prioritní oznámení, která projdou i v režimu Nerušit.",
-        "Bezpečnostní hledisko: falešná oznámení z webových stránek (push notifikace v prohlížeči) mohou být phishing – povolujeme je jen důvěryhodným stránkám, v Edge se spravují v Nastavení → Soubory cookie a oprávnění webu → Oznámení."
+        "Princip systémových oznámení: jde o krátká vyskakovací upozornění (`toast` notifikace) o nových zprávách, stavech `Windows Update`, hrozbách ze `Zabezpečení Windows` či připomínkách kalendáře, která se zobrazují v pravém dolním rohu obrazovky a ukládají do `Centra oznámení`, kde lze oznámení po skupinách či jednotlivě smazat.",
+        "Otevírání centra a interaktivní akce: kliknutím na hodiny vpravo dole či zkratkou `Win+N` otevřeme `Centrum oznámení` s kalendářem, kde aplikace podporují rychlé odpovědi nebo tlačítka přímo v kartě oznámení; zkratka `Win+A` naproti tomu spouští oddělený panel `Rychlá nastavení` pro `Wi-Fi`, `Bluetooth`, jas a hlasitost.",
+        "Podrobné nastavení v systému: v `Nastavení → Systém → Oznámení` lze oznámení globálně vypnout, skrýt jejich obsah na zamykací obrazovce (prevence úniku jednorázových ověřovacích kódů) a u každé aplikace zvlášť určit zobrazení banneru, zvuk, skupinování a prioritu (`Horní`, `Vysoká`, `Normální`).",
+        "Režim Nerušit a relace Soustředění: přepínač `Nerušit` potlačí rušivé vyskakovací bubliny (tiše je shromáždí v centru oznámení) a propustí jen vybraná `prioritní oznámení`; lze zapnout automatická pravidla při sdílení obrazovky, duplikaci projektoru či hraní her, zatímco režim `Soustředění` (`Nastavení → Systém → Soustředění` nebo aplikace `Hodiny`) spustí časovač práce s přestávkami a napojením na `Microsoft To Do`.",
+        "Řízení odznaků a spouštění na pozadí: v `Nastavení → Přizpůsobení → Hlavní panel → Chování hlavního panelu` lze skrýt červené odznaky s počtem nepřečtených zpráv a blikání ikon na liště, aby aplikace neodváděly pozornost.",
+        "Potlačení systémových tipů: v podnabídce `Další nastavení` lze vypnout návrhy na dokončení konfigurace zařízení a tipy při používání Windows, které mohou při soustředěné práci působit rušivě.",
+        "Ochrana před falešnými webovými notifikacemi: podvodné stránky zneužívají oprávnění prohlížeče k zasílání `push` zpráv imitujících varování antiviru nebo systémovou chybu; povolení spravujeme a mažeme přímo v prohlížeči (`Edge → Nastavení → Soubory cookie a oprávnění webu → Oznámení`)."
       ],
       priklady: [
-        "Při prezentaci zapneme Nerušit (Win + N → ikona zvonku), aby nevyskakovaly osobní zprávy."
+        "Rychlé ztišení před prezentací: stiskneme `Win+N` a klikneme na ikonu zvonku (`Nerušit`), nebo zapneme pravidlo `Při duplikování obrazovky` v `Nastavení → Systém → Oznámení → Automaticky zapnout funkci Nerušit`.",
+        "Propouštění důležitých zpráv: v `Nastavení → Systém → Oznámení → Nastavit oznámení priority` přidáme volání či budík, aby nás systém upozornil i při aktivním režimu `Nerušit`.",
+        "Odstranění reklamního spamu z prohlížeče: v prohlížeči Edge zadáme do adresního řádku `edge://settings/content/notifications` a v sekci `Povolit` odebereme neznámé weby; v aplikaci `Hodiny` pak zapneme 25minutovou `Relaci soustředění`.",
+        "Skrytí citlivých náhledů na zamknutém PC: v `Nastavení → Systém → Oznámení` zrušíme zaškrtnutí `Zobrazovat oznámení na zamykací obrazovce`, aby nikdo nepřečetl příchozí SMS či e-maily bez odemčení."
       ]
     },
     {
       nadpis: "Řízení uživatelských účtů (UAC)",
       minuty: 3,
       body: [
-        "UAC (User Account Control) je bezpečnostní funkce zavedená ve Windows Vista: brání tomu, aby aplikace nebo malware provedly změny vyžadující administrátorská oprávnění bez vědomí uživatele; zobrazí se okno s dotazem Povolit této aplikaci provést změny na vašem zařízení? s modrým nebo žlutým štítem a názvem vydavatele.",
-        "Princip: i administrátor běžně pracuje se standardním (filtrovaným) přístupovým tokenem; teprve po potvrzení (administrátor klikne Ano, standardní uživatel zadá heslo administrátora) se spustí proces se zvýšenými právy – režim schválení správcem (Admin Approval Mode).",
-        "Obrazovka UAC se zobrazuje na zabezpečené ploše (secure desktop – ztmavená plocha, na kterou nemohou zasahovat jiné programy), takže ji malware nemůže automaticky odkliknout ani napodobit.",
-        "Úrovně UAC (Ovládací panely → Uživatelské účty → Změnit nastavení nástroje Řízení uživatelských účtů; příkaz UserAccountControlSettings): 1. Vždy upozornit, 2. Upozornit, jen když se aplikace pokouší provést změny (výchozí, se ztmavením plochy), 3. totéž bez ztmavení plochy, 4. Nikdy neupozorňovat (nedoporučuje se – vypíná ochranu).",
-        "Ikona štítu u položky znamená, že akce vyžaduje zvýšená oprávnění; program spustíme jako správce pravým tlačítkem → Spustit jako správce (nebo Ctrl + Shift + Enter v nabídce Start); v Terminálu se pozná podle slova Správce v záhlaví.",
-        "UAC nenahrazuje antivirus – omezuje škody; kombinuje se s virtualizací souborů starších aplikací a ochranou integrity procesů."
+        "Účel a vznik UAC: funkce `User Account Control` (od `Windows Vista`) brání tiché změně chráněných částí systému (`C:\\Windows`, `C:\\Program Files`, větev registru `HKLM`, síťové adaptéry a ovladače) bez vědomého souhlasu uživatele.",
+        "Mechanismus filtrovaného přístupového tokenu: i účet člena skupiny `Administrators` dostává po přihlášení dva tokeny – při běžné práci používá omezený token s úrovní integrity `Medium`, a teprve po schválení dialogu `UAC` předá systém danému procesu plný token úrovně `High` (`Admin Approval Mode`).",
+        "Izolace procesů UIPI a zabezpečená plocha: okno výzvy `UAC` se vykresluje na ztmavené izolované ploše (`Secure Desktop`), do níž nemohou běžné programy posílat vstupy; mechanismus `UIPI` navíc brání programům s nižší integritou (`Low`/`Medium`) zasílat zprávy do oken spuštěných se zvýšenými právy (`High`).",
+        "Barvy záhlaví a čtyři úrovně UAC: modrý pruh označuje důvěryhodnou aplikaci podepsanou Microsoftem či ověřeným vydavatelem, žlutý/oranžový neznámý nebo nepodepsaný program; posuvník v `UserAccountControlSettings.exe` má 4 stupně od `Vždy upozornit` přes výchozí `Upozornit, jen když se aplikace pokouší provést změny` (se ztmavením), stupeň bez ztmavení až po nebezpečné vypnutí `Nikdy neupozorňovat`.",
+        "Virtualizace a Ochrana správce: pro starší aplikace zapisující chybně do `Program Files` či `HKLM` používá UAC virtualizaci do `VirtualStore`; od `Windows 11 26H2` lze navíc zapnout volitelnou `Ochranu správce` (`Administrator Protection`), která drží účet bez stálých práv a uděluje zvýšený token pouze dočasně po ověření přes `Windows Hello` v odděleném profilu.",
+        "Spouštění jako správce a příkaz sudo: programy vyžadující zvýšení nesou ikonu štítu a spouštějí se přes `Spustit jako správce` (ve Startu `Ctrl+Shift+Enter`); od verze `24H2` nabízí Windows v `Nastavení → Systém → Pro vývojáře` příkaz `sudo` (s režimy `Inline`, `Nové okno`, `Vstup zavřen`) pro jednorázové povýšení příkazu v terminálu.",
+        "Hranice ochrany UAC: `UAC` nenahrazuje antivirus a nesmí se vnímat jako neprostupná bezpečnostní hranice v rámci téhož účtu – chrání integritu celého systému, ale dokumenty a hesla v domovské složce uživatele čtou i běžné procesy bez výzvy."
       ],
       priklady: [
-        "Instalace programu do C:\\Program Files, změna času nebo úprava hodnoty v registru HKLM vyvolá okno UAC.",
-        "Standardní uživatel na výzvu UAC zadá jméno a heslo administrátora; správce pouze klikne Ano."
+        "Kdy UAC zasáhne a kdy ne: zápis do `C:\\Program Files` nebo změna služby v `services.msc` vyvolá okno `UAC`, zatímco spuštění přenosné aplikace ze složky `Stažené soubory` nebo zápis do `C:\\Users\\<jméno>\\AppData` proběhne s běžným tokenem bez dotazu.",
+        "Rozdíl reakce správce a běžného uživatele: správce v okně `UAC` pouze potvrdí tlačítko `Ano`, kdežto standardní uživatel musí vybrat administrátorský účet a zadat jeho heslo (nebo PIN/biometrii).",
+        "Otevření nastavení a terminálu s právy správce: `Win+R` → `UserAccountControlSettings` upraví úroveň UAC; napsání `wt` do Startu a stisk `Ctrl+Shift+Enter` spustí `Windows Terminal` se zvýšenými právy.",
+        "Použití příkazu sudo ve Windows 11: po zapnutí v `Nastavení → Systém → Pro vývojáře` lze v běžném terminálu spustit například `sudo netstat -ab` bez otevírání nového okna správce."
       ]
     },
     {
       nadpis: "Uživatelské účty",
       minuty: 2.5,
       body: [
-        "Uživatelský účet je identita s přihlašovacími údaji, vlastním profilem (C:\\Users\\jméno), nastavením, plochou a oprávněními; každý účet má jedinečný identifikátor SID, podle kterého systém přiděluje práva.",
-        "Typy účtů: místní účet (uložen v počítači) a účet Microsoft (online; synchronizuje nastavení, OneDrive, Obchod, Windows Hello); dále standardní uživatel (běžná práce, nemůže instalovat do systému) a správce (Administrator – plná kontrola nad počítačem).",
-        "Vestavěné účty: Administrator (ve výchozím stavu zakázán), Guest (host, zakázán), DefaultAccount a WDAGUtilityAccount (technické); kvůli bezpečnosti by měl běžný uživatel pracovat jako standardní a mít silné heslo.",
-        "Správa účtů: Nastavení → Účty → Další uživatelé (Přidat účet, Změnit typ účtu, Odebrat; rodinné účty jsou pod Účty → Rodina), v Ovládacích panelech Uživatelské účty; netplwiz (control userpasswords2) pro automatické přihlášení; příkazy net user.",
-        "Možnosti přihlášení: heslo, PIN (vázaný na zařízení), Windows Hello (obličej, otisk prstu), bezpečnostní klíč (FIDO2), obrázkové heslo; zamknutí počítače Win + L, přepnutí uživatele a odhlášení v nabídce Start; při rychlém přepínání uživatelů zůstávají programy spuštěné."
+        "Podstata účtu a profil uživatele: účet představuje identitu se jménem, přihlašovacími údaji a jedinečným identifikátorem `SID` (`Security Identifier`); každý účet vlastní oddělený profil v `C:\\Users\\<jméno>` (složky `Dokumenty`, `Stažené soubory`, skrytá `AppData\\Roaming` a `AppData\\Local`, registr uživatele v `NTUSER.DAT` a větev `HKCU`).",
+        "Místní účet vs. účet Microsoft: `místní účet` existuje výhradně v lokální databázi `SAM` daného PC bez nutnosti internetu; `účet Microsoft` je cloudový účet synchronizující předvolby, úložiště `OneDrive`, licence `Microsoft Store` a klíče `BitLocker` (v podnicích se pak uplatňují doménové účty `Active Directory` a `Microsoft Entra ID`); mezi typy lze přepínat v `Nastavení → Účty → Vaše informace`.",
+        "Standardní uživatel vs. správce: `Standardní uživatel` spouští aplikace a mění své soubory, nemůže ale instalovat systémové programy ani číst data jiných účtů; `Správce` (`Administrator`) ovládá celý počítač – pro bezpečnou denní práci se doporučuje používat standardní účet a správce jen pro údržbu.",
+        "Vestavěné technické účty: systém obsahuje výchozí zakázaný účet `Administrator`, účet pro hosty `Guest` a speciální systémové účty `DefaultAccount` či `WDAGUtilityAccount`; při smazání běžného účtu dává systém na výběr, zda profilové soubory zachovat, nebo smazat, a při poškození profilu naběhne dočasný profil.",
+        "Grafická a příkazová správa účtů: v `Nastavení → Účty → Další uživatelé` účty přidáváme, měníme jejich typ nebo je odebíráme; pokročilé nastavení vyžadování hesla zajišťuje dialog `netplwiz`, uložená hesla k sítím a webům spravuje `Správce pověření` (`control keymgr.dll`), zatímco v terminálu pracujeme s `net user` a PowerShellem (`New-LocalUser`, `Get-LocalUser`).",
+        "Správa přihlášení a vícefaktorová bezpečnost: v `Nastavení → Účty → Možnosti přihlášení` lze nastavit `Windows Hello` (obličej, otisk prstu, PIN vázaný na hardware a chráněný čipem `TPM` proti hádání – na rozdíl od hesla účtu Microsoft nefunguje po síti), heslo i bezpečnostní klíč `FIDO2`; volba `Pro vyšší zabezpečení povolit přihlášení přes Windows Hello jen pro účty Microsoft` zcela skryje zadávání hesla.",
+        "Přístupové klíče Passkey a Správce pověření: Windows 11 nativně podporuje bezheslové přihlašování `Passkey` uložené přímo v modulu `TPM` (nebo ve spárovaném telefonu a kompatibilních správcích hesel), zatímco klasická hesla pro síťové disky a aplikace spravuje `Správce pověření`.",
+        "Chování relací při zamknutí a přepnutí: při zamknutí (`Win+L`) nebo rychlém přepnutí uživatele zůstávají programy na pozadí spuštěné v paměti, teprve `Odhlášení` uzavře všechny procesy daného uživatele."
       ],
       priklady: [
-        "net user ucitel Heslo123! /add vytvoří účet; net user ucitel /delete jej smaže; net user zobrazí všechny místní účty; whoami vypíše aktuálního uživatele."
+        "Správa účtů v příkazovém řádku (jako správce): `net user novak SilneHeslo26! /add` založí místní účet, `net user novak /active:no` účet dočasně zablokuje a `net user novak /delete` jej smaže.",
+        "Práce v PowerShellu a zjištění identity: příkaz `Get-LocalUser` vypíše účty a jejich stav (`Enabled`), `New-LocalUser -Name \"host\" -NoPassword` založí účet a `whoami /user` zobrazí přesný `SID` právě přihlášeného uživatele.",
+        "Konfigurace přihlašování a pověření: zadání příkazu `netplwiz` přes `Win+R` otevře dialog `Uživatelské účty`, zatímco `control keymgr.dll` zobrazí `Správce pověření` pro úpravu uložených síťových hesel.",
+        "Ochrana při práci s cizím účtem: přepnutím přes `Win+L → Přepnout uživatele` na nový účet získáme čisté prostředí s oddělenými právy a vlastní větví `HKCU` bez zásahu do otevřené práce prvního uživatele."
       ]
     },
     {
       nadpis: "Skupiny a oprávnění",
       minuty: 2.5,
       body: [
-        "Skupina sdružuje uživatele se stejnými právy; oprávnění se přidělují skupinám, ne jednotlivcům – změna členství pak mění práva všem. Člen skupiny dědí její práva (princip nejmenších oprávnění: dáváme jen nutná práva).",
-        "Důležité místní skupiny: Administrators (správci), Users (běžní uživatelé), Guests (hosté), Power Users (zastaralá), Backup Operators (zálohování), Remote Desktop Users (vzdálená plocha), Network Configuration Operators; účty z domény lze přidat do místních skupin.",
-        "Nástroj Místní uživatelé a skupiny (lusrmgr.msc, součást Správy počítače) je ve Windows 11 Pro a vyšších edicích (ve Home není – tam se používají Nastavení a příkazy net localgroup); lze vytvářet účty, měnit hesla, nastavit „Heslo nikdy nevyprší“, zakázat účet.",
-        "Oprávnění k souborům a složkám řeší NTFS pomocí seznamů ACL: Úplné řízení, Změnit, Číst a spouštět, Zápis, Čtení; karta Zabezpečení ve vlastnostech složky; oprávnění se dědí z nadřazené složky a zákaz má přednost před povolením.",
-        "V domácím prostředí se využívá účet dítěte s omezením a Rodinná skupina Microsoft; ve firmě Active Directory a skupinové zásady (gpedit.msc, Pro a vyšší) umožní centrální správu."
+        "Význam skupin a dědičnosti práv: skupina sdružuje uživatelské účty se stejnými potřebami; oprávnění ke složkám či systémovým úkonům přidělujeme skupinám, nikoliv jednotlivcům, takže uživatel získá i ztratí práva pouhým zařazením do skupiny podle principu nejmenších oprávnění.",
+        "Klíčové vestavěné místní skupiny: `Administrators` (plná práva ke stanici), `Users` (běžní uživatelé se zápisem jen do vlastního profilu), `Guests` (minimální práva), `Remote Desktop Users` (připojení přes vzdálenou plochu), `Backup Operators` (zálohování a obnova souborů), `Network Configuration Operators` (správa sítě) a systémové identity jako `SYSTEM`, `Authenticated Users` či `Everyone`.",
+        "Rozdíly nástrojů podle edice Windows 11: v edicích `Pro`, `Enterprise` a `Education` je k dispozici grafická konzole `Místní uživatelé a skupiny` (`lusrmgr.msc`), která umožňuje nastavit „Heslo nikdy nevyprší“ či zablokování účtu; v edici `Home` tato konzole chybí a správu zajišťují `Nastavení`, příkaz `net localgroup` nebo PowerShell (`Add-LocalGroupMember`).",
+        "Oprávnění souborového systému NTFS: ve vlastnostech souboru nebo složky na kartě `Zabezpečení` jsou definovány seznamy `ACL` obsahující oprávnění `Úplné řízení`, `Změnit`, `Číst a spouštět`, `Zobrazit obsah složky`, `Čtení` a `Zápis`; práva se dědí shora dolů (dědičnost lze přerušit a převést), vlastník objektu může práva převzít či upravit a explicitní `Odepřít` vždy přebije jakékoli `Povolit`.",
+        "Ověřování efektivních práv a vlastnictví: v okně `Vlastnosti → Zabezpečení → Upřesnit` je karta `Efektivní přístup`, kde si správce může nasimulovat výsledné oprávnění konkrétního uživatele; při ztrátě přístupu k datům ze starého disku může správce převzít vlastnictví složky (`Změnit vlastníka`).",
+        "Kombinace sdílení v síti a NTFS: pokud složku sdílíme po síti (`SMB`), výsledným oprávněním vzdáleného uživatele je vždy přísnější průnik oprávnění síťového sdílení a místních oprávnění `NTFS`.",
+        "Rodinné a podnikové zásady zabezpečení: v domácnostech nahrazuje pokročilé politiky dětský účet ve skupině `Rodina`, kdežto ve firmách se účty i skupiny spravují centrálně přes doménu `Active Directory` a aplikují se pomocí `Zásad skupiny` (`GPO`, lokálně `gpedit.msc` a politika délky či uzamčení hesel v `secpol.msc` nebo příkazem `net accounts`)."
       ],
       priklady: [
-        "net localgroup Administrators ucitel /add přidá uživatele mezi správce; net localgroup vypíše všechny místní skupiny.",
-        "whoami /groups zobrazí skupiny, ve kterých je přihlášený uživatel."
+        "Přidání uživatele do skupiny správců: příkaz `net localgroup Administrators novak /add` (nebo v PowerShellu `Add-LocalGroupMember -Group \"Administrators\" -Member \"novak\"`) povýší účet na správce; `net localgroup` vypíše všechny místní skupiny.",
+        "Kontrola členství ve skupinách a integrity: příkaz `whoami /groups` ukáže všechny skupiny a úroveň integrity (`Medium` před UAC, `High` po zvýšení oprávnění), pod kterými aktuální okno běží.",
+        "Praktické nastavení sdílené složky na PC: v `lusrmgr.msc` vytvoříme skupinu `Ucetnictvi`, přidáme do ní uživatele a na kartě `Zabezpečení` složky zakážeme dědičnost a nastavíme právo `Změnit` pouze pro tuto skupinu a `Administrators`.",
+        "Kontrola politiky hesel: příkaz `net accounts` vypíše minimální délku hesla, maximální stáří hesla a práh uzamčení účtu po chybných pokusech."
       ]
     },
     {
       nadpis: "Zvýšení výkonu počítače",
       minuty: 3.5,
       body: [
-        "Nejdřív zjistíme, co zpomaluje: Správce úloh (Ctrl + Shift + Esc) → Procesy/Výkon ukáže vytížení CPU, paměti, disku (100 % u HDD je typické), sítě a GPU; pomalý start řeší karta Aplikace při spuštění (zakázat programy s vysokým dopadem).",
-        "Software: restart (uvolní paměť), instalace aktualizací Windows a ovladačů, odinstalace nepotřebných aplikací (zejména předinstalovaný „bloatware“), kontrola malwarem (Zabezpečení Windows → Úplná kontrola), zavření rozšíření a karet prohlížeče, vypnutí aplikací na pozadí.",
-        "Úložiště: uvolnit místo (Nastavení → Systém → Úložiště → Doporučení k čištění, Správa úložiště, cleanmgr), nechat volných alespoň 15–20 % disku; Optimalizovat jednotky (dfrgui) – defragmentace u HDD, TRIM u SSD (defragmentaci SSD nepoužíváme).",
-        "Nastavení: Napájení → režim napájení „Nejlepší výkon“ (u notebooků na síti), Herní režim, snížení vizuálních efektů (sysdm.cpl → Upřesnit → Výkon → Nastavení → Upravit pro co nejlepší výkon; vypnout animace a průhlednost), velikost virtuální paměti (pagefile) ponechat automatickou.",
-        "Hardware: nejúčinnější je výměna HDD za SSD (start z minut na desítky sekund) a přidání operační paměti (dnes minimálně 8 GB, lépe 16 GB); dále čištění od prachu, výměna teplovodivé pasty, chlazení (přehřátý procesor se kvůli teplotě zpomaluje – throttling), případně výkonnější grafická karta.",
-        "Oprava systému: sfc /scannow zkontroluje a opraví systémové soubory, DISM /Online /Cleanup-Image /RestoreHealth opraví úložiště komponent (obraz systému), chkdsk /f zkontroluje disk; poslední možností je Obnovení systému nebo Resetovat tento počítač (Nastavení → Systém → Obnovení) s možností zachovat soubory."
+        "Systematická diagnostika úzkého hrdla: před jakýmkoliv zásahem otevřeme `Správce úloh` (`Ctrl+Shift+Esc`) na kartách `Procesy` a `Výkon` a podrobné `Sledování prostředků` (`resmon.exe`), abychom odhalili, zda brzdou je `100%` vytížení disku, zaplněná `RAM` (metrika `Potvrzeno` a `Tvrdé výpadky stránek`), přetížený procesor `CPU` nebo vysoká síťová latence.",
+        "Čištění startu, Úsporný režim a bloatware: na kartě `Aplikace při spuštění` zakážeme programy s `Vysokým` dopadem na start systému, odinstalujeme nepoužívané předinstalované aplikace (`bloatware`), omezíme doplňky prohlížeče a v `Správci úloh` můžeme žroutským procesům na pozadí zapnout `Úsporný režim` (`Efficiency Mode` se zeleným lístkem).",
+        "Optimalizace prohlížeče a indexování: moderní webové prohlížeče spotřebovávají gigabajty `RAM`, proto zapínáme režim uspávání neaktivních karet (`Sleeping Tabs` v `Microsoft Edge`); u pomalejších disků omezíme zbytečné indexování velkých archivních složek v `Možnostech indexování`.",
+        "Údržba disku, volného místa a TRIM: udržujeme alespoň `15–20 %` volné kapacity přes `Nastavení → Systém → Úložiště → Inteligentní úložiště` a nástroj `cleanmgr.exe` (spuštěný jako správce smaže i staré soubory aktualizací a složku `Windows.old`); v nástroji `dfrgui.exe` klasické `HDD` defragmentujeme, zatímco `SSD` pouze optimalizujeme příkazem `TRIM`.",
+        "Napájení, Rychlé spuštění a grafika: v `Nastavení → Systém → Napájení a baterie` zvolíme na síťovém napájení režim `Nejlepší výkon` a aktivujeme `Herní režim`; v `sysdm.cpl → Upřesnit → Výkon` lze vypnout náročné animace a průhlednost, přičemž stránkovací soubor `pagefile.sys` a kompresi paměti necháváme spravovat systémem; při problémech se systémem volíme `Restartovat` místo `Vypnout`, protože `Rychlé spuštění` (`Fast Startup`) ukládá stav jádra do `hiberfil.sys`.",
+        "Kontrola malwaru, ovladačů a oprava systému: provedeme úplnou kontrolu v `Zabezpečení Windows`, aktualizujeme `Windows Update` a ovladače grafiky či čipsetu, ověříme kondici úložiště (`S.M.A.R.T.`) a při podezření na poškozený systém použijeme příkazy `DISM` a `sfc /scannow` spolu s kontrolou disku `chkdsk`.",
+        "Hardwarový upgrade a chlazení: největší skok výkonu přinese náhrada plotnového `HDD` za rychlé `NVMe SSD` (zkrácení startu z minut na desítky sekund) a rozšíření `RAM` alespoň na `16 GB` v dvoukanálovém zapojení; vyčištění chladičů od prachu a výměna teplovodivé pasty zabrání tepelnému zpomalování procesoru (`thermal throttling`).",
+        "Hloubková diagnostika a krajní obnova: nástroj `powercfg` (`/energy`, `/batteryreport`, `/sleepstudy`) odhalí chyby spánku a nadměrnou spotřebu, `perfmon` zaznamená dlouhodobé grafy čítačů výkonu a při neřešitelném zpomalení pomůže funkce `Obnovit tovární nastavení počítače` (`Nastavení → Systém → Obnovení`) s cloudovým stažením a zachováním souborů.",
+        "Sledování a komprese paměti v praxi: na kartě `Výkon → Paměť` ve Správci úloh systém průběžně komprimuje méně používané stránky místo pomalého zápisu na disk, přičemž služba `SysMain` přednačítá často spouštěné aplikace do volné `RAM`."
       ],
       priklady: [
-        "Počítač s HDD a 4 GB RAM se zrychlí hlavně výměnou za SSD a přidáním paměti; obrazovka „Aplikace při spuštění“ ukáže dopad na start (nízký/střední/vysoký).",
-        "msconfig, resmon (Sledování prostředků) a perfmon (Sledování výkonu) pomáhají s podrobnější diagnostikou."
+        "Odhalení procesu zatěžujícího disk: v `resmon.exe` na kartě `Disk` rozklikneme oddíl `Procesy s aktivitou disku` a okamžitě vidíme přesnou cestu k souboru a rychlost zápisu v `B/s`.",
+        "Oprava poškozených systémových souborů: v Terminálu spuštěném jako správce spustíme nejprve `DISM /Online /Cleanup-Image /RestoreHealth` a následně `sfc /scannow`, čímž ověříme a opravíme integritu Windows.",
+        "Kontrola podpory TRIM, zdraví disku a energie: `fsutil behavior query DisableDeleteNotify` s výsledkem `0` potvrzuje zapnutý `TRIM`; v PowerShellu `Get-PhysicalDisk` ukáže stav zdraví disků (`Healthy`); `powercfg /energy` vygeneruje HTML zprávu s chybami správy napájení.",
+        "Vyčištění zbytků po velkých aktualizacích: spuštěním `cleanmgr` a kliknutím na `Vyčistit systémové soubory` uvolníme často desítky gigabajtů ze složky `Windows.old` a mezipaměti aktualizací."
       ]
     },
     {
       nadpis: "Závěr",
       minuty: 1,
       body: [
-        "Oznámení informují uživatele o dění v systému a lze je řídit pro jednotlivé aplikace i časově (Nerušit, Soustředění).",
-        "UAC, oddělení standardních a administrátorských účtů a členství ve skupinách chrání systém tím, že omezují práva programů i uživatelů na nezbytné minimum.",
-        "Výkon zvýšíme nejprve softwarově (úklid, aktualizace, spouštění), poté hardwarově (SSD, RAM, chlazení); pomáhá i pravidelná údržba a zálohování."
+        "Řízená komunikace oznámení: uživatel může cíleně filtrovat notifikace jednotlivých aplikací, využívat režim `Nerušit` i `Soustředění` a chránit se před podvodným spamem prohlížeče.",
+        "Třívrstvá ochrana oprávnění: kombinace standardního uživatelského účtu, zabezpečené plochy `UAC` a přidělování práv `NTFS` přes skupiny minimalizuje škody způsobené chybou uživatele nebo malwarem.",
+        "Rozumný postup při zpomalení PC: nezačínáme bezhlavým mazáním ani neověřenými „zrychlovači“, ale měřením ve `Správci úloh` a `resmon`, softwarovým úklidem a cíleným upgradem na `SSD` a dostatek `RAM`.",
+        "Preventivní péče o hardware i software: pravidelné aktualizace, kontrola aplikací po startu a odstraňování prachu z chlazení prodlužují životnost i svižnost stanice.",
+        "Přechod k dalším oblastem správy: znalost účtů a optimalizace plynule navazuje na bezpečnostní nástroje `Defender`, `BitLocker`, `Family Safety` a `Správu počítače` v následující otázce."
       ],
       priklady: []
     }
   ],
   doplnujici: [
-    "Jak funguje UAC, jaké má úrovně a proč není dobré ho vypínat?",
-    "Jaký je rozdíl mezi standardním uživatelem a správcem a mezi místním účtem a účtem Microsoft?",
-    "Jak vytvoříte nového uživatele a přidáte ho do skupiny Administrators (grafickou i příkazovou cestou)?",
-    "Jak zjistíte, proč se počítač pomalu spouští, a jaké kroky provedete?",
-    "Proč se SSD nedefragmentuje a co je to příkaz TRIM?"
+    "Jak funguje mechanismus filtrovaného tokenu v UAC, co je zabezpečená plocha a proč se důrazně nedoporučuje UAC úplně vypnout?",
+    "V čem se liší místní uživatelský účet od účtu Microsoft a proč by měl běžný uživatel pracovat pod standardním účtem místo správce?",
+    "Popište postup vytvoření nového uživatele a jeho přidání do skupiny Administrators graficky v edici Pro i přes příkazy v edici Home.",
+    "Jak se vyhodnocují NTFS oprávnění na kartě Zabezpečení (dědičnost, konflikt Povolit vs. Odepřít) a jak spolupůsobí s oprávněním síťového sdílení?",
+    "Jaký je přesný diagnostický postup při pomalém startu a sekání počítače s Windows 11 – co zkontrolujete jako první v Správci úloh a Sledování prostředků?",
+    "Proč se mechanický HDD defragmentuje, zatímco SSD používá příkaz TRIM, a proč při řešení problému s Windows nestačí Vypnout (Fast Startup), ale je nutné Restartovat?"
   ]
 });
 
@@ -483,9 +595,11 @@ window.QUESTIONS.push({
       nadpis: "Úvod",
       minuty: 0.5,
       body: [
-        "Windows 11 obsahuje vestavěnou ochranu, nástroje pro bezpečné používání počítače dětmi, sadu příslušenství (malé užitečné aplikace a připojení zařízení) a řadu nástrojů pro správu počítače.",
-        "Postupně projdu: Zabezpečení Windows, další ochranu a zálohování, možnosti pro rodinu, příslušenství a správu počítače.",
-        "Cílem je ukázat, že už po čisté instalaci má systém bohatou sadu nástrojů bez nutnosti ihned instalovat programy třetích stran."
+        "Bohatá základní výbava Windows 11: operační systém už bez instalace komerčních balíků třetích stran obsahuje silný bezpečnostní štít, rodičovskou kontrolu, sadu užitečného příslušenství, správu periferií i profesionální nástroje pro administraci.",
+        "Hlavní okruhy výkladu: projdeme vestavěnou ochranu v `Zabezpečení Windows`, aktualizace, šifrování a zálohování, možnosti pro rodinu `Family Safety`, hardwarové i aplikační příslušenství včetně přístupnosti a nakonec nástroje `Správy počítače`.",
+        "Hloubková obrana (Defense in Depth): zabezpečení nestojí pouze na antiviru, ale propojuje firewall, cloudovou reputaci, hardwarovou izolaci jádra, šifrování disku a včasné záplaty.",
+        "Integrovaná diagnostika bez cizího softwaru: téměř všechny běžné potíže s disky, ovladači, službami či aplikacemi vyřeší správce pomocí nástrojů ze složky `Nástroje Windows` a příkazů v `Terminálu`.",
+        "Lidský faktor jako klíčový prvek: ani nejdokonalejší vestavěná ochrana neobhájí systém před slabým heslem, vypnutými aktualizacemi či neuváženým otevřením infikované přílohy."
       ],
       priklady: []
     },
@@ -493,90 +607,118 @@ window.QUESTIONS.push({
       nadpis: "Zabezpečení Windows (ochrana před hrozbami)",
       minuty: 3,
       body: [
-        "Aplikace Zabezpečení Windows (Windows Security; Nastavení → Soukromí a zabezpečení → Zabezpečení Windows) je centrální místo ochrany: Ochrana před viry a hrozbami, Ochrana účtu, Brána firewall a ochrana sítě, Řízení aplikací a prohlížeče, Zabezpečení zařízení, Výkon a stav zařízení, Možnosti rodiny.",
-        "Antivirus Microsoft Defender běží automaticky, pokud není nainstalován jiný: ochrana v reálném čase, cloudová ochrana, automatické odeslání vzorků, ochrana před neoprávněnými změnami (Tamper Protection), rychlá/úplná/vlastní kontrola a Microsoft Defender Offline; definice virů se aktualizují přes Windows Update.",
-        "Ochrana před ransomwarem: Řízený přístup ke složkám (Controlled folder access) povolí měnit chráněné složky (Dokumenty, Obrázky, Plocha) jen důvěryhodným aplikacím, a obnovení dat z OneDrive.",
-        "Microsoft Defender Firewall filtruje síťový provoz podle pravidel; profily sítě Doména, Soukromá, Veřejná; pokročilá nastavení v wf.msc; v nastavení lze povolit aplikaci přes firewall (příchozí/odchozí pravidla, porty).",
-        "Řízení aplikací a prohlížeče: SmartScreen (ochrana před nebezpečnými weby, stahováním a phishingem v Edge a Store), Smart App Control (jen u čisté instalace) a Ochrana před zneužitím (exploit protection); Zabezpečení zařízení: izolace jádra (integrita paměti), TPM 2.0, Secure Boot."
+        "Centrální aplikace Zabezpečení Windows: dostupná přes `Nastavení → Soukromí a zabezpečení → Zabezpečení Windows` nebo ikonu štítu na liště; sdružuje sedm modulů – `Ochrana před viry a hrozbami`, `Ochrana účtu`, `Brána firewall a ochrana sítě`, `Řízení aplikací a prohlížeče`, `Zabezpečení zařízení`, `Výkon a stav zařízení` a `Možnosti rodiny`.",
+        "Antivirus Microsoft Defender: běží na pozadí pod procesem `MsMpEng.exe` s ochranou v reálném čase, behaviorálním sledováním, blokováním potenciálně nežádoucích aplikací (`PUA`), správou karantény a výjimek, cloudovou analýzou vzorků, ochranou před falšováním (`Tamper Protection`) a pravidelnými definicemi přes `Windows Update`; nabízí `Rychlou`, `Úplnou`, `Vlastní` kontrolu a režim `Microsoft Defender Offline`.",
+        "Obrana před ransomwarem: funkce `Řízený přístup ke složkám` (`Controlled folder access`) povolí měnit soubory v chráněných složkách (`Dokumenty`, `Obrázky`, `Plocha`) výhradně schváleným programům, čímž zablokuje neoprávněné zašifrování dat; obnovu předchozích verzí pak doplňuje verzování v `OneDrive`.",
+        "Microsoft Defender Firewall: stavový paketový filtr odděleně nastavující pravidla pro profily `Doménová`, `Soukromá` (důvěryhodná domácí/firemní síť) a `Veřejná síť` (přísnější omezení na kavárenské Wi-Fi); pokročilá konzole `wf.msc` dovoluje definovat příchozí i odchozí pravidla pro konkrétní porty, protokoly `TCP`/`UDP`, IP adresy a `.exe` programy.",
+        "Řízení aplikací a prohlížeče: filtr `SmartScreen` varuje před podvodnými weby a staženými soubory bez reputace; `Smart App Control` (`Inteligentní řízení aplikací` se stavy `Zapnuto`, `Vyhodnocování`, `Vypnuto`) blokuje nedůvěryhodné a nepodepsané programy (od `25H2`/`26H2` lze přepínat bez čisté reinstalace OS) a `Exploit Protection` chrání paměť proti zneužití chyb (`DEP`/`ASLR`).",
+        "Omezení plochy útoku (ASR): podniková i pokročilá pravidla `Attack Surface Reduction` brání typickým technikám šíření malwaru, například spouštění škodlivých skriptů z příloh `Office` nebo krádeži přihlašovacích údajů z procesu `lsass.exe`.",
+        "Hardwarové zabezpečení zařízení a Sysmon: využívá `Izolaci jádra` s `Integritou paměti` (`HVCI` a ochranou procesu `LSA` pomocí virtualizace `VBS`), kryptografický čip `TPM 2.0`, kontrolu podpisu zavaděče `Secure Boot`, bezpečnostní čip `Pluton` a od verze `26H2` volitelný vestavěný monitorovací nástroj `Sysmon`.",
+        "Ochrana účtu a stav zařízení: hlídá nastavení `Windows Hello`, upozorňuje na odemknutý nebo nechráněný účet či dynamické zamknutí přes `Bluetooth` a v přehledu `Výkon a stav zařízení` hlásí potíže se službou `Windows Update`, kapacitou baterie, volným místem na disku či ovladači."
       ],
       priklady: [
-        "Úplná kontrola: Zabezpečení Windows → Ochrana před viry a hrozbami → Možnosti kontroly → Úplná kontrola; ve Správci úloh se antivirus jmenuje Antimalware Service Executable (MsMpEng.exe)."
+        "Ovládání Defenderu z PowerShellu: příkaz `Get-MpComputerStatus` vypíše stav ochrany a stáří virových definic, `Get-MpThreatDetection` zobrazí nedávné nálezy a `Start-MpScan -ScanType QuickScan` spustí rychlou kontrolu.",
+        "Konfigurace pokročilého firewallu: spuštěním `wf.msc` přes `Win+R` můžeme vytvořit vlastní příchozí pravidlo povolující port `TCP 3389` (`RDP`) pouze v síťovém profilu `Soukromá` a z lokální podsítě.",
+        "Zapnutí ochrany před ransomwarem: `Zabezpečení Windows → Ochrana před viry a hrozbami → Ochrana před ransomwarem → Spravovat ochranu před ransomwarem → Řízený přístup ke složkám`.",
+        "Kontrola hlubokých hrozeb: při podezření na rootkit spustíme `Možnosti kontroly → Kontrola v programu Microsoft Defender Offline`, která PC restartuje do čistého předbootovacího prostředí."
       ]
     },
     {
-      nadpis: "Další ochrana, aktualizace a zálohování",
+      nadpis: "Aktualizace, šifrování, zálohování a obnova",
       minuty: 2.5,
       body: [
-        "Windows Update (Nastavení → Windows Update) stahuje opravy zabezpečení, ovladače a nové funkce; měsíční opravy vycházejí druhé úterý v měsíci (Patch Tuesday); lze pozastavit aktualizace, nastavit aktivní hodiny a zobrazit historii.",
-        "BitLocker šifruje celý disk (edice Pro a vyšší; Home má Šifrování zařízení při splnění hardwarových podmínek); ochrání data při ztrátě či krádeži notebooku, využívá TPM a záložní obnovovací klíč (uložit do účtu Microsoft).",
-        "Zálohování: aplikace Zálohování Windows a OneDrive (zálohování složek Plocha, Dokumenty, Obrázky), Historie souborů, externí disk, pravidlo 3-2-1 (3 kopie, 2 různá média, 1 mimo domov); NTFS umožňuje stínové kopie.",
-        "Obnovení: Obnovení systému (body obnovení vracejí systémové soubory a registr, ne dokumenty), Prostředí obnovení Windows (WinRE – Opravit při spuštění, Nouzový režim), Resetovat tento počítač (s ponecháním/odstraněním souborů), Najít moje zařízení pro ztracený notebook.",
-        "Zásady bezpečného chování: silná a různá hesla (správce hesel), dvoufázové ověření, opatrnost při otevírání příloh a stahování, aktualizace aplikací, standardní uživatelský účet pro každodenní práci."
+        "Průběh aktualizací Windows Update: v `Nastavení → Windows Update` systém stahuje měsíční kvalitativní a bezpečnostní záplaty každé druhé úterý v měsíci (`Patch Tuesday`), ovladače ve složce `Volitelné aktualizace` i výroční aktualizace funkcí; uživatel může nastavit `Aktivní hodiny` proti restartu během práce, pozastavit aktualizace či problémovou `KB` záplatu odinstalovat.",
+        "Šifrování disku BitLocker a Šifrování zařízení: v edicích `Pro` a vyšších šifruje `BitLocker` celý oddíl algoritmem `XTS-AES` (`BitLocker To Go` navíc šifruje USB flash disky) s možností vlastního startovacího PINu a ukládá klíč do `TPM 2.0`; v edici `Home` existuje automatizované `Šifrování zařízení` po přihlášení účtem Microsoft a v obou případech je nutné bezpečně uschovat 48místný obnovovací klíč.",
+        "Zálohování dat a pravidlo 3-2-1: funkce `Zálohování Windows` synchronizuje složky `Plocha`, `Dokumenty` a `Obrázky`, předvolby i seznam aplikací do `OneDrive`, zatímco `Historie souborů` verzuje data na externí disk či `NAS` (kombinace plných a přírůstkových/rozdílových záloh); spolehlivou ochranu dává pravidlo `3-2-1` (3 kopie dat na 2 různých médiích, z toho 1 mimo lokalitu či offline).",
+        "Typy záloh a bitová kopie systému: rozlišujeme `plnou zálohu` (všechna data), `přírůstkovou` (jen změny od poslední zálohy) a `rozdílovou` (změny od poslední plné zálohy); pro rychlou obnovu celého PC včetně programů slouží `bitová kopie` disku vytvořená např. přes `Zálohování a obnovení (Windows 7)` v Ovládacích panelech nebo nástroje třetích stran.",
+        "Body obnovení a jednotka pro obnovení: před změnami ovladačů či instalacemi vytváří `Ochrana systému` bod obnovení se stavem registru, ovladačů a systémových souborů (osobní dokumenty nemění), k návratu slouží `rstrui.exe`; záchranný USB disk lze předem vytvořit nástrojem `RecoveryDrive.exe` (`Vytvořit jednotku pro obnovení`).",
+        "Prostředí obnovení WinRE a Reset počítače: `WinRE` (`Windows Recovery Environment`, spuštění přes `Shift + Restartovat` nebo po neúspěšných startech) nabízí `Opravu spouštění systému`, `Nouzový režim` (`F4`/`F5`), odinstalaci aktualizací a `Příkazový řádek` (oprava zavaděče přes `bcdboot`); funkce `Resetovat tento počítač` v `Nastavení → Systém → Obnovení` přeinstaluje Windows (`Cloudové stažení` vs. `Místní přeinstalace`) se zachováním dat nebo kompletním vymazáním disku před prodejem.",
+        "Ochrana při ztrátě a návyky uživatele: funkce `Najít moje zařízení` umožňuje přes web účtu Microsoft zjistit polohu ztraceného notebooku a vzdáleně jej zamknout; technická opatření musí vždy doplňovat unikátní hesla ve správci hesel, vícefaktorové ověření (`MFA`) a obezřetnost před phishingem."
       ],
       priklady: [
-        "Vytvoření bodu obnovení: Win → „Vytvořit bod obnovení“ → Ochrana systému → Vytvořit; spuštění rstrui obnoví systém do bodu."
+        "Správa šifrování BitLocker v příkazovém řádku: příkaz `manage-bde -status` zobrazí stav a procento zašifrování oddílu `C:`, `manage-bde -protectors -get C:` vypíše zálohovaný 48místný obnovovací klíč.",
+        "Vytvoření a použití bodu obnovení: ve Startu vyhledáme `Vytvořit bod obnovení`, zapneme ochranu na disku `C:` a tlačítkem `Vytvořit` uložíme snímek; případný návrat spustíme příkazem `rstrui`.",
+        "Spuštění Nouzového režimu v WinRE: podržíme klávesu `Shift` a klikneme na `Start → Napájení → Restartovat`, poté zvolíme `Odstranit potíže → Upřesnit možnosti → Nastavení spouštění → Restartovat` a klávesou `F4` nebo `F5` spustíme nouzový režim se sítí.",
+        "Tvorba záchranného USB média: spuštěním `RecoveryDrive.exe` vytvoříme bootovací flash disk se soubory `WinRE` pro případ, kdy by nenaběhl ani pevný disk."
       ]
     },
     {
       nadpis: "Možnosti pro rodinu",
-      minuty: 2.5,
+      minuty: 2,
       body: [
-        "Microsoft Family Safety (Zabezpečení rodiny, aplikace Family Safety a web account.microsoft.com/family; ve Windows v Nastavení → Účty → Rodina) umožňuje vytvořit rodinnou skupinu a pomocí účtů Microsoft spravovat zařízení dětí.",
-        "Role v rodinné skupině: organizátor (dospělý, nastavuje pravidla, může pozvat členy, vidí hlášení) a člen (dítě nebo další dospělý); dítěti se vytvoří dětský účet Microsoft (podle věku vyžaduje souhlas rodiče).",
-        "Funkce: časové limity na zařízení i aplikace a hry (Čas u obrazovky), filtry obsahu (blokování nevhodných webů a vyhledávání – funguje jen v Microsoft Edge, ostatní prohlížeče se blokují), omezení aplikací a her podle věku (PEGI), hlášení aktivit na e-mail, sdílení polohy členů rodiny a kontrola výdajů v obchodě Microsoft.",
-        "Dostupné také v systémech Xbox a Android (aplikace Family Safety, při instalaci a v nastavení); dítě může požádat o více času nebo odblokování aplikace a rodič rozhodne ze svého zařízení.",
-        "Další prvky rodiny: pro dospělé Zabezpečení Windows ukazuje na stránce Možnosti rodiny stav ochrany; Nastavení → Účty → Rodina → Přidat člena; pro děti lze zvolit také Přiřazený přístup (Kiosk) a standardní místní účet bez práv správce."
+        "Správa v Microsoft Family Safety: rodičovská kontrola propojuje účty Microsoft do rodinné skupiny spravované přes `Nastavení → Účty → Rodina`, na portálu `account.microsoft.com/family`, v mobilní i desktopové aplikaci `Family Safety` a z přehledu `Možnosti rodiny` v `Zabezpečení Windows`.",
+        "Role členů v rodinné skupině: rozlišujeme `Organizátora` (dospělý správce nastavující pravidla, schvalující nákupy a prohlížející hlášení) a `Člena` (další dospělý nebo dětský účet); založení účtu pro mladší dítě vyžaduje zákonné potvrzení souhlasu rodiče a brání přihlášení cizího nekontrolovaného účtu na PC.",
+        "Limity času u obrazovky a aplikací: rodič nastaví povolené denní hodiny a konkrétní časové rozvrhy pro jednotlivé dny v týdnu zvlášť pro PC s Windows, konzoli `Xbox` i telefon s `Androidem`, a rovněž individuální denní limity pro vybrané hry či aplikace; po vypršení se zařízení zamkne s možností odeslat rodiči žádost o prodloužení.",
+        "Filtrování webů a věková omezení obsahu: filtr nevhodných stránek, seznamy vždy povolených či blokovaných webů a bezpečné vyhledávání funguje technicky jen v prohlížeči `Microsoft Edge`, proto systém automaticky blokuje ostatní nekontrolované prohlížeče; hry a aplikace z `Microsoft Store` lze omezit podle věkového hodnocení `PEGI`.",
+        "Kontrola aktivit, nákupů a sdílení polohy: organizátor dostává týdenní přehledy stráveného času a navštívených stránek, může nastavit kapesné v peněžence či povinnost `Schválení před nákupem`, sdílet předplatné `Microsoft 365 Family` a sledovat polohu rodinných zařízení na mapě.",
+        "Ochrana před obcházením limitů: na rodinném počítači nesmí mít dítě práva správce, jinak by mohlo měnit systémový čas či instalovat cizí prohlížeče; změny zásad se automaticky synchronizují přes naplánované úlohy při připojení k internetu.",
+        "Lokální omezení bez účtu Microsoft: pokud rodina nechce používat cloudový účet Microsoft, lze dítěti vytvořit místní `standardní účet` bez práva instalovat programy nebo nastavit jednoúčelový účet `Přiřazený přístup` (režim `Kiosk`) spouštějící jedinou povolenou aplikaci."
       ],
       priklady: [
-        "Rodič nastaví dítěti 2 hodiny denně na PC, zablokuje hru s vyšším PEGI a zapne filtr webů; po vypršení času se obrazovka zamkne a dítě si může žádat o prodloužení."
+        "Praktické pravidlo pro školní dny: na portálu `account.microsoft.com/family` nastavíme dítěti limit `2 hodiny denně` na Windows v rozpětí od `14:00 do 20:00` a samostatný limit `45 minut` pro hru `Minecraft`.",
+        "Vynucení okamžité aktualizace pravidel na PC: po úpravě limitů na webu lze synchronizaci na počítači vynutit příkazem `schtasks /run /tn \"Microsoft\\Windows\\Shell\\FamilySafetyRefreshTask\"`.",
+        "Kontrola lokálního přehledu a souhlasů: v `Nastavení → Účty → Rodina` vidíme připojené členy rodiny a odkazem přejdeme k historii požadavků na přidání času či povolení nové aplikace.",
+        "Jednoúčelový režim Kiosk bez účtu: přes `Nastavení → Účty → Další uživatelé → Nastavit Kiosk` vyhradíme samostatný účet například jen pro výukovou aplikaci nebo prohlížeč Edge."
       ]
     },
     {
       nadpis: "Příslušenství",
       minuty: 2,
       body: [
-        "Příslušenstvím chápeme jednak hardware připojovaný k počítači (myš, klávesnice, tiskárna, skener, webkamera, reproduktory, sluchátka, USB disky, gamepad, pero), jednak malé programy dodávané s Windows (aplikace z dřívější složky Příslušenství).",
-        "Připojení hardwaru: Nastavení → Bluetooth a zařízení → Přidat zařízení (Bluetooth, USB, Wi-Fi), automatická instalace ovladačů (Plug and Play), Tiskárny a skenery, Myš, Touchpad (gesta), Psaní, Pero a Windows Ink, Automatické přehrávání; Správce zařízení (devmgmt.msc) řeší problémy s ovladači.",
-        "Aplikace příslušenství: Poznámkový blok (prostý text, ve Windows 11 s kartami), Malování (rastrová grafika), Kalkulačka (standardní, vědecká, programátorská, převody jednotek), Nástroj Výstřižky (Win + Shift + S), Mapa znaků, Připojení ke vzdálené ploše, Přehrávač médií (Media Player), Hodiny, Záznam zvuku; WordPad byl od verze 24H2 odstraněn.",
-        "Usnadnění přístupu (Nastavení → Usnadnění přístupu): Lupa (Win + +), Předčítač, titulky, kontrastní motivy, velikost textu a ukazatele, ovládání hlasem, klávesnice na obrazovce, Lepivé klávesy a Filtrování kláves.",
-        "Další příslušenství: Terminál / PowerShell / Příkazový řádek, Průzkumník souborů; složka Nástroje Windows (Windows Tools) shromažďuje Správu počítače, Plánovač úloh, Editor registru, Čištění disku a další."
+        "Dvojí význam pojmu příslušenství: označuje jednak vnější hardwarové periferie připojované k počítači (myš, klávesnice, monitor, tiskárna, skener, webkamera, sluchátka, flash disk, gamepad, stylus), jednak sadu vestavěných pomocných aplikací systému Windows 11.",
+        "Správa hardwarových periferií: v `Nastavení → Bluetooth a zařízení` přidáváme `Bluetooth` zařízení a sledujeme jejich baterii, spravujeme `Tiskárny a skenery` (USB, síťové i tiskovou frontu a výchozí tiskárnu), ladíme citlivost `Myši` a vícedotyková gesta `Touchpadu` (3 a 4 prsty pro přepínání ploch a aplikací), konfigurujeme `Pero a Windows Ink` a `Automatické přehrávání`; případné konflikty ovladačů řeší `Správce zařízení` (`devmgmt.msc`).",
+        "Virtuální tisk do PDF a skenování: přímo po instalaci obsahuje Windows 11 tiskárnu `Microsoft Print to PDF` pro převod jakéhokoliv dokumentu z libovolného programu do univerzálního formátu `.pdf` a v `Microsoft Store` dostupnou aplikaci `Skener Windows`.",
+        "Hlavní vestavěné aplikace příslušenství: `Poznámkový blok` (s kartami, automatickým ukládáním a podporou `UTF-8`), `Malování` (rozšířeno o vrstvy a odstraňování pozadí s podporou `PNG` průhlednosti), `Kalkulačka` (standardní, vědecká, grafická, programátorská pro `BIN/OCT/DEC/HEX` a převody jednotek či měn), `Výstřižky` (`Win+Shift+S` s časovačem, nahráváním videa a čtením textu `OCR`), `Mapa znaků` (doplněná panelem `Win+.`), `Záznam zvuku`, `Hodiny`, `Přehrávač médií` a `Připojení ke vzdálené ploše` (`mstsc`).",
+        "Propojení s mobilem a odstraněné aplikace: aplikace `Propojení s telefonem` (`Phone Link`) umožňuje bezdrátově synchronizovat oznámení, SMS zprávy, hovory a fotografie z telefonu `Android` či `iPhone`; naopak dlouholetý editor `WordPad` byl od `Windows 11 24H2` odstraněn a zastaralý `Záznam postupu` (`psr.exe`) nahradila aplikace `Výstřižky`.",
+        "Nástroje Usnadnění přístupu: v `Nastavení → Usnadnění přístupu` jsou integrovány `Lupa` (`Win++` / `Win+Esc` s režimy ukotvení, čočky a celé obrazovky), hlasový `Předčítač` (`Win+Ctrl+Enter`), offline `Živé titulky` (`Win+Ctrl+L`), `Hlasové psaní` (`Win+H`), `Barevné filtry` pro barvoslepost, `Klávesnice na obrazovce` (`osk`) i `Jedním prstem` (5× `Shift`) / `Filtrování kláves`.",
+        "Pokročilé nástroje a složka Nástroje Windows: každodenní výbavu doplňuje moderní `Windows Terminal` (sdružuje `PowerShell`, `CMD` a `WSL`), automatizační `Power Automate` a složka `Nástroje Windows` (`control admintools`) shromažďující systémové utility na jednom místě."
       ],
       priklady: [
-        "Win + Shift + S vyřízne část obrazovky a uloží ji do schránky; Win + V zobrazí historii schránky; calc spustí Kalkulačku, mspaint Malování, notepad Poznámkový blok."
+        "Práce s aplikací Výstřižky a Kalkulačkou: zkratkou `Win+Shift+S` vyřízneme oblast obrazovky či spustíme záznam videa a pomocí funkce `Akce s textem` zkopírujeme text z obrázku; v aplikaci `calc` přepneme do režimu `Programátorská` pro okamžité převody mezi soustavami.",
+        "Rychlé spuštění aplikací příslušenství: přes `Win+R` zadáme `notepad` pro Poznámkový blok, `mspaint` pro Malování, `charmap` pro Mapu znaků nebo `control admintools` pro otevření složky `Nástroje Windows`.",
+        "Ukázka přístupnosti při prezentaci: `Win++` zapne a přiblíží `Lupu` na detail obrazovky (`Win+Esc` ji vypne), `Win+Ctrl+L` aktivuje `Živé titulky` k mluvenému slovu a `Win+H` spustí diktování textu hlasem.",
+        "Rychlá úprava tiskové fronty: v `Nastavení → Bluetooth a zařízení → Tiskárny a skenery` vybereme tiskárnu → `Otevřít tiskovou frontu` pro zrušení zaseklého dokumentu."
       ]
     },
     {
-      nadpis: "Správa počítače",
-      minuty: 3.5,
+      nadpis: "Správa počítače a administrátorské nástroje",
+      minuty: 4,
       body: [
-        "Správa počítače (Computer Management, compmgmt.msc; pravý klik na Start nebo Win + X → Správa počítače) sdružuje nástroje: Systémové nástroje, Úložiště a Služby a aplikace.",
-        "V Systémových nástrojích je Plánovač úloh (taskschd.msc – spouštění úloh podle času či události), Prohlížeč událostí (eventvwr.msc – protokoly Aplikace, Zabezpečení, Systém), Sdílené složky, Místní uživatelé a skupiny (Pro), Výkon (perfmon) a Správce zařízení (devmgmt.msc – ovladače, zakázání zařízení).",
-        "Úložiště: Správa disků (diskmgmt.msc) – inicializace disku (MBR/GPT), vytvoření, zmenšení a rozšíření svazků, formátování (NTFS, exFAT, FAT32), změna písmene jednotky; Služby a aplikace: Služby (services.msc) – spuštění/zastavení, typ spuštění (Automaticky, Ručně, Zakázáno).",
-        "Další nástroje: Správce úloh, Konfigurace systému (msconfig), Informace o systému (msinfo32), Sledování prostředků (resmon), Editor registru (regedit – databáze nastavení, HKLM, HKCU), Editor místních zásad skupiny (gpedit.msc, jen Pro a vyšší), Nastavení a Ovládací panely.",
-        "Příkazový řádek a PowerShell (Windows Terminal, Win + X → Terminál (správce)): ipconfig, ping, tasklist, taskkill, sfc /scannow, chkdsk, diskpart, shutdown /r /t 0; vzdálená správa pomocí Připojení ke vzdálené ploše (RDP), Rychlá pomoc a PowerShell Remoting.",
-        "Údržba: pravidelné aktualizace, zálohy, kontrola chyb v Prohlížeči událostí, sledování místa na disku a teplot, správa účtů a oprávnění, plánované úlohy; v podnicích centrální správa (Active Directory, skupinové zásady, Intune)."
+        "Centrální konzole Správa počítače: spouští se přes `Win+X → Správa počítače` nebo příkazem `compmgmt.msc`; jde o modulární konzoli `MMC`, která sdružuje tři hlavní větve (`Systémové nástroje`, `Úložiště`, `Služby a aplikace`) a umí se připojit i ke vzdálenému počítači v síti.",
+        "Systémové nástroje v compmgmt.msc: `Plánovač úloh` (`taskschd.msc`) automatizuje spouštění skriptů podle definovaných spouštěčů (čas, přihlášení, událost); `Prohlížeč událostí` (`eventvwr.msc`) archivuje protokoly `Aplikace`, `Zabezpečení` a `Systém` s úrovněmi `Informace`, `Upozornění`, `Chyba` a `Kritická`; dále obsahuje `Sdílené složky` (`fsmgmt.msc`), `Místní uživatele a skupiny` (`lusrmgr.msc` v Pro+), `Výkon` (`perfmon`) a `Správce zařízení` (`devmgmt.msc` s vrácením ovladače či kódy chyb).",
+        "Správa disků a Prostory úložišť: nástroj `diskmgmt.msc` slouží k inicializaci nových disků se stylem oddílů `GPT` (až 128 oddílů a podpora disků nad `2 TB`) nebo starším `MBR` (limit `2 TB` a 4 primární oddíly), vytváření, zmenšování a rozšiřování svazků, formátování na `NTFS`/`exFAT`/`FAT32` a změně písmen jednotek; pro příkazové operace slouží `diskpart`, zatímco `Prostory úložišť` (`Storage Spaces`) vytvářejí softwarové zrcadlení více disků.",
+        "Správa služeb systému: v modulu `Služby` (`services.msc`) spouštíme, zastavujeme či restartujeme procesy běžící na pozadí (např. tiskovou frontu `Print Spooler` nebo `Windows Update`), sledujeme závislosti služeb a volíme typ spouštění (`Automaticky`, `Automaticky (zpožděné spuštění)`, `Ručně`, `Zakázáno`).",
+        "Další klíčové správní konzole: `Konfigurace systému` (`msconfig`) pro diagnostický start, `Systémové informace` (`msinfo32`) pro detailní výpis hardwaru a ovladačů, `Sledování prostředků` (`resmon`), `Diagnostika paměti Windows` (`mdsched`), `Editor registru` (`regedit` s větvemi `HKCR`, `HKCU`, `HKLM`, `HKU`, `HKCC` a zálohou do `.reg`) a v edicích Pro+ `Editor místních zásad skupiny` (`gpedit.msc`).",
+        "Správa z příkazového řádku a PowerShellu: v `Terminálu` (spuštěném jako správce) využíváme síťové příkazy `ipconfig /all`, `ping`, `tracert`, `netstat -ano`/`Get-NetTCPConnection`, správu procesů `tasklist`/`Get-Process` a `taskkill`, opravy `sfc /scannow`, `DISM`, `chkdsk` a příkaz `shutdown /r /t 0`; odebraný `wmic` nahrazuje objektový `PowerShell` (`Get-CimInstance`).",
+        "Vzdálená a podniková administrace: pro pomoc uživatelům slouží vestavěná `Rychlá pomoc` (`Ctrl+Win+Q`) nebo `Připojení ke vzdálené ploše` (`mstsc` v Pro+); v organizacích zajišťují hromadnou správu `Active Directory`, doménové `Zásady skupiny`, `PowerShell Remoting` (`WinRM`) a cloudový `Microsoft Intune`.",
+        "Tvorba vlastní konzole MMC: spuštěním `mmc` přes `Win+R` si správce může složit vlastní sadu modulů snap-in (např. správu disků, certifikátů a událostí pro více stanic) a uložit ji jako vlastní `.msc` soubor; pravidelná údržba navíc zahrnuje kontrolu chyb v Prohlížeči událostí a volného místa."
       ],
       priklady: [
-        "Nový disk přidáme ve Správě disků: Inicializovat (GPT) → Nový jednoduchý svazek → písmeno → formát NTFS.",
-        "services.msc: službu Windows Update lze zastavit (net stop wuauserv) a znovu spustit (net start wuauserv); ping 8.8.8.8 ověří připojení."
+        "Připojení a formátování nového disku: v `diskmgmt.msc` nový SSD inicializujeme jako `GPT`, klikneme na nepřiřazené místo → `Nový jednoduchý svazek`, nastavíme velikost, písmeno např. `D:` a souborový systém `NTFS`.",
+        "Oprava zaseklého tisku přes Služby: pokud tiskárna nereaguje, otevřeme `services.msc`, najdeme službu `Zařazování tisku` (`Spooler`) a zvolíme `Restartovat` (případně v příkazovém řádku `net stop spooler && net start spooler`).",
+        "Hledání příčiny pádu systému v Prohlížeči událostí: v `eventvwr.msc` rozbalíme `Protokoly systému Windows → Systém`, zapneme filtr pro `Kritická` a `Chyba` a vyhledáme událost např. `Kernel-Power` (`ID 41`).",
+        "Rychlá diagnostika sítě a systému: `ipconfig /all` ukáže IP adresu, bránu a DNS, `Test-NetConnection 8.8.8.8 -Port 443` ověří spojení, `msinfo32` zobrazí stav `UEFI` a `Secure Boot` a `Ctrl+Win+Q` spustí vzdálenou asistenci `Rychlá pomoc`."
       ]
     },
     {
       nadpis: "Závěr",
       minuty: 1,
       body: [
-        "Windows 11 chrání počítač vrstvami: Zabezpečení Windows s Defenderem, firewallem a SmartScreen, aktualizace, BitLocker a zálohy.",
-        "Rodinná skupina Microsoft pomáhá rodičům řídit čas a obsah, příslušenství rozšiřuje možnosti práce a Správa počítače spolu s dalšími nástroji slouží ke konfiguraci a údržbě systému.",
-        "Základ bezpečnosti ale tvoří i uživatel: aktualizace, silná hesla, zálohování a opatrné chování na internetu."
+        "Komplexní ochrana přímo v jádru systému: aplikace `Zabezpečení Windows` integruje antivirus `Microsoft Defender`, firewall, `SmartScreen`, `Smart App Control` i hardwarovou izolaci jádra bez nutnosti dokupovat externí bezpečnostní balíky.",
+        "Prevence ztráty dat: pravidelné `Windows Update`, šifrování disku `BitLocker`, zálohování podle zásady `3-2-1` a nástroje prostředí `WinRE` dokážou zachránit data i po vážné poruše nebo krádeži zařízení.",
+        "Bezpečná digitální výchova v rodině: platforma `Microsoft Family Safety` dává rodičům přehledný nástroj pro řízení času u obrazovky, věkové filtry i kontrolu nákupů napříč zařízeními.",
+        "Praktičnost vestavěného příslušenství a správy: od každodenních programů (`Výstřižky`, `Kalkulačka`, `Poznámkový blok`) a prvků přístupnosti až po konzoli `Správa počítače` (`compmgmt.msc`) a `PowerShell` nabízí Windows 11 kompletní správní výbavu.",
+        "Závěrečný apel na bezpečnostní hygienu: i nejlepší systémové nástroje vyžadují zodpovědného uživatele, který udržuje aktualizace, zálohuje důležitá data a nepodceňuje silná hesla a ověřování `MFA`."
       ],
       priklady: []
     }
   ],
   doplnujici: [
-    "Jaké součásti obsahuje Zabezpečení Windows a co dělá řízený přístup ke složkám?",
-    "Jaký je rozdíl mezi Obnovením systému, zálohou a funkcí Resetovat tento počítač?",
-    "Jak v Zabezpečení rodiny omezíte dítěti čas u počítače a jaká jsou omezení webového filtru?",
-    "K čemu slouží Správa počítače – které nástroje obsahuje a jak vytvoříte nový svazek na disku?",
-    "Co je BitLocker, kdy ho potřebujeme a proč je důležité uložit obnovovací klíč?"
+    "Jaké moduly sdružuje aplikace Zabezpečení Windows a jak konkrétně brání šifrování dat ransomwarem funkce Řízený přístup ke složkám?",
+    "Vysvětlete rozdíl mezi Bodem obnovení (Obnovením systému), zálohováním dat podle pravidla 3-2-1 a funkcí Resetovat tento počítač.",
+    "K čemu slouží BitLocker (vs. Šifrování zařízení v edici Home), jak spolupracuje s čipem TPM 2.0 a proč je kritické uložit 48místný obnovovací klíč?",
+    "Jaké možnosti nabízí Microsoft Family Safety a proč v něm prohlížeč Microsoft Edge hraje zvláštní roli oproti jiným prohlížečům?",
+    "Jaké nástroje obsahuje konzole Správa počítače (compmgmt.msc) a jaký je přesný postup zprovoznění nového disku ve Správě disků?",
+    "Jak se ve Windows 11 změnilo vestavěné příslušenství (Poznámkový blok, Malování, Výstřižky, odstranění WordPadu a psr.exe) a jak spustíte Rychlou pomoc nebo Živé titulky?"
   ]
 });

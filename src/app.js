@@ -41,6 +41,83 @@ function append(el, kid) {
 }
 function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
 
+function isInsideClosedBacktick(str, targetIdx) {
+  let i = 0;
+  while (i < str.length) {
+    const start = str.indexOf('`', i);
+    if (start === -1 || start >= targetIdx) return false;
+    const end = str.indexOf('`', start + 1);
+    if (end === -1) return false;
+    if (end > targetIdx) return true;
+    i = end + 1;
+  }
+  return false;
+}
+
+function findLeadInEnd(str) {
+  let pos = 0;
+  while (pos <= 60) {
+    const idx = str.indexOf(': ', pos);
+    if (idx === -1 || idx > 60) return -1;
+    if (idx >= 2) {
+      const prefix = str.slice(0, idx);
+      if (!/[\r\n]/.test(prefix) && !isInsideClosedBacktick(str, idx)) {
+        const cleanPrefix = prefix.replace(/`/g, '').trim();
+        if (
+          cleanPrefix.length >= 2 &&
+          !/:\/\//.test(cleanPrefix) &&
+          !/^mailto:/i.test(cleanPrefix) &&
+          str.slice(idx + 2, idx + 4) !== '//' &&
+          !/^\d{1,2}:\d{2}/.test(cleanPrefix)
+        ) {
+          return idx;
+        }
+      }
+    }
+    pos = idx + 2;
+  }
+  return -1;
+}
+
+function appendInlineCode(parent, str) {
+  let i = 0;
+  while (i < str.length) {
+    const start = str.indexOf('`', i);
+    if (start === -1) {
+      if (i < str.length) parent.appendChild(document.createTextNode(str.slice(i)));
+      break;
+    }
+    const end = str.indexOf('`', start + 1);
+    if (end === -1) {
+      parent.appendChild(document.createTextNode(str.slice(i)));
+      break;
+    }
+    if (start > i) parent.appendChild(document.createTextNode(str.slice(i, start)));
+    if (end === start + 1) {
+      parent.appendChild(document.createTextNode('``'));
+    } else {
+      parent.appendChild(h('code', { class: 'inline-code', text: str.slice(start + 1, end) }));
+    }
+    i = end + 1;
+  }
+}
+
+function renderRich(text, opts) {
+  const s = String(text == null ? '' : text);
+  const frag = document.createDocumentFragment();
+  const allowLeadIn = !opts || opts.leadIn !== false;
+  const colonIdx = allowLeadIn ? findLeadInEnd(s) : -1;
+  if (colonIdx !== -1) {
+    const strong = h('strong', { class: 'lead-in' });
+    appendInlineCode(strong, s.slice(0, colonIdx + 1));
+    frag.appendChild(strong);
+    appendInlineCode(frag, s.slice(colonIdx + 1));
+  } else {
+    appendInlineCode(frag, s);
+  }
+  return frag;
+}
+
 function pad(n) { return n < 10 ? '0' + n : String(n); }
 function fmtClock(sec) {
   sec = Math.max(0, Math.round(sec));
@@ -77,7 +154,7 @@ function download(blob, name) {
   a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
-  setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 1500);
+  setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 10000);
 }
 function autosize(ta) {
   ta.style.height = 'auto';
@@ -565,9 +642,11 @@ function viewOverview() {
       if (filterState.status !== 'all' && statusOf(q.id) !== filterState.status) return false;
       if (qLower) {
         const eq = eff(q.id, true);
-        const hay = [eq.id, eq.nazev, eq.skupina, eq.poznamky]
+        const hayRaw = [eq.id, eq.nazev, eq.skupina, eq.poznamky]
           .concat(eq.bloky.map((b) => b.nadpis + ' ' + b.body.join(' ') + ' ' + b.priklady.join(' ')))
+          .concat(eq.doplnujici || [])
           .join(' ').toLowerCase();
+        const hay = hayRaw + ' ' + hayRaw.replace(/`/g, '');
         if (!hay.includes(qLower)) return false;
       }
       return true;
@@ -662,6 +741,7 @@ function viewDetail(id) {
     saveSoon();
     paintTimeline();
     paintEditedState();
+    paintPreview();
   }
 
   let data = getWorking();
@@ -698,6 +778,7 @@ function viewDetail(id) {
       renderFollowups();
       paintTimeline();
       paintEditedState();
+      paintPreview();
       fitAll(main);
       toast('Původní osnova byla obnovena.');
     }
@@ -727,6 +808,8 @@ function viewDetail(id) {
         onclick: async (ev) => {
           const btn = ev.currentTarget;
           btn.disabled = true;
+          const orig = btn.textContent;
+          btn.textContent = 'Připravuji .docx…';
           try {
             const q = eff(id, true);
             const blob = await window.Export.toDocx(q);
@@ -734,7 +817,10 @@ function viewDetail(id) {
             toast('Soubor .docx byl stažen.');
           } catch (err) {
             toast('Export DOCX selhal: ' + (err && err.message || err), 'error');
-          } finally { btn.disabled = false; }
+          } finally {
+            btn.disabled = false;
+            btn.textContent = orig;
+          }
         }
       }, 'Stáhnout .docx') : null,
       window.Export ? h('button', {
@@ -802,6 +888,54 @@ function viewDetail(id) {
     });
   }
 
+  /* Čtenářský náhled osnovy (rozbalitelný) */
+  const previewBody = h('div', { class: 'detail-preview-body', id: 'detail-preview-body' });
+  const previewPanel = h('details', { class: 'panel detail-preview-panel', id: 'detail-preview-panel' },
+    h('summary', { id: 'detail-preview-summary', text: 'Čtenářský náhled osnovy (formátovaný výpis pro učení)' }),
+    previewBody
+  );
+  previewPanel.addEventListener('toggle', () => {
+    if (previewPanel.open) paintPreview();
+  });
+
+  function paintPreview() {
+    clear(previewBody);
+    const q = eff(id, true);
+    let cum = 0;
+    const blocksEl = h('div', { class: 'preview-blocks' });
+    q.bloky.forEach((b, i) => {
+      const startSec = cum * 60;
+      cum += Number(b.minuty) || 0;
+      const endSec = cum * 60;
+      const hue = blockHue(i, q.bloky.length);
+      blocksEl.appendChild(h('section', { class: 'preview-block' },
+        h('div', { class: 'exam-block-head' },
+          h('span', { class: 'tl-swatch', style: '--seg-h:' + hue, 'aria-hidden': 'true' }),
+          h('span', { class: 'block-time', text: fmtClock(startSec) + '–' + fmtClock(endSec) }),
+          h('h3', { class: 'preview-block-title', text: (i + 1) + '. ' + (b.nadpis || 'Blok ' + (i + 1)) })
+        ),
+        b.body.length ? h('ul', { class: 'exam-points' }, b.body.map((pt) => h('li', null, renderRich(pt)))) : null,
+        b.priklady.length ? h('div', { class: 'exam-examples' },
+          h('div', { class: 'exam-examples-label', text: 'Příklady a důkazy:' }),
+          h('ul', { class: 'exam-examples-list' }, b.priklady.map((ex) => h('li', null, renderRich(ex))))
+        ) : null
+      ));
+    });
+    previewBody.appendChild(blocksEl);
+    if (q.doplnujici.length) {
+      previewBody.appendChild(h('section', { class: 'preview-section' },
+        h('h3', { class: 'preview-sec-title', text: 'Doplňující otázky zkušební komise' }),
+        h('ol', { class: 'preview-followups' }, q.doplnujici.map((fq) => h('li', null, renderRich(fq))))
+      ));
+    }
+    if (q.poznamky.trim()) {
+      previewBody.appendChild(h('section', { class: 'preview-section' },
+        h('h3', { class: 'preview-sec-title', text: 'Moje poznámky' }),
+        h('p', { class: 'pre-text', text: q.poznamky.replace(/\s+$/, '') })
+      ));
+    }
+  }
+
   /* Bloky osnovy */
   const blocksWrap = h('div', { class: 'blocks-wrap', id: 'detail-blocks' });
 
@@ -841,6 +975,7 @@ function viewDetail(id) {
           oninput: (ev) => { b.body[j] = ev.target.value; autosize(ev.target); commitEdit(data); }
         });
         pointsList.appendChild(h('div', { class: 'edit-row' },
+          h('span', { class: 'edit-idx', 'aria-hidden': 'true', text: (j + 1) + '.' }),
           ta,
           h('button', {
             class: 'icon-btn icon-del', id: 'block-' + i + '-point-del-' + j, type: 'button',
@@ -858,6 +993,7 @@ function viewDetail(id) {
           oninput: (ev) => { b.priklady[j] = ev.target.value; autosize(ev.target); commitEdit(data); }
         });
         exList.appendChild(h('div', { class: 'edit-row' },
+          h('span', { class: 'edit-idx edit-idx-ex', 'aria-hidden': 'true', text: '→' }),
           ta,
           h('button', {
             class: 'icon-btn icon-del', id: 'block-' + i + '-ex-del-' + j, type: 'button',
@@ -867,7 +1003,7 @@ function viewDetail(id) {
         ));
       });
 
-      const card = h('article', { class: 'panel block-card', id: 'block-card-' + i },
+      const card = h('article', { class: 'panel block-card', id: 'block-card-' + i, style: '--seg-h:' + hue },
         h('div', { class: 'block-head' },
           h('span', { class: 'tl-swatch', style: '--seg-h:' + hue, 'aria-hidden': 'true' }),
           h('span', { class: 'block-time', text: fmtClock(startSec) + '–' + fmtClock(endSec) }),
@@ -896,7 +1032,7 @@ function viewDetail(id) {
         ),
         h('div', { class: 'block-section' },
           h('div', { class: 'subhead-row' },
-            h('h3', { text: 'Body výkladu' }),
+            h('h3', null, 'Body výkladu ', h('span', { class: 'subhead-count', text: '(' + b.body.length + ')' })),
             h('button', {
               class: 'btn btn-quiet btn-xs', id: 'block-' + i + '-point-add', type: 'button',
               onclick: () => { b.body.push(''); commitEdit(data); renderBlocks(); fitAll(blocksWrap); const el = $('#block-' + i + '-point-' + (b.body.length - 1)); if (el) el.focus(); }
@@ -906,7 +1042,7 @@ function viewDetail(id) {
         ),
         h('div', { class: 'block-section' },
           h('div', { class: 'subhead-row' },
-            h('h3', { text: 'Příklady a důkazy' }),
+            h('h3', null, 'Příklady a důkazy ', h('span', { class: 'subhead-count', text: '(' + b.priklady.length + ')' })),
             h('button', {
               class: 'btn btn-quiet btn-xs', id: 'block-' + i + '-ex-add', type: 'button',
               onclick: () => { b.priklady.push(''); commitEdit(data); renderBlocks(); fitAll(blocksWrap); const el = $('#block-' + i + '-ex-' + (b.priklady.length - 1)); if (el) el.focus(); }
@@ -937,6 +1073,7 @@ function viewDetail(id) {
     clear(followList);
     data.doplnujici.forEach((fq, i) => {
       followList.appendChild(h('div', { class: 'edit-row' },
+        h('span', { class: 'edit-idx', 'aria-hidden': 'true', text: (i + 1) + '.' }),
         h('textarea', {
           class: 'input auto', id: 'followup-' + i, rows: '1',
           value: fq, placeholder: 'Otázka zkušební komise…', 'aria-label': 'Doplňující otázka ' + (i + 1),
@@ -971,6 +1108,7 @@ function viewDetail(id) {
       store.notes[id] = ev.target.value;
       autosize(ev.target);
       saveSoon();
+      if (previewPanel.open) paintPreview();
     }
   });
   const notesSec = h('section', { class: 'panel', id: 'detail-notes-panel' },
@@ -992,6 +1130,7 @@ function viewDetail(id) {
 
   main.appendChild(head);
   main.appendChild(timelineSec);
+  main.appendChild(previewPanel);
   main.appendChild(blocksWrap);
   main.appendChild(h('div', { class: 'add-block-row' }, addBlockBtn));
   main.appendChild(followSec);
@@ -999,6 +1138,7 @@ function viewDetail(id) {
   main.appendChild(pager);
 
   paintTimeline();
+  paintPreview();
   renderBlocks();
   renderFollowups();
 }
@@ -1190,9 +1330,13 @@ function viewExam(presetQid) {
 
     const outlinePeek = h('details', { class: 'panel peek-panel', id: 'exam-prep-outline-peek' },
       h('summary', { id: 'exam-prep-outline-summary', text: 'Nahlédnout do osnovy (nápověda při nácviku)' }),
-      h('ul', { class: 'peek-list' }, q.bloky.map((b) => h('li', null,
-        h('strong', { text: b.nadpis + ' (' + fmtMin(b.minuty) + ')' }),
-        b.body.length ? h('p', { text: b.body.join(' · ') }) : null
+      h('ul', { class: 'peek-list' }, q.bloky.map((b) => h('li', { class: 'peek-block' },
+        h('strong', { class: 'peek-block-title', text: b.nadpis + ' (' + fmtMin(b.minuty) + ')' }),
+        b.body.length ? h('ul', { class: 'peek-points' }, b.body.map((pt) => h('li', null, renderRich(pt)))) : null,
+        b.priklady.length ? h('div', { class: 'peek-examples' },
+          h('span', { class: 'peek-ex-label', text: 'Příklady:' }),
+          h('ul', { class: 'peek-ex-list' }, b.priklady.map((ex) => h('li', null, renderRich(ex))))
+        ) : null
       )))
     );
 
@@ -1349,10 +1493,10 @@ function viewExam(presetQid) {
           h('h2', { text: (i + 1) + '. ' + b.nadpis }),
           h('span', { class: 'exam-block-badge', id: 'exam-block-badge-' + i })
         ),
-        b.body.length ? h('ul', { class: 'exam-points' }, b.body.map((pt) => h('li', { text: pt }))) : null,
+        b.body.length ? h('ul', { class: 'exam-points' }, b.body.map((pt) => h('li', null, renderRich(pt)))) : null,
         b.priklady.length ? h('div', { class: 'exam-examples' },
-          h('strong', { text: 'Příklady: ' }),
-          h('span', { text: b.priklady.join(' · ') })
+          h('div', { class: 'exam-examples-label', text: 'Příklady a důkazy:' }),
+          h('ul', { class: 'exam-examples-list' }, b.priklady.map((ex) => h('li', null, renderRich(ex))))
         ) : null
       );
     });
@@ -1512,7 +1656,7 @@ function viewExam(presetQid) {
         });
         return h('label', { class: 'followup-card', for: 'exam-followup-chk-' + i },
           chk,
-          h('span', { text: fq })
+          h('span', { class: 'followup-text' }, renderRich(fq))
         );
       })
       : [h('p', { class: 'muted-hint', text: 'U této otázky nejsou žádné doplňující otázky.' })];
