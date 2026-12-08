@@ -824,18 +824,18 @@ function viewDetail(id) {
         }
       }, 'Stáhnout .docx') : null,
       window.Export ? h('button', {
-        class: 'btn', id: 'btn-export-txt', type: 'button',
+        class: 'btn', id: 'btn-export-md', type: 'button',
         onclick: () => {
           try {
             const q = eff(id, true);
-            const txt = window.Export.toTxt(q);
-            download(new Blob([txt], { type: 'text/plain;charset=utf-8' }), window.Export.filename(q, 'txt'));
-            toast('Soubor .txt byl stažen.');
+            const md = (window.Export.toMd || window.Export.toTxt)(q);
+            download(new Blob([md], { type: 'text/markdown;charset=utf-8' }), window.Export.filename(q, 'md'));
+            toast('Soubor .md byl stažen.');
           } catch (err) {
-            toast('Export TXT selhal: ' + (err && err.message || err), 'error');
+            toast('Export MD selhal: ' + (err && err.message || err), 'error');
           }
         }
-      }, 'Stáhnout .txt') : null,
+      }, 'Stáhnout .md') : null,
       resetBtn
     )
   );
@@ -1102,7 +1102,7 @@ function viewDetail(id) {
   const notesArea = h('textarea', {
     class: 'input auto notes-area', id: 'detail-notes', rows: '4',
     value: store.notes[id] || '',
-    placeholder: 'Vlastní taháky, mnemotechnické pomůcky, definice… (uloží se i do DOCX/TXT exportu)',
+    placeholder: 'Vlastní taháky, mnemotechnické pomůcky, definice… (uloží se i do DOCX/MD exportu)',
     'aria-label': 'Moje poznámky k otázce',
     oninput: (ev) => {
       store.notes[id] = ev.target.value;

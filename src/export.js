@@ -1,6 +1,6 @@
-/* Export.js – export maturitní otázky do TXT / DOCX / ZIP (offline, v prohlížeči).
+/* Export.js – export maturitní otázky do MD / DOCX / ZIP (offline, v prohlížeči).
  * Vyžaduje globální `docx` (vendor/docx.min.js) a `JSZip` (vendor/jszip.min.js).
- * API: window.Export = { toTxt(q), toDocx(q), toZip(qs), filename(q, ext) }
+ * API: window.Export = { toMd(q), toDocx(q), toZip(qs), filename(q, ext) } (alias: toTxt)
  * q = {id, skupina, nazev, bloky:[{nadpis, minuty, body:[], priklady:[]}], doplnujici:[], poznamky}
  */
 (function (root) {
@@ -160,11 +160,11 @@
     var name = 'OS_otazka' + (id ? '_' + slug(id) : '');
     var sl = slug(q.nazev);
     if (sl) name += '_' + sl;
-    ext = str(ext).replace(/^\./, '') || 'txt';
+    ext = str(ext).replace(/^\./, '') || 'md';
     return name + '.' + ext;
   }
 
-  // ---------- TXT (čistý Markdown pro Poznámkový blok ve Windows 11) ----------
+  // ---------- MD (čistý Markdown bez BOM pro Poznámkový blok ve Windows 11) ----------
   function mdInline(s) {
     return parseBackticks(s).map(function (seg) {
       if (!seg.code) return seg.text;
@@ -187,7 +187,7 @@
     return mdInline(clean);
   }
 
-  function toTxt(q) {
+  function toMd(q) {
     var n = norm(q), L = [];
 
     L.push('# ' + title(n));
@@ -228,7 +228,7 @@
       L.push('');
     }
 
-    return '\uFEFF' + L.join('\r\n').replace(/\r?\n/g, '\r\n');
+    return L.join('\r\n').replace(/\r?\n/g, '\r\n');
   }
 
   // ---------- DOCX ----------
@@ -611,7 +611,7 @@
       })).then(function () {
         used = {};
         qs.forEach(function (q) {
-          zip.file('txt/' + uniq('txt/', filename(q, 'txt')), toTxt(q));
+          zip.file('md/' + uniq('md/', filename(q, 'md')), toMd(q));
         });
         return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }).then(function (u8) {
           return new Blob([u8], { type: 'application/zip' });
@@ -622,5 +622,5 @@
     }
   }
 
-  root.Export = { toTxt: toTxt, toDocx: toDocx, toZip: toZip, filename: filename };
+  root.Export = { toMd: toMd, toTxt: toMd, toDocx: toDocx, toZip: toZip, filename: filename };
 })(typeof window !== 'undefined' ? window : globalThis);

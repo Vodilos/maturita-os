@@ -3584,9 +3584,9 @@ window.QUESTIONS.push({
 
 </script>
 <script data-src="src/export.js">
-/* Export.js – export maturitní otázky do TXT / DOCX / ZIP (offline, v prohlížeči).
+/* Export.js – export maturitní otázky do MD / DOCX / ZIP (offline, v prohlížeči).
  * Vyžaduje globální `docx` (vendor/docx.min.js) a `JSZip` (vendor/jszip.min.js).
- * API: window.Export = { toTxt(q), toDocx(q), toZip(qs), filename(q, ext) }
+ * API: window.Export = { toMd(q), toDocx(q), toZip(qs), filename(q, ext) } (alias: toTxt)
  * q = {id, skupina, nazev, bloky:[{nadpis, minuty, body:[], priklady:[]}], doplnujici:[], poznamky}
  */
 (function (root) {
@@ -3746,11 +3746,11 @@ window.QUESTIONS.push({
     var name = 'OS_otazka' + (id ? '_' + slug(id) : '');
     var sl = slug(q.nazev);
     if (sl) name += '_' + sl;
-    ext = str(ext).replace(/^\./, '') || 'txt';
+    ext = str(ext).replace(/^\./, '') || 'md';
     return name + '.' + ext;
   }
 
-  // ---------- TXT (čistý Markdown pro Poznámkový blok ve Windows 11) ----------
+  // ---------- MD (čistý Markdown bez BOM pro Poznámkový blok ve Windows 11) ----------
   function mdInline(s) {
     return parseBackticks(s).map(function (seg) {
       if (!seg.code) return seg.text;
@@ -3773,7 +3773,7 @@ window.QUESTIONS.push({
     return mdInline(clean);
   }
 
-  function toTxt(q) {
+  function toMd(q) {
     var n = norm(q), L = [];
 
     L.push('# ' + title(n));
@@ -3814,7 +3814,7 @@ window.QUESTIONS.push({
       L.push('');
     }
 
-    return '\uFEFF' + L.join('\r\n').replace(/\r?\n/g, '\r\n');
+    return L.join('\r\n').replace(/\r?\n/g, '\r\n');
   }
 
   // ---------- DOCX ----------
@@ -4197,7 +4197,7 @@ window.QUESTIONS.push({
       })).then(function () {
         used = {};
         qs.forEach(function (q) {
-          zip.file('txt/' + uniq('txt/', filename(q, 'txt')), toTxt(q));
+          zip.file('md/' + uniq('md/', filename(q, 'md')), toMd(q));
         });
         return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' }).then(function (u8) {
           return new Blob([u8], { type: 'application/zip' });
@@ -4208,7 +4208,7 @@ window.QUESTIONS.push({
     }
   }
 
-  root.Export = { toTxt: toTxt, toDocx: toDocx, toZip: toZip, filename: filename };
+  root.Export = { toMd: toMd, toTxt: toMd, toDocx: toDocx, toZip: toZip, filename: filename };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -5039,18 +5039,18 @@ function viewDetail(id) {
         }
       }, 'Stáhnout .docx') : null,
       window.Export ? h('button', {
-        class: 'btn', id: 'btn-export-txt', type: 'button',
+        class: 'btn', id: 'btn-export-md', type: 'button',
         onclick: () => {
           try {
             const q = eff(id, true);
-            const txt = window.Export.toTxt(q);
-            download(new Blob([txt], { type: 'text/plain;charset=utf-8' }), window.Export.filename(q, 'txt'));
-            toast('Soubor .txt byl stažen.');
+            const md = (window.Export.toMd || window.Export.toTxt)(q);
+            download(new Blob([md], { type: 'text/markdown;charset=utf-8' }), window.Export.filename(q, 'md'));
+            toast('Soubor .md byl stažen.');
           } catch (err) {
-            toast('Export TXT selhal: ' + (err && err.message || err), 'error');
+            toast('Export MD selhal: ' + (err && err.message || err), 'error');
           }
         }
-      }, 'Stáhnout .txt') : null,
+      }, 'Stáhnout .md') : null,
       resetBtn
     )
   );
@@ -5317,7 +5317,7 @@ function viewDetail(id) {
   const notesArea = h('textarea', {
     class: 'input auto notes-area', id: 'detail-notes', rows: '4',
     value: store.notes[id] || '',
-    placeholder: 'Vlastní taháky, mnemotechnické pomůcky, definice… (uloží se i do DOCX/TXT exportu)',
+    placeholder: 'Vlastní taháky, mnemotechnické pomůcky, definice… (uloží se i do DOCX/MD exportu)',
     'aria-label': 'Moje poznámky k otázce',
     oninput: (ev) => {
       store.notes[id] = ev.target.value;
