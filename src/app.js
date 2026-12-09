@@ -201,7 +201,89 @@ const LS_KEY = 'mos.data.v1';
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
 
-function emptyStore() { return { v: 1, edits: {}, notes: {}, progress: {}, attempts: [] }; }
+function emptyQuizStore() {
+  return { stats: {}, edits: {}, custom: {}, deleted: [], last: { len: 10, mode: 'mix' } };
+}
+function emptyStore() { return { v: 1, edits: {}, notes: {}, progress: {}, attempts: [], quiz: emptyQuizStore() }; }
+function sanitizeQuizStat(st) {
+  if (!st || typeof st !== 'object') return null;
+  const box = Math.max(0, Math.min(5, Math.floor(Number(st.box) || 0)));
+  const seen = Math.max(0, Math.floor(Number(st.seen) || 0));
+  const wrong = Math.max(0, Math.floor(Number(st.wrong) || 0));
+  const due = typeof st.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(st.due) ? st.due : null;
+  return { box: box, due: due, seen: seen, wrong: wrong };
+}
+function sanitizeQuizItem(it, fallbackQid) {
+  if (!it || typeof it !== 'object') return null;
+  const typ = it.typ === 'abcd' || it.typ === 'pn' || it.typ === 'karta' ? it.typ : null;
+  if (!typ || it.id == null) return null;
+  const qid = Number(it.qid != null ? it.qid : fallbackQid);
+  if (!isFinite(qid) || qid <= 0) return null;
+  const blokRaw = it.blok;
+  const blok = blokRaw != null && blokRaw !== '' && isFinite(Number(blokRaw)) && Number(blokRaw) >= 0
+    ? Math.floor(Number(blokRaw))
+    : null;
+  const out = {
+    id: String(it.id),
+    qid: qid,
+    typ: typ,
+    otazka: String(it.otazka == null ? '' : it.otazka),
+    vysvetleni: String(it.vysvetleni == null ? '' : it.vysvetleni),
+    blok: blok
+  };
+  if (typ === 'abcd') {
+    const opts = Array.isArray(it.moznosti) ? it.moznosti.slice(0, 4).map((x) => String(x == null ? '' : x)) : [];
+    while (opts.length < 4) opts.push('');
+    const sp = Math.floor(Number(it.spravne));
+    out.moznosti = opts;
+    out.spravne = isFinite(sp) && sp >= 0 && sp <= 3 ? sp : 0;
+  } else if (typ === 'pn') {
+    out.spravne = Boolean(it.spravne);
+  } else {
+    out.odpoved = String(it.odpoved == null ? '' : it.odpoved);
+  }
+  return out;
+}
+function sanitizeQuizStore(q) {
+  const res = emptyQuizStore();
+  if (!q || typeof q !== 'object') return res;
+  if (q.stats && typeof q.stats === 'object') {
+    Object.keys(q.stats).forEach((id) => {
+      const st = sanitizeQuizStat(q.stats[id]);
+      if (st) res.stats[id] = st;
+    });
+  }
+  if (q.edits && typeof q.edits === 'object') {
+    Object.keys(q.edits).forEach((id) => {
+      const raw = q.edits[id];
+      const item = sanitizeQuizItem(Object.assign({ id: id }, raw), raw && raw.qid);
+      if (item) res.edits[id] = item;
+    });
+  }
+  if (q.custom && typeof q.custom === 'object') {
+    Object.keys(q.custom).forEach((k) => {
+      const qid = Number(k);
+      const arr = q.custom[k];
+      if (!isFinite(qid) || !Array.isArray(arr)) return;
+      const clean = arr.map((it) => sanitizeQuizItem(it, qid)).filter(Boolean);
+      if (clean.length) res.custom[qid] = clean;
+    });
+  }
+  if (Array.isArray(q.deleted)) {
+    const seen = new Set();
+    q.deleted.forEach((id) => {
+      if (id == null) return;
+      const s = String(id);
+      if (!seen.has(s)) { seen.add(s); res.deleted.push(s); }
+    });
+  }
+  if (q.last && typeof q.last === 'object') {
+    const len = Number(q.last.len);
+    res.last.len = len === 5 || len === 10 || len === 20 ? len : 10;
+    if (typeof q.last.mode === 'string' && q.last.mode) res.last.mode = q.last.mode;
+  }
+  return res;
+}
 function sanitizeStore(o) {
   const s = emptyStore();
   if (!o || typeof o !== 'object') return s;
@@ -209,6 +291,7 @@ function sanitizeStore(o) {
   if (o.notes && typeof o.notes === 'object') s.notes = o.notes;
   if (o.progress && typeof o.progress === 'object') s.progress = o.progress;
   if (Array.isArray(o.attempts)) s.attempts = o.attempts.filter((a) => a && typeof a === 'object' && a.qid != null);
+  s.quiz = sanitizeQuizStore(o.quiz);
   return s;
 }
 let store;
@@ -276,6 +359,161 @@ function qStats(id) {
 }
 function blockHue(i, n) { return n <= 1 ? 196 : Math.round(200 - (i * 165) / (n - 1)); }
 function totalMin(bloky) { return bloky.reduce((s, b) => s + (Number(b.minuty) || 0), 0); }
+
+/* ---------- Kvíz a Leitnerovo opakování ---------- */
+const LEITNER_INTERVALS = [0, 1, 2, 4, 8, 16];
+const QUIZ_LENGTHS = [5, 10, 20];
+
+function localDateStr(d) {
+  const dt = d || new Date();
+  return dt.getFullYear() + '-' + pad2(dt.getMonth() + 1) + '-' + pad2(dt.getDate());
+}
+function addDays(ymd, days) {
+  const parts = String(ymd).split('-').map(Number);
+  const dt = new Date(parts[0], (parts[1] || 1) - 1, parts[2] || 1);
+  dt.setDate(dt.getDate() + days);
+  return localDateStr(dt);
+}
+
+const BASE_QUIZ_BY_QID = (function () {
+  const map = {};
+  const raw = Array.isArray(window.QUIZ) ? window.QUIZ : [];
+  raw.forEach((entry) => {
+    if (!entry || entry.qid == null || !Array.isArray(entry.items)) return;
+    const qid = Number(entry.qid);
+    if (!isFinite(qid) || qid <= 0) return;
+    if (!map[qid]) map[qid] = [];
+    const seenIds = new Set(map[qid].map((x) => x.id));
+    entry.items.forEach((it) => {
+      const clean = sanitizeQuizItem(it, qid);
+      if (clean && !seenIds.has(clean.id)) {
+        seenIds.add(clean.id);
+        map[qid].push(clean);
+      }
+    });
+  });
+  return map;
+})();
+
+function baseQuizFor(qid) { return BASE_QUIZ_BY_QID[qid] || []; }
+function quizTypeLabel(typ) {
+  if (typ === 'abcd') return 'ABCD';
+  if (typ === 'pn') return 'Pravda / Nepravda';
+  return 'Kartička';
+}
+function quizCorrectText(item) {
+  if (!item) return '';
+  if (item.typ === 'abcd') return (item.moznosti && item.moznosti[item.spravne]) || '';
+  if (item.typ === 'pn') return item.spravne ? 'Pravda' : 'Nepravda';
+  return item.odpoved || '';
+}
+function effQuizItems(qid) {
+  const del = new Set(store.quiz.deleted || []);
+  const out = [];
+  baseQuizFor(qid).forEach((it) => {
+    if (del.has(it.id)) return;
+    const ed = store.quiz.edits[it.id];
+    if (ed) out.push(Object.assign({}, clone(ed), { id: it.id, qid: qid, isCustom: false, isEdited: true }));
+    else out.push(Object.assign({}, clone(it), { isCustom: false, isEdited: false }));
+  });
+  const cust = store.quiz.custom[qid];
+  if (Array.isArray(cust)) {
+    cust.forEach((it) => {
+      if (!del.has(it.id)) out.push(Object.assign({}, clone(it), { qid: qid, isCustom: true, isEdited: false }));
+    });
+  }
+  return out;
+}
+function allQuizQids() {
+  const set = new Set();
+  BASE.forEach((q) => set.add(q.id));
+  Object.keys(BASE_QUIZ_BY_QID).forEach((k) => set.add(Number(k)));
+  Object.keys(store.quiz.custom || {}).forEach((k) => set.add(Number(k)));
+  return Array.from(set).filter((n) => isFinite(n) && n > 0).sort((a, b) => a - b);
+}
+function allEffQuizItems() {
+  const out = [];
+  allQuizQids().forEach((qid) => {
+    effQuizItems(qid).forEach((it) => out.push(it));
+  });
+  return out;
+}
+function quizStat(id) {
+  const st = store.quiz.stats && store.quiz.stats[id];
+  return st ? { box: Number(st.box) || 0, due: st.due || null, seen: Number(st.seen) || 0, wrong: Number(st.wrong) || 0 } : { box: 0, due: null, seen: 0, wrong: 0 };
+}
+function recordQuizAnswer(id, isCorrect) {
+  const today = localDateStr();
+  const st = quizStat(id);
+  if (isCorrect) {
+    st.box = Math.min(5, st.box + 1);
+    st.due = addDays(today, LEITNER_INTERVALS[st.box]);
+    st.seen += 1;
+  } else {
+    st.box = 0;
+    st.due = today;
+    st.seen += 1;
+    st.wrong += 1;
+  }
+  store.quiz.stats[id] = st;
+  saveNow();
+  return st;
+}
+function shuffleArr(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+function selectQuizItems(pool, limit) {
+  const today = localDateStr();
+  const due = [];
+  const unseen = [];
+  const rest = [];
+  pool.forEach((it) => {
+    const st = quizStat(it.id);
+    if (st.seen === 0) unseen.push(it);
+    else if (st.due && st.due <= today) due.push(it);
+    else rest.push(it);
+  });
+  const sortByBox = (arr) => shuffleArr(arr).sort((a, b) => quizStat(a.id).box - quizStat(b.id).box);
+  const ordered = sortByBox(due).concat(shuffleArr(unseen)).concat(sortByBox(rest));
+  return ordered.slice(0, Math.max(1, limit || 10));
+}
+function getWrongQuizItems() {
+  const all = allEffQuizItems();
+  const active = all.filter((it) => {
+    const st = quizStat(it.id);
+    return st.wrong > 0 && st.box < 3;
+  });
+  if (active.length) return active;
+  return all.filter((it) => quizStat(it.id).wrong > 0);
+}
+function computeQuizSummary(items) {
+  const today = localDateStr();
+  let seenItems = 0, totalSeen = 0, totalWrong = 0, mastered = 0, due = 0;
+  items.forEach((it) => {
+    const st = quizStat(it.id);
+    if (st.seen > 0) {
+      seenItems += 1;
+      totalSeen += st.seen;
+      totalWrong += st.wrong;
+      if (st.box >= 3) mastered += 1;
+      if (st.due && st.due <= today) due += 1;
+    }
+  });
+  const accuracy = totalSeen > 0 ? Math.round((Math.max(0, totalSeen - totalWrong) / totalSeen) * 100) : null;
+  return { total: items.length, seenItems: seenItems, totalSeen: totalSeen, totalWrong: totalWrong, mastered: mastered, due: due, accuracy: accuracy };
+}
+function hasTopicQuizChanges(qid) {
+  const baseIds = new Set(baseQuizFor(qid).map((it) => it.id));
+  if ((store.quiz.deleted || []).some((id) => baseIds.has(id))) return true;
+  if (Object.keys(store.quiz.edits || {}).some((id) => baseIds.has(id))) return true;
+  if (Array.isArray(store.quiz.custom[qid]) && store.quiz.custom[qid].length > 0) return true;
+  return false;
+}
 
 /* ======================================================================
    IndexedDB – nahrávky
@@ -441,7 +679,7 @@ function onLeave(fn) { cleanups.push(fn); }
 function parseRoute() {
   const hash = (location.hash || '#/').replace(/^#\/?/, '');
   const parts = hash.split('/').filter(Boolean);
-  return { name: parts[0] || 'prehled', arg: parts[1] };
+  return { name: parts[0] || 'prehled', arg: parts[1], sub: parts[2] };
 }
 const main = $('#app');
 let routeName = '';
@@ -464,6 +702,12 @@ function route() {
   try {
     if (r.name === 'otazka') viewDetail(parseInt(r.arg, 10));
     else if (r.name === 'zkouska') viewExam(r.arg ? parseInt(r.arg, 10) : null);
+    else if (r.name === 'kviz') {
+      if (!r.arg) viewQuizLobby();
+      else if (r.arg === 'mix' || r.arg === 'chyby') viewQuizPlay(r.arg);
+      else if (r.sub === 'sprava') viewQuizManage(parseInt(r.arg, 10));
+      else viewQuizPlay(parseInt(r.arg, 10));
+    }
     else if (r.name === 'pokrok') viewProgress();
     else if (r.name === 'nahravky') viewRecordings();
     else viewOverview();
@@ -473,7 +717,7 @@ function route() {
   }
   fitAll(main);
   requestAnimationFrame(() => fitAll(main));
-  if (prev !== r.name || r.name === 'otazka') window.scrollTo(0, 0);
+  if (prev !== r.name || r.name === 'otazka' || r.name === 'kviz') window.scrollTo(0, 0);
   const t = $('h1', main);
   if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
 }
@@ -790,19 +1034,25 @@ function viewDetail(id) {
     resetBtn.disabled = !ed;
   }
 
+  const detailQz = computeQuizSummary(effQuizItems(id));
   const head = h('section', { class: 'detail-head' },
     backLink,
     h('div', { class: 'detail-title-row' },
       h('div', { class: 'detail-tags' },
         h('span', { class: 'tag tag-num', text: 'Otázka ' + pad2(base.id) }),
         h('span', { class: 'tag tag-group', text: base.skupina }),
-        editedBadge
+        editedBadge,
+        detailQz.totalSeen > 0 ? h('span', {
+          class: 'tag tag-quiz-acc', id: 'detail-quiz-accuracy',
+          text: 'Kvíz: ' + detailQz.accuracy + ' %' + (detailQz.due > 0 ? ' · ' + detailQz.due + ' k op.' : '')
+        }) : null
       ),
       h('h1', { text: base.nazev })
     ),
     h('div', { class: 'detail-toolbar' },
       statusSel,
       h('a', { class: 'btn btn-primary', id: 'btn-detail-exam', href: '#/zkouska/' + id, text: 'Zkouška z této otázky' }),
+      h('a', { class: 'btn', id: 'btn-detail-quiz', href: '#/kviz/' + id, text: 'Kvíz z tohoto okruhu' }),
       window.Export ? h('button', {
         class: 'btn', id: 'btn-export-docx', type: 'button',
         onclick: async (ev) => {
@@ -1792,13 +2042,13 @@ function viewProgress() {
       try {
         const txt = await file.text();
         const parsed = JSON.parse(txt);
-        if (!parsed || typeof parsed !== 'object' || (!parsed.progress && !parsed.attempts && !parsed.edits && !parsed.notes)) {
+        if (!parsed || typeof parsed !== 'object' || (!parsed.progress && !parsed.attempts && !parsed.edits && !parsed.notes && !parsed.quiz)) {
           toast('Soubor nevypadá jako platná záloha aplikace Maturita OS.', 'error');
           return;
         }
         const ok = await confirmDialog({
           title: 'Obnovit data ze zálohy?',
-          text: 'Aktuální úpravy osnov, poznámky, stavy a historie pokusů budou nahrazeny daty ze souboru „' + file.name + '“. Zvukové nahrávky zůstanou nedotčené.',
+          text: 'Aktuální úpravy osnov, poznámky, stavy, historie pokusů a výsledky kvízů budou nahrazeny daty ze souboru „' + file.name + '“. Zvukové nahrávky zůstanou nedotčené.',
           ok: 'Importovat',
           danger: true
         });
@@ -1820,6 +2070,7 @@ function viewProgress() {
     const rt = store.attempts.filter((a) => a.rating > 0);
     const avg = rt.length ? (rt.reduce((s, a) => s + a.rating, 0) / rt.length).toFixed(1).replace('.', ',') : '—';
     const totSec = store.attempts.reduce((s, a) => s + (Number(a.duration) || 0), 0);
+    const globalQz = computeQuizSummary(allEffQuizItems());
 
     main.appendChild(h('section', { class: 'page-head' },
       h('div', { class: 'page-head-copy' },
@@ -1833,13 +2084,15 @@ function viewProgress() {
       h('div', { class: 'metric' }, h('span', { class: 'metric-val', id: 'prog-sum-nacvicuji', text: String(c.nacvicuji) }), h('span', { class: 'metric-lbl', text: 'Nacvičuji' })),
       h('div', { class: 'metric' }, h('span', { class: 'metric-val', text: String(attCnt) }), h('span', { class: 'metric-lbl', text: 'Zkoušek nanečisto' })),
       h('div', { class: 'metric' }, h('span', { class: 'metric-val', text: avg === '—' ? avg : avg + ' / 5' }), h('span', { class: 'metric-lbl', text: 'Průměrné hodnocení' })),
-      h('div', { class: 'metric' }, h('span', { class: 'metric-val', text: fmtLong(totSec) }), h('span', { class: 'metric-lbl', text: 'Čas celkem' }))
+      h('div', { class: 'metric' }, h('span', { class: 'metric-val', text: fmtLong(totSec) }), h('span', { class: 'metric-lbl', text: 'Čas celkem' })),
+      h('div', { class: 'metric' }, h('span', { class: 'metric-val', id: 'prog-sum-quiz-acc', text: globalQz.accuracy != null ? globalQz.accuracy + ' %' : '—' }), h('span', { class: 'metric-lbl', text: 'Úspěšnost v kvízu' })),
+      h('div', { class: 'metric' }, h('span', { class: 'metric-val', id: 'prog-sum-quiz-mastered', text: globalQz.mastered + ' / ' + globalQz.due }), h('span', { class: 'metric-lbl', text: 'Kvíz zvládnuto / k op.' }))
     ));
 
     main.appendChild(h('section', { class: 'panel backup-panel', id: 'backup-panel' },
       h('div', { class: 'backup-copy' },
         h('h2', { text: 'Záloha a přenos dat (JSON)' }),
-        h('p', { class: 'muted-hint', text: 'Exportuje všechny vlastní úpravy osnov, poznámky, stavy otázek a historii pokusů. Hlasové nahrávky se do JSON neukládají.' })
+        h('p', { class: 'muted-hint', text: 'Exportuje všechny vlastní úpravy osnov, poznámky, stavy otázek, historii pokusů a pokrok v kvízu. Hlasové nahrávky se do JSON neukládají.' })
       ),
       h('div', { class: 'backup-actions' },
         h('button', {
@@ -1861,7 +2114,7 @@ function viewProgress() {
           onclick: async () => {
             const ok = await confirmDialog({
               title: 'Vymazat všechna uložená data?',
-              text: 'Smaže úpravy osnov, poznámky, stavy a historii pokusů. Hlasové nahrávky zůstávají v záložce Nahrávky.',
+              text: 'Smaže úpravy osnov, poznámky, stavy, historii pokusů a výsledky kvízů. Hlasové nahrávky zůstávají v záložce Nahrávky.',
               ok: 'Vymazat vše',
               danger: true
             });
@@ -1879,6 +2132,7 @@ function viewProgress() {
     BASE.forEach((q) => {
       const st = statusOf(q.id);
       const s = qStats(q.id);
+      const qz = computeQuizSummary(effQuizItems(q.id));
       const atts = attemptsOf(q.id).slice().reverse();
       const histBox = h('div', { class: 'prog-history', id: 'prog-history-' + q.id, hidden: true });
       if (atts.length) {
@@ -1920,7 +2174,11 @@ function viewProgress() {
             h('span', { text: 'Nejlepší hodn.: ' + (s.bestRating ? s.bestRating + '/5' : '—') }),
             h('span', { text: 'Nejlepší čas: ' + (s.bestDur != null ? fmtClock(s.bestDur) : '—') }),
             h('span', { text: 'Poslední čas: ' + (s.lastDur != null ? fmtClock(s.lastDur) : '—') }),
-            s.last ? h('span', { text: 'Naposledy: ' + fmtDate(s.last.date) }) : null
+            s.last ? h('span', { text: 'Naposledy: ' + fmtDate(s.last.date) }) : null,
+            h('span', {
+              id: 'prog-quiz-' + q.id,
+              text: 'Kvíz: ' + (qz.accuracy != null ? qz.accuracy + ' % (' + qz.mastered + '/' + qz.total + ' zvládnuto' + (qz.due > 0 ? ', ' + qz.due + ' k op.' : '') + ')' : '—')
+            })
           )
         ),
         h('div', { class: 'prog-actions' },
@@ -2072,6 +2330,948 @@ function viewRecordings() {
 
   main.appendChild(listEl);
   loadList();
+}
+
+/* ======================================================================
+   Kvíz – Lobby, Hra (Leitner), Správa otázek
+   ====================================================================== */
+function quizFormatTopicTitle(qid) {
+  const b = baseQ(qid);
+  return b ? pad2(b.id) + ' · ' + b.nazev : 'Okruh ' + pad2(qid);
+}
+
+function viewQuizLobby() {
+  setTitle('Kvíz');
+  const allItems = allEffQuizItems();
+  const globalSum = computeQuizSummary(allItems);
+  const wrongItems = getWrongQuizItems();
+
+  const header = h('section', { class: 'page-head' },
+    h('div', { class: 'page-head-copy' },
+      h('p', { class: 'eyebrow', text: 'Procvičování znalostí · Leitnerovo opakování' }),
+      h('h1', { text: 'Kvíz' })
+    )
+  );
+
+  const summary = h('section', { class: 'panel stats-grid quiz-lobby-summary', id: 'quiz-lobby-summary', 'aria-label': 'Souhrn kvízu' },
+    h('div', { class: 'metric' },
+      h('span', { class: 'metric-val', id: 'quiz-sum-total', text: String(globalSum.total) }),
+      h('span', { class: 'metric-lbl', text: 'Otázek celkem' })
+    ),
+    h('div', { class: 'metric' },
+      h('span', { class: 'metric-val', id: 'quiz-sum-due', text: String(globalSum.due) }),
+      h('span', { class: 'metric-lbl', text: 'K opakování dnes' })
+    ),
+    h('div', { class: 'metric' },
+      h('span', { class: 'metric-val', id: 'quiz-sum-mastered', text: String(globalSum.mastered) }),
+      h('span', { class: 'metric-lbl', text: 'Zvládnuto (box ≥ 3)' })
+    ),
+    h('div', { class: 'metric' },
+      h('span', { class: 'metric-val', id: 'quiz-sum-acc', text: globalSum.accuracy != null ? globalSum.accuracy + ' %' : '—' }),
+      h('span', { class: 'metric-lbl', text: 'Celková úspěšnost' })
+    )
+  );
+
+  let curLen = store.quiz.last && QUIZ_LENGTHS.includes(store.quiz.last.len) ? store.quiz.last.len : 10;
+  const lenBtns = QUIZ_LENGTHS.map((n) => h('button', {
+    class: 'chip' + (curLen === n ? ' active' : ''),
+    id: 'quiz-len-' + n,
+    type: 'button',
+    'aria-pressed': curLen === n ? 'true' : 'false',
+    onclick: () => {
+      curLen = n;
+      store.quiz.last.len = n;
+      saveNow();
+      QUIZ_LENGTHS.forEach((x) => {
+        const b = $('#quiz-len-' + x);
+        if (b) {
+          b.classList.toggle('active', x === n);
+          b.setAttribute('aria-pressed', x === n ? 'true' : 'false');
+        }
+      });
+    }
+  }, n + ' otázek'));
+
+  const lenPanel = h('section', { class: 'panel quiz-len-panel', id: 'quiz-len-panel' },
+    h('div', { class: 'quiz-len-row' },
+      h('div', null,
+        h('h2', { text: 'Délka kvízu' }),
+        h('p', { class: 'muted-hint', text: 'Přednostně se vybírají otázky k zopakování, poté dosud neprocvičené.' })
+      ),
+      h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Počet otázek v kvízu' }, lenBtns)
+    )
+  );
+
+  const quickGrid = h('section', { class: 'quiz-quick-grid', id: 'quiz-quick-grid', 'aria-label': 'Rychlé režimy kvízu' },
+    h('article', { class: 'panel quiz-quick-card', id: 'quiz-card-mix' },
+      h('div', { class: 'quiz-quick-copy' },
+        h('span', { class: 'tag tag-group', text: 'Všechny okruhy' }),
+        h('h2', { text: 'Mix všech 20 okruhů' }),
+        h('p', {
+          class: 'muted-hint',
+          text: allItems.length
+            ? plural(allItems.length, ['otázka', 'otázky', 'otázek']) + (globalSum.due > 0 ? ' · ' + globalSum.due + ' k opakování dnes' : '')
+            : 'Zatím nejsou načtené žádné otázky.'
+        })
+      ),
+      allItems.length
+        ? h('a', { class: 'btn btn-primary', id: 'quiz-start-mix', href: '#/kviz/mix', text: 'Spustit mix' })
+        : h('button', { class: 'btn btn-primary', id: 'quiz-start-mix', type: 'button', disabled: true, text: 'Spustit mix' })
+    ),
+    h('article', { class: 'panel quiz-quick-card' + (wrongItems.length === 0 ? ' is-disabled' : ''), id: 'quiz-card-chyby' },
+      h('div', { class: 'quiz-quick-copy' },
+        h('span', { class: 'tag ' + (wrongItems.length > 0 ? 'tag-edited' : ''), text: 'Procvičení chyb' }),
+        h('h2', { id: 'quiz-chyby-title', text: 'Jen moje chyby (' + wrongItems.length + ')' }),
+        h('p', {
+          class: 'muted-hint',
+          text: wrongItems.length
+            ? plural(wrongItems.length, ['otázka', 'otázky', 'otázek']) + ' k zopakování ze slabších odpovědí.'
+            : 'Zatím nemáš žádné chybné odpovědi k procvičení.'
+        })
+      ),
+      wrongItems.length > 0
+        ? h('a', { class: 'btn btn-primary', id: 'quiz-start-chyby', href: '#/kviz/chyby', text: 'Procvičit chyby' })
+        : h('button', { class: 'btn', id: 'quiz-start-chyby', type: 'button', disabled: true, text: 'Procvičit chyby' })
+    )
+  );
+
+  const emptyWarn = allItems.length === 0 ? h('section', { class: 'panel empty', id: 'quiz-empty-banner' },
+    h('h2', { text: 'Zatím nejsou načtené výchozí otázky kvízu' }),
+    h('p', { text: 'Můžeš přidat vlastní otázky u libovolného okruhu přes tlačítko „Upravit otázky“.' })
+  ) : null;
+
+  const qids = allQuizQids();
+  const topicGrid = h('section', { class: 'quiz-topic-grid', id: 'quiz-topic-grid', 'aria-label': 'Okruhy kvízu' });
+  qids.forEach((qid) => {
+    const b = baseQ(qid);
+    const items = effQuizItems(qid);
+    const qz = computeQuizSummary(items);
+    const metaParts = [plural(qz.total, ['otázka', 'otázky', 'otázek'])];
+    if (qz.totalSeen > 0) metaParts.push('Úspěšnost: ' + qz.accuracy + ' %');
+
+    topicGrid.appendChild(h('article', { class: 'panel quiz-topic-card', id: 'quiz-topic-card-' + qid },
+      h('div', { class: 'quiz-topic-head' },
+        h('span', { class: 'q-num', text: pad2(qid) }),
+        h('div', { class: 'quiz-topic-info' },
+          h('div', { class: 'quiz-topic-tags' },
+            b ? h('span', { class: 'tag tag-group', text: b.skupina }) : null,
+            qz.due > 0 ? h('span', { class: 'tag tag-edited', text: 'K opakování: ' + qz.due }) : null
+          ),
+          h('h2', { class: 'quiz-topic-title', text: b ? b.nazev : 'Okruh ' + pad2(qid) }),
+          h('p', { class: 'q-meta', text: metaParts.join(' · ') })
+        )
+      ),
+      h('div', { class: 'quiz-topic-actions' },
+        qz.total > 0
+          ? h('a', { class: 'btn btn-primary btn-sm', id: 'quiz-topic-start-' + qid, href: '#/kviz/' + qid, text: 'Spustit kvíz' })
+          : h('button', { class: 'btn btn-primary btn-sm', id: 'quiz-topic-start-' + qid, type: 'button', disabled: true, text: 'Spustit kvíz' }),
+        h('a', { class: 'btn btn-quiet btn-sm', id: 'quiz-topic-manage-' + qid, href: '#/kviz/' + qid + '/sprava', text: 'Upravit otázky' })
+      )
+    ));
+  });
+
+  main.appendChild(header);
+  main.appendChild(summary);
+  main.appendChild(lenPanel);
+  main.appendChild(quickGrid);
+  if (emptyWarn) main.appendChild(emptyWarn);
+  main.appendChild(topicGrid);
+}
+
+function viewQuizPlay(mode) {
+  const isTopic = typeof mode === 'number';
+  const topicBase = isTopic ? baseQ(mode) : null;
+  if (isTopic && (!isFinite(mode) || (!topicBase && effQuizItems(mode).length === 0))) {
+    setTitle('Okruh nenalezen');
+    main.appendChild(h('section', { class: 'panel empty', id: 'quiz-notfound' },
+      h('h1', { text: 'Okruh č. ' + (isFinite(mode) ? mode : '?') + ' neexistuje' }),
+      h('a', { class: 'btn btn-primary', id: 'quiz-notfound-back', href: '#/kviz', text: 'Zpět na kvíz' })
+    ));
+    return;
+  }
+
+  store.quiz.last.mode = String(mode);
+  saveSoon();
+
+  const modeTitle = mode === 'mix'
+    ? 'Mix všech 20 okruhů'
+    : mode === 'chyby'
+      ? 'Jen moje chyby'
+      : (topicBase ? pad2(topicBase.id) + '. ' + topicBase.nazev : 'Okruh ' + pad2(mode));
+
+  setTitle('Kvíz · ' + modeTitle);
+
+  function getPool() {
+    if (mode === 'mix') return allEffQuizItems();
+    if (mode === 'chyby') return getWrongQuizItems();
+    return effQuizItems(mode);
+  }
+
+  const initialPool = getPool();
+  if (!initialPool.length) {
+    main.appendChild(h('section', { class: 'panel empty', id: 'quiz-play-empty' },
+      h('h1', { text: modeTitle }),
+      h('p', {
+        text: mode === 'chyby'
+          ? 'Zatím nemáš žádné chybné odpovědi k procvičení.'
+          : 'Pro tento výběr zatím nejsou k dispozici žádné kvízové otázky.'
+      }),
+      h('div', { class: 'exam-actions quiz-empty-actions' },
+        h('a', { class: 'btn btn-primary', id: 'quiz-empty-back', href: '#/kviz', text: 'Zpět na kvíz' }),
+        isTopic && topicBase
+          ? h('a', { class: 'btn', id: 'quiz-empty-manage', href: '#/kviz/' + mode + '/sprava', text: 'Přidat vlastní otázky' })
+          : null
+      )
+    ));
+    return;
+  }
+
+  let session = null;
+  function startSession(customDeck) {
+    const len = store.quiz.last && QUIZ_LENGTHS.includes(store.quiz.last.len) ? store.quiz.last.len : 10;
+    const deck = customDeck && customDeck.length ? customDeck.slice() : selectQuizItems(getPool(), len);
+    if (!deck.length) {
+      toast('Nejsou dostupné žádné otázky pro nový kvíz.', 'error');
+      location.hash = '#/kviz';
+      return;
+    }
+    session = {
+      deck: deck,
+      idx: 0,
+      results: [],
+      answered: false,
+      revealed: false,
+      chosen: null,
+      isCorrect: null,
+      phase: 'play'
+    };
+    paint();
+  }
+
+  function answerAbcd(optIdx) {
+    if (!session || session.phase !== 'play' || session.answered) return;
+    const item = session.deck[session.idx];
+    if (item.typ !== 'abcd' || optIdx < 0 || optIdx > 3) return;
+    const ok = optIdx === item.spravne;
+    session.answered = true;
+    session.chosen = optIdx;
+    session.isCorrect = ok;
+    recordQuizAnswer(item.id, ok);
+    session.results.push({
+      item: item,
+      isCorrect: ok,
+      userAnswerText: (item.moznosti && item.moznosti[optIdx]) || '',
+      correctAnswerText: quizCorrectText(item)
+    });
+    paint();
+  }
+
+  function answerPn(val) {
+    if (!session || session.phase !== 'play' || session.answered) return;
+    const item = session.deck[session.idx];
+    if (item.typ !== 'pn') return;
+    const ok = val === item.spravne;
+    session.answered = true;
+    session.chosen = val;
+    session.isCorrect = ok;
+    recordQuizAnswer(item.id, ok);
+    session.results.push({
+      item: item,
+      isCorrect: ok,
+      userAnswerText: val ? 'Pravda' : 'Nepravda',
+      correctAnswerText: quizCorrectText(item)
+    });
+    paint();
+  }
+
+  function revealKarta() {
+    if (!session || session.phase !== 'play' || session.answered || session.revealed) return;
+    const item = session.deck[session.idx];
+    if (item.typ !== 'karta') return;
+    session.revealed = true;
+    paint();
+  }
+
+  function gradeKarta(knew) {
+    if (!session || session.phase !== 'play' || session.answered || !session.revealed) return;
+    const item = session.deck[session.idx];
+    if (item.typ !== 'karta') return;
+    session.answered = true;
+    session.chosen = knew;
+    session.isCorrect = knew;
+    recordQuizAnswer(item.id, knew);
+    session.results.push({
+      item: item,
+      isCorrect: knew,
+      userAnswerText: knew ? 'Věděl jsem' : 'Nevěděl jsem',
+      correctAnswerText: quizCorrectText(item)
+    });
+    paint();
+  }
+
+  function nextStep() {
+    if (!session || session.phase !== 'play' || !session.answered) return;
+    if (session.idx + 1 < session.deck.length) {
+      session.idx += 1;
+      session.answered = false;
+      session.revealed = false;
+      session.chosen = null;
+      session.isCorrect = null;
+      paint();
+    } else {
+      session.phase = 'result';
+      paint();
+    }
+  }
+
+  function onKey(ev) {
+    if (!session || session.phase !== 'play') return;
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const target = ev.target;
+    const tag = target && target.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    const item = session.deck[session.idx];
+    if (!item) return;
+
+    if (!session.answered) {
+      if (item.typ === 'abcd' && ev.key >= '1' && ev.key <= '4') {
+        ev.preventDefault();
+        answerAbcd(Number(ev.key) - 1);
+      } else if (item.typ === 'pn' && (ev.key === '1' || ev.key === '2')) {
+        ev.preventDefault();
+        answerPn(ev.key === '1');
+      } else if (item.typ === 'karta') {
+        if (!session.revealed && (ev.key === ' ' || ev.key === 'Enter')) {
+          if (tag === 'A' || (tag === 'BUTTON' && target.id !== 'quiz-reveal-btn')) return;
+          ev.preventDefault();
+          revealKarta();
+        } else if (session.revealed && (ev.key === '1' || ev.key === '2')) {
+          ev.preventDefault();
+          gradeKarta(ev.key === '1');
+        }
+      }
+    } else {
+      if (ev.key === 'ArrowRight' || (ev.key === 'Enter' && tag !== 'A' && (!target || target.id !== 'quiz-show-topic'))) {
+        if (tag === 'BUTTON' && target.id !== 'quiz-next-btn' && ev.key === 'Enter') return;
+        ev.preventDefault();
+        nextStep();
+      }
+    }
+  }
+  document.addEventListener('keydown', onKey);
+  onLeave(() => document.removeEventListener('keydown', onKey));
+
+  function paint() {
+    clear(main);
+    if (session.phase === 'result') {
+      paintResult();
+    } else {
+      paintQuestion();
+    }
+    fitAll(main);
+  }
+
+  function paintQuestion() {
+    const item = session.deck[session.idx];
+    const total = session.deck.length;
+    const curNum = session.idx + 1;
+    const pct = Math.round(((session.answered ? curNum : curNum - 1) / total) * 100);
+    const qBase = baseQ(item.qid);
+    const blockObj = qBase && item.blok != null && qBase.bloky[item.blok] ? qBase.bloky[item.blok] : null;
+
+    const head = h('section', { class: 'quiz-play-head' },
+      h('a', { class: 'back-link', id: 'quiz-back-lobby', href: '#/kviz', text: '← Zpět na kvíz' }),
+      h('div', { class: 'quiz-head-row' },
+        h('h1', { text: modeTitle }),
+        h('span', { class: 'quiz-counter', id: 'quiz-counter', text: curNum + ' / ' + total })
+      ),
+      h('div', {
+        class: 'quiz-progress', id: 'quiz-progress-bar',
+        role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(session.answered ? curNum : curNum - 1)
+      },
+        h('div', { class: 'quiz-progress-fill', id: 'quiz-progress-fill', style: 'width:' + pct + '%' })
+      )
+    );
+
+    const tags = h('div', { class: 'quiz-card-tags' },
+      h('span', { class: 'tag tag-group', text: qBase ? pad2(qBase.id) + ' · ' + qBase.skupina : 'Okruh ' + pad2(item.qid) }),
+      h('span', { class: 'tag', text: quizTypeLabel(item.typ) }),
+      blockObj ? h('span', { class: 'tag', text: blockObj.nadpis }) : null
+    );
+
+    const promptEl = h('div', { class: 'quiz-prompt', id: 'quiz-prompt' }, renderRich(item.otazka, { leadIn: false }));
+
+    const interaction = h('div', { class: 'quiz-interaction', id: 'quiz-interaction' });
+    if (item.typ === 'abcd') {
+      const optsWrap = h('div', { class: 'quiz-opts', id: 'quiz-abcd-opts', role: 'group', 'aria-label': 'Možnosti odpovědi' });
+      (item.moznosti || []).forEach((opt, i) => {
+        let cls = 'quiz-opt';
+        if (session.answered) {
+          if (i === item.spravne) cls += ' is-correct';
+          else if (i === session.chosen) cls += ' is-wrong';
+        }
+        optsWrap.appendChild(h('button', {
+          class: cls,
+          id: 'quiz-opt-' + i,
+          type: 'button',
+          disabled: session.answered,
+          onclick: () => answerAbcd(i)
+        },
+          h('span', { class: 'quiz-key', 'aria-hidden': 'true', text: String(i + 1) }),
+          h('span', { class: 'quiz-opt-text' }, renderRich(opt, { leadIn: false }))
+        ));
+      });
+      interaction.appendChild(optsWrap);
+    } else if (item.typ === 'pn') {
+      const pnOpts = [
+        { val: true, id: 'quiz-pn-true', key: '1', label: 'Pravda' },
+        { val: false, id: 'quiz-pn-false', key: '2', label: 'Nepravda' }
+      ];
+      const pnWrap = h('div', { class: 'quiz-pn-grid', id: 'quiz-pn-opts', role: 'group', 'aria-label': 'Pravda nebo Nepravda' });
+      pnOpts.forEach((o) => {
+        let cls = 'quiz-opt quiz-opt-pn';
+        if (session.answered) {
+          if (o.val === item.spravne) cls += ' is-correct';
+          else if (o.val === session.chosen) cls += ' is-wrong';
+        }
+        pnWrap.appendChild(h('button', {
+          class: cls,
+          id: o.id,
+          type: 'button',
+          disabled: session.answered,
+          onclick: () => answerPn(o.val)
+        },
+          h('span', { class: 'quiz-key', 'aria-hidden': 'true', text: o.key }),
+          h('span', { class: 'quiz-opt-text', text: o.label })
+        ));
+      });
+      interaction.appendChild(pnWrap);
+    } else {
+      if (!session.revealed) {
+        interaction.appendChild(h('div', { class: 'quiz-karta-start' },
+          h('button', {
+            class: 'btn btn-primary btn-lg quiz-reveal-btn',
+            id: 'quiz-reveal-btn',
+            type: 'button',
+            onclick: revealKarta
+          }, 'Ukázat odpověď'),
+          h('p', { class: 'muted-hint', text: 'Zkratka: Mezerník nebo Enter' })
+        ));
+      } else {
+        interaction.appendChild(h('div', { class: 'quiz-karta-answer', id: 'quiz-karta-answer' },
+          h('div', { class: 'quiz-karta-label', text: 'Odpověď' }),
+          h('div', { class: 'quiz-karta-text' }, renderRich(item.odpoved))
+        ));
+        const gradeWrap = h('div', { class: 'quiz-pn-grid quiz-karta-grade', id: 'quiz-karta-grade', role: 'group', 'aria-label': 'Sebehodnocení kartičky' },
+          h('button', {
+            class: 'quiz-opt' + (session.answered && session.chosen === true ? ' is-correct' : ''),
+            id: 'quiz-karta-ok',
+            type: 'button',
+            disabled: session.answered,
+            onclick: () => gradeKarta(true)
+          },
+            h('span', { class: 'quiz-key', 'aria-hidden': 'true', text: '1' }),
+            h('span', { class: 'quiz-opt-text', text: 'Věděl jsem' })
+          ),
+          h('button', {
+            class: 'quiz-opt' + (session.answered && session.chosen === false ? ' is-wrong' : ''),
+            id: 'quiz-karta-wrong',
+            type: 'button',
+            disabled: session.answered,
+            onclick: () => gradeKarta(false)
+          },
+            h('span', { class: 'quiz-key', 'aria-hidden': 'true', text: '2' }),
+            h('span', { class: 'quiz-opt-text', text: 'Nevěděl jsem' })
+          )
+        );
+        interaction.appendChild(gradeWrap);
+      }
+    }
+
+    let feedbackEl = null;
+    if (session.answered) {
+      const ok = session.isCorrect;
+      feedbackEl = h('section', {
+        class: 'quiz-feedback ' + (ok ? 'is-ok' : 'is-wrong'),
+        id: 'quiz-feedback',
+        role: 'status'
+      },
+        h('div', { class: 'quiz-feedback-title', id: 'quiz-feedback-title', text: ok ? 'Správně!' : (item.typ === 'karta' ? 'Označeno k zopakování' : 'Špatná odpověď') }),
+        !ok && item.typ !== 'karta' ? h('p', { class: 'quiz-feedback-correct' },
+          h('strong', { text: 'Správná odpověď: ' }),
+          renderRich(quizCorrectText(item), { leadIn: false })
+        ) : null,
+        item.vysvetleni ? h('p', { class: 'quiz-feedback-exp', id: 'quiz-feedback-exp' }, renderRich(item.vysvetleni)) : null,
+        h('div', { class: 'quiz-feedback-actions' },
+          h('a', { class: 'btn btn-quiet', id: 'quiz-show-topic', href: '#/otazka/' + item.qid, text: 'Zobrazit v okruhu' }),
+          h('button', {
+            class: 'btn btn-primary', id: 'quiz-next-btn', type: 'button',
+            onclick: nextStep
+          }, curNum < total ? 'Další otázka →' : 'Zobrazit výsledky →')
+        )
+      );
+    }
+
+    main.appendChild(head);
+    main.appendChild(h('article', { class: 'panel quiz-card', id: 'quiz-question-card' },
+      tags,
+      promptEl,
+      interaction,
+      feedbackEl
+    ));
+  }
+
+  function paintResult() {
+    const total = session.results.length;
+    const correct = session.results.filter((r) => r.isCorrect).length;
+    const missed = session.results.filter((r) => !r.isCorrect);
+    const acc = total > 0 ? Math.round((correct / total) * 100) : 0;
+
+    main.appendChild(h('section', { class: 'quiz-play-head' },
+      h('a', { class: 'back-link', id: 'quiz-result-top-back', href: '#/kviz', text: '← Zpět na kvíz' }),
+      h('p', { class: 'eyebrow', text: modeTitle }),
+      h('h1', { text: 'Výsledek kvízu' })
+    ));
+
+    main.appendChild(h('section', { class: 'panel quiz-result-summary', id: 'quiz-result-summary' },
+      h('div', { class: 'stats-grid' },
+        h('div', { class: 'metric' },
+          h('span', { class: 'metric-val', id: 'quiz-result-score', text: correct + ' / ' + total }),
+          h('span', { class: 'metric-lbl', text: 'Správných odpovědí' })
+        ),
+        h('div', { class: 'metric' },
+          h('span', { class: 'metric-val', id: 'quiz-result-accuracy', text: acc + ' %' }),
+          h('span', { class: 'metric-lbl', text: 'Úspěšnost kola' })
+        ),
+        h('div', { class: 'metric' },
+          h('span', { class: 'metric-val', id: 'quiz-result-missed-count', text: String(missed.length) }),
+          h('span', { class: 'metric-lbl', text: 'Chyb k opakování' })
+        )
+      ),
+      h('div', { class: 'meter', role: 'img', 'aria-label': 'Výsledek: ' + correct + ' správně, ' + missed.length + ' chybně' },
+        h('span', { class: 'meter-seg meter-umim', style: 'width:' + acc + '%' }),
+        h('span', { class: 'meter-seg meter-wrong', style: 'width:' + (100 - acc) + '%' })
+      ),
+      h('div', { class: 'quiz-result-actions' },
+        missed.length > 0 ? h('button', {
+          class: 'btn btn-primary', id: 'quiz-retry-missed', type: 'button',
+          onclick: () => startSession(missed.map((m) => m.item))
+        }, 'Opakovat chyby (' + missed.length + ')') : null,
+        h('button', {
+          class: 'btn ' + (missed.length === 0 ? 'btn-primary' : ''),
+          id: 'quiz-new-session', type: 'button',
+          onclick: () => startSession(null)
+        }, 'Nový kvíz'),
+        h('a', { class: 'btn btn-quiet', id: 'quiz-result-back', href: '#/kviz', text: 'Zpět na kvíz' })
+      )
+    ));
+
+    if (missed.length > 0) {
+      const list = h('section', { class: 'quiz-missed-section', id: 'quiz-missed-list' },
+        h('h2', { class: 'quiz-missed-heading', text: 'Přehled chybných odpovědí (' + missed.length + ')' })
+      );
+      missed.forEach((m, i) => {
+        const qb = baseQ(m.item.qid);
+        list.appendChild(h('article', { class: 'panel quiz-missed-card', id: 'quiz-missed-' + i },
+          h('div', { class: 'quiz-card-tags' },
+            h('span', { class: 'tag tag-group', text: qb ? pad2(qb.id) + ' · ' + qb.skupina : 'Okruh ' + pad2(m.item.qid) }),
+            h('span', { class: 'tag', text: quizTypeLabel(m.item.typ) })
+          ),
+          h('p', { class: 'quiz-missed-q' }, renderRich(m.item.otazka, { leadIn: false })),
+          m.item.typ !== 'karta' ? h('p', { class: 'quiz-missed-line' },
+            h('strong', { text: 'Tvoje odpověď: ' }),
+            renderRich(m.userAnswerText, { leadIn: false })
+          ) : null,
+          h('p', { class: 'quiz-missed-line' },
+            h('strong', { text: 'Správná odpověď: ' }),
+            renderRich(m.correctAnswerText, { leadIn: false })
+          ),
+          m.item.vysvetleni ? h('p', { class: 'muted-hint quiz-missed-exp' }, renderRich(m.item.vysvetleni)) : null,
+          h('div', { class: 'quiz-missed-foot' },
+            h('a', { class: 'btn btn-quiet btn-sm', id: 'quiz-missed-topic-' + i, href: '#/otazka/' + m.item.qid, text: 'Zobrazit v okruhu' })
+          )
+        ));
+      });
+      main.appendChild(list);
+    } else {
+      main.appendChild(h('section', { class: 'panel empty', id: 'quiz-perfect-banner' },
+        h('h2', { text: 'Skvělá práce!' }),
+        h('p', { text: 'V tomto kole jsi odpověděl/a na všechny otázky správně.' })
+      ));
+    }
+  }
+
+  startSession(null);
+}
+
+function viewQuizManage(topicId) {
+  const base = baseQ(topicId);
+  if (!base) {
+    setTitle('Okruh nenalezen');
+    main.appendChild(h('section', { class: 'panel empty', id: 'quiz-manage-notfound' },
+      h('h1', { text: 'Okruh č. ' + (isFinite(topicId) ? topicId : '?') + ' neexistuje' }),
+      h('a', { class: 'btn btn-primary', id: 'quiz-manage-notfound-back', href: '#/kviz', text: 'Zpět na kvíz' })
+    ));
+    return;
+  }
+
+  setTitle('Správa otázek · ' + pad2(base.id) + ' ' + base.nazev);
+  let addingOpen = false;
+  let editingId = null;
+
+  function buildItemForm(initial, opts) {
+    const p = opts.prefix;
+    const draft = {
+      typ: (initial && initial.typ) || 'abcd',
+      otazka: (initial && initial.otazka) || '',
+      moznosti: initial && Array.isArray(initial.moznosti) ? initial.moznosti.slice(0, 4) : ['', '', '', ''],
+      spravne: initial ? initial.spravne : 0,
+      odpoved: (initial && initial.odpoved) || '',
+      vysvetleni: (initial && initial.vysvetleni) || '',
+      blok: initial && initial.blok != null ? String(initial.blok) : ''
+    };
+    while (draft.moznosti.length < 4) draft.moznosti.push('');
+
+    const typSel = h('select', { class: 'input', id: p + '-typ', 'aria-label': 'Typ otázky' },
+      h('option', { value: 'abcd', selected: draft.typ === 'abcd', text: 'ABCD (4 možnosti)' }),
+      h('option', { value: 'pn', selected: draft.typ === 'pn', text: 'Pravda / Nepravda' }),
+      h('option', { value: 'karta', selected: draft.typ === 'karta', text: 'Kartička (otázka / odpověď)' })
+    );
+
+    const blokSel = h('select', { class: 'input', id: p + '-blok', 'aria-label': 'Blok osnovy' },
+      [h('option', { value: '', selected: draft.blok === '', text: 'Bez vazby na blok' })].concat(
+        base.bloky.map((b, i) => h('option', { value: String(i), selected: draft.blok === String(i), text: (i + 1) + '. ' + b.nadpis }))
+      )
+    );
+    blokSel.addEventListener('change', () => { draft.blok = blokSel.value; });
+
+    const otazkaTa = h('textarea', {
+      class: 'input auto', id: p + '-otazka', rows: '2',
+      value: draft.otazka, placeholder: 'Text otázky nebo tvrzení (podporuje `inline kód`)…',
+      oninput: (ev) => { draft.otazka = ev.target.value; autosize(ev.target); }
+    });
+
+    const vysvTa = h('textarea', {
+      class: 'input auto', id: p + '-vysvetleni', rows: '2',
+      value: draft.vysvetleni, placeholder: 'Stručné vysvětlení správné odpovědi (volitelné)…',
+      oninput: (ev) => { draft.vysvetleni = ev.target.value; autosize(ev.target); }
+    });
+
+    const dynWrap = h('div', { class: 'quiz-form-dyn', id: p + '-dyn' });
+
+    function renderDyn() {
+      clear(dynWrap);
+      if (draft.typ === 'abcd') {
+        const spVal = typeof draft.spravne === 'number' && draft.spravne >= 0 && draft.spravne <= 3 ? draft.spravne : 0;
+        draft.spravne = spVal;
+        for (let i = 0; i < 4; i++) {
+          const inp = h('input', {
+            class: 'input', id: p + '-opt-' + i, type: 'text',
+            value: draft.moznosti[i] || '', placeholder: 'Možnost ' + (i + 1),
+            'aria-label': 'Možnost ' + (i + 1),
+            oninput: (ev) => { draft.moznosti[i] = ev.target.value; }
+          });
+          dynWrap.appendChild(h('div', { class: 'quiz-form-field' },
+            h('label', { class: 'field-label', for: p + '-opt-' + i, text: 'Možnost ' + (i + 1) }),
+            inp
+          ));
+        }
+        const spSel = h('select', {
+          class: 'input', id: p + '-spravne', 'aria-label': 'Správná možnost',
+          onchange: (ev) => { draft.spravne = Number(ev.target.value); }
+        }, [0, 1, 2, 3].map((i) => h('option', { value: String(i), selected: spVal === i, text: 'Možnost ' + (i + 1) })));
+        dynWrap.appendChild(h('div', { class: 'quiz-form-field' },
+          h('label', { class: 'field-label', for: p + '-spravne', text: 'Správná odpověď' }),
+          spSel
+        ));
+      } else if (draft.typ === 'pn') {
+        const pnVal = typeof draft.spravne === 'boolean' ? draft.spravne : true;
+        draft.spravne = pnVal;
+        const pnSel = h('select', {
+          class: 'input', id: p + '-pn', 'aria-label': 'Správná hodnota tvrzení',
+          onchange: (ev) => { draft.spravne = ev.target.value === 'true'; }
+        },
+          h('option', { value: 'true', selected: pnVal === true, text: 'Pravda' }),
+          h('option', { value: 'false', selected: pnVal === false, text: 'Nepravda' })
+        );
+        dynWrap.appendChild(h('div', { class: 'quiz-form-field' },
+          h('label', { class: 'field-label', for: p + '-pn', text: 'Správná odpověď' }),
+          pnSel
+        ));
+      } else {
+        const odTa = h('textarea', {
+          class: 'input auto', id: p + '-odpoved', rows: '2',
+          value: draft.odpoved, placeholder: 'Správná odpověď na kartičku…',
+          oninput: (ev) => { draft.odpoved = ev.target.value; autosize(ev.target); }
+        });
+        dynWrap.appendChild(h('div', { class: 'quiz-form-field' },
+          h('label', { class: 'field-label', for: p + '-odpoved', text: 'Odpověď' }),
+          odTa
+        ));
+      }
+      fitAll(dynWrap);
+    }
+
+    typSel.addEventListener('change', () => {
+      draft.typ = typSel.value;
+      if (draft.typ === 'abcd') draft.spravne = typeof draft.spravne === 'number' ? draft.spravne : 0;
+      else if (draft.typ === 'pn') draft.spravne = typeof draft.spravne === 'boolean' ? draft.spravne : true;
+      renderDyn();
+    });
+
+    const form = h('form', {
+      class: 'quiz-item-form', id: p + '-form',
+      onsubmit: (ev) => {
+        ev.preventDefault();
+        if (!draft.otazka.trim()) {
+          toast('Vyplň text otázky.', 'error');
+          otazkaTa.focus();
+          return;
+        }
+        if (draft.typ === 'abcd') {
+          for (let i = 0; i < 4; i++) {
+            if (!String(draft.moznosti[i] || '').trim()) {
+              toast('Vyplň všechny 4 možnosti odpovědi.', 'error');
+              const el = $('#' + p + '-opt-' + i);
+              if (el) el.focus();
+              return;
+            }
+          }
+        } else if (draft.typ === 'karta' && !draft.odpoved.trim()) {
+          toast('Vyplň odpověď kartičky.', 'error');
+          const el = $('#' + p + '-odpoved');
+          if (el) el.focus();
+          return;
+        }
+        const payload = {
+          typ: draft.typ,
+          otazka: draft.otazka.trim(),
+          vysvetleni: draft.vysvetleni.trim(),
+          blok: draft.blok === '' ? null : Number(draft.blok)
+        };
+        if (draft.typ === 'abcd') {
+          payload.moznosti = draft.moznosti.map((x) => x.trim());
+          payload.spravne = Number(draft.spravne) || 0;
+        } else if (draft.typ === 'pn') {
+          payload.spravne = Boolean(draft.spravne);
+        } else {
+          payload.odpoved = draft.odpoved.trim();
+        }
+        opts.onSubmit(payload);
+      }
+    },
+      h('div', { class: 'quiz-form-row' },
+        h('div', { class: 'quiz-form-field' },
+          h('label', { class: 'field-label', for: p + '-typ', text: 'Typ otázky' }),
+          typSel
+        ),
+        h('div', { class: 'quiz-form-field' },
+          h('label', { class: 'field-label', for: p + '-blok', text: 'Blok osnovy' }),
+          blokSel
+        )
+      ),
+      h('div', { class: 'quiz-form-field' },
+        h('label', { class: 'field-label', for: p + '-otazka', text: 'Otázka / tvrzení' }),
+        otazkaTa
+      ),
+      dynWrap,
+      h('div', { class: 'quiz-form-field' },
+        h('label', { class: 'field-label', for: p + '-vysvetleni', text: 'Vysvětlení (volitelné)' }),
+        vysvTa
+      ),
+      h('div', { class: 'quiz-form-actions' },
+        h('button', { class: 'btn btn-primary btn-sm', id: p + '-save', type: 'submit', text: opts.submitLabel || 'Uložit' }),
+        h('button', { class: 'btn btn-quiet btn-sm', id: p + '-cancel', type: 'button', text: 'Zrušit', onclick: opts.onCancel })
+      )
+    );
+
+    renderDyn();
+    return form;
+  }
+
+  function render() {
+    clear(main);
+    const items = effQuizItems(topicId);
+    const changed = hasTopicQuizChanges(topicId);
+
+    const head = h('section', { class: 'detail-head' },
+      h('a', { class: 'back-link', id: 'quiz-manage-back', href: '#/kviz', text: '← Zpět na kvíz' }),
+      h('div', { class: 'detail-tags' },
+        h('span', { class: 'tag tag-num', text: 'Okruh ' + pad2(base.id) }),
+        h('span', { class: 'tag tag-group', text: base.skupina }),
+        h('span', { class: 'tag', id: 'quiz-manage-count', text: plural(items.length, ['otázka', 'otázky', 'otázek']) })
+      ),
+      h('h1', { text: 'Správa otázek · ' + base.nazev }),
+      h('div', { class: 'detail-toolbar' },
+        items.length > 0
+          ? h('a', { class: 'btn btn-primary', id: 'quiz-manage-play', href: '#/kviz/' + topicId, text: 'Spustit kvíz' })
+          : h('button', { class: 'btn btn-primary', id: 'quiz-manage-play', type: 'button', disabled: true, text: 'Spustit kvíz' }),
+        h('a', { class: 'btn', id: 'quiz-manage-outline', href: '#/otazka/' + topicId, text: 'Osnova okruhu' }),
+        h('button', {
+          class: 'btn', id: 'quiz-manage-add-toggle', type: 'button',
+          onclick: () => {
+            addingOpen = !addingOpen;
+            editingId = null;
+            render();
+            if (addingOpen) {
+              const ta = $('#quiz-add-otazka');
+              if (ta) ta.focus();
+            }
+          }
+        }, addingOpen ? 'Skrýt formulář' : '+ Přidat vlastní otázku'),
+        h('button', {
+          class: 'btn btn-quiet', id: 'quiz-manage-reset', type: 'button',
+          disabled: !changed,
+          onclick: async () => {
+            const ok = await confirmDialog({
+              title: 'Obnovit původní otázky okruhu?',
+              text: 'Zahodí se všechny úpravy, obnoví se smazané výchozí otázky a odstraní se vlastní přidané otázky u okruhu č. ' + topicId + '.',
+              ok: 'Obnovit původní',
+              danger: true
+            });
+            if (!ok) return;
+            const baseIds = new Set(baseQuizFor(topicId).map((it) => it.id));
+            baseIds.forEach((id) => { delete store.quiz.edits[id]; });
+            store.quiz.deleted = (store.quiz.deleted || []).filter((id) => !baseIds.has(id));
+            delete store.quiz.custom[topicId];
+            saveNow();
+            addingOpen = false;
+            editingId = null;
+            toast('Výchozí otázky okruhu byly obnoveny.');
+            render();
+          }
+        }, 'Obnovit původní')
+      )
+    );
+
+    main.appendChild(head);
+
+    if (addingOpen) {
+      main.appendChild(h('section', { class: 'panel quiz-add-panel', id: 'quiz-add-panel' },
+        h('h2', { text: 'Nová vlastní otázka' }),
+        buildItemForm(null, {
+          prefix: 'quiz-add',
+          submitLabel: 'Přidat otázku',
+          onSubmit: (payload) => {
+            const newItem = Object.assign({ id: uid('c' + topicId + '_'), qid: topicId }, payload);
+            if (!Array.isArray(store.quiz.custom[topicId])) store.quiz.custom[topicId] = [];
+            store.quiz.custom[topicId].push(newItem);
+            saveNow();
+            addingOpen = false;
+            toast('Vlastní otázka byla přidána.');
+            render();
+          },
+          onCancel: () => { addingOpen = false; render(); }
+        })
+      ));
+    }
+
+    const listEl = h('div', { class: 'quiz-manage-list', id: 'quiz-manage-list' });
+    if (!items.length) {
+      listEl.appendChild(h('section', { class: 'panel empty', id: 'quiz-manage-empty' },
+        h('h2', { text: 'Žádné kvízové otázky' }),
+        h('p', { text: 'Tento okruh zatím nemá žádné aktivní kvízové otázky. Přidej vlastní nebo obnov původní.' })
+      ));
+    } else {
+      items.forEach((item, idx) => {
+        const st = quizStat(item.id);
+        const blockObj = item.blok != null && base.bloky[item.blok] ? base.bloky[item.blok] : null;
+        const originLabel = item.isCustom ? 'Vlastní' : item.isEdited ? 'Upraveno' : 'Výchozí';
+        const originCls = item.isCustom ? 'tag-group' : item.isEdited ? 'tag-edited' : '';
+
+        if (editingId === item.id) {
+          listEl.appendChild(h('article', { class: 'panel quiz-manage-card', id: 'quiz-manage-item-' + idx },
+            h('div', { class: 'quiz-card-tags' },
+              h('span', { class: 'tag tag-num', text: item.id }),
+              h('span', { class: 'tag ' + originCls, text: originLabel })
+            ),
+            buildItemForm(item, {
+              prefix: 'quiz-edit-' + idx,
+              submitLabel: 'Uložit změny',
+              onSubmit: (payload) => {
+                if (item.isCustom) {
+                  const arr = store.quiz.custom[topicId] || [];
+                  const pos = arr.findIndex((c) => c.id === item.id);
+                  if (pos !== -1) arr[pos] = Object.assign({ id: item.id, qid: topicId }, payload);
+                } else {
+                  store.quiz.edits[item.id] = Object.assign({ id: item.id, qid: topicId }, payload);
+                }
+                saveNow();
+                editingId = null;
+                toast('Otázka byla uložena.');
+                render();
+              },
+              onCancel: () => { editingId = null; render(); }
+            })
+          ));
+          return;
+        }
+
+        const previewDetails = item.typ === 'abcd'
+          ? h('ol', { class: 'quiz-manage-opts' }, (item.moznosti || []).map((opt, oi) =>
+            h('li', { class: oi === item.spravne ? 'is-right' : '' }, renderRich(opt, { leadIn: false }))
+          ))
+          : h('p', { class: 'quiz-manage-ans' },
+            h('strong', { text: 'Správná odpověď: ' }),
+            renderRich(quizCorrectText(item), { leadIn: false })
+          );
+
+        listEl.appendChild(h('article', { class: 'panel quiz-manage-card', id: 'quiz-manage-item-' + idx },
+          h('div', { class: 'quiz-manage-card-head' },
+            h('div', { class: 'quiz-card-tags' },
+              h('span', { class: 'tag tag-num', text: item.id }),
+              h('span', { class: 'tag', text: quizTypeLabel(item.typ) }),
+              h('span', { class: 'tag ' + originCls, text: originLabel }),
+              blockObj ? h('span', { class: 'tag', text: blockObj.nadpis }) : null,
+              st.seen > 0 ? h('span', { class: 'tag', text: 'Box ' + st.box + ' · ' + st.seen + '×' }) : null
+            ),
+            h('div', { class: 'quiz-manage-card-actions' },
+              h('button', {
+                class: 'btn btn-quiet btn-sm', id: 'quiz-item-edit-' + idx, type: 'button',
+                onclick: () => {
+                  editingId = item.id;
+                  addingOpen = false;
+                  render();
+                }
+              }, 'Upravit'),
+              h('button', {
+                class: 'btn btn-quiet btn-sm', id: 'quiz-item-del-' + idx, type: 'button',
+                onclick: async () => {
+                  const ok = await confirmDialog({
+                    title: 'Smazat otázku z kvízu?',
+                    text: item.isCustom
+                      ? 'Vlastní otázka bude trvale odstraněna.'
+                      : 'Výchozí otázka se skryje z kvízu. Kdykoli ji můžeš vrátit tlačítkem „Obnovit původní“.',
+                    ok: 'Smazat',
+                    danger: true
+                  });
+                  if (!ok) return;
+                  if (item.isCustom) {
+                    store.quiz.custom[topicId] = (store.quiz.custom[topicId] || []).filter((c) => c.id !== item.id);
+                  } else {
+                    if (!Array.isArray(store.quiz.deleted)) store.quiz.deleted = [];
+                    if (!store.quiz.deleted.includes(item.id)) store.quiz.deleted.push(item.id);
+                    delete store.quiz.edits[item.id];
+                  }
+                  saveNow();
+                  toast('Otázka byla smazána.');
+                  render();
+                }
+              }, 'Smazat')
+            )
+          ),
+          h('p', { class: 'quiz-manage-q' }, renderRich(item.otazka, { leadIn: false })),
+          previewDetails,
+          item.vysvetleni ? h('p', { class: 'muted-hint quiz-manage-exp' }, renderRich(item.vysvetleni)) : null
+        ));
+      });
+    }
+
+    main.appendChild(listEl);
+    fitAll(main);
+  }
+
+  render();
 }
 
 /* ======================================================================
