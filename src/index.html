@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Maturita z operačních systémů – příprava a zkouška nanečisto</title>
-<meta name="description" content="Offline příprava na maturitní zkoušku z operačních systémů: 20 otázek, osnova na 15 minut, zkouška nanečisto s časovačem, nahrávání hlasu a sledování pokroku.">
+<title>Maturita IT (OS a AS) – příprava a zkouška nanečisto</title>
+<meta name="description" content="Offline příprava na maturitní zkoušku z IT (Operační systémy a Aplikační software): 20 okruhů OS a 23 okruhů AS, osnova na 15 minut, zkouška nanečisto s časovačem, kvíz, nahrávání hlasu a sledování pokroku.">
 <meta name="color-scheme" content="light dark">
 <script>try{var t=localStorage.getItem('mos.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
@@ -16,9 +16,13 @@
 <header class="topbar" id="topbar">
   <div class="topbar-inner">
     <a class="brand" id="brand-link" href="#/" aria-label="Maturita OS – přehled otázek">
-      <span class="brand-mark" aria-hidden="true">OS</span>
-      <span class="brand-text">Maturita<small>Operační systémy</small></span>
+      <span class="brand-mark" id="brand-mark" aria-hidden="true">OS</span>
+      <span class="brand-text">Maturita<small id="brand-subname">Operační systémy</small></span>
     </a>
+    <div class="subject-switch" id="subject-switch" role="group" aria-label="Výběr předmětu">
+      <button class="subject-btn" id="subj-btn-os" type="button" data-subj="os" aria-pressed="true" title="Operační systémy">OS</button>
+      <button class="subject-btn" id="subj-btn-as" type="button" data-subj="as" aria-pressed="false" title="Aplikační software">AS</button>
+    </div>
     <nav class="nav" id="main-nav" aria-label="Hlavní navigace">
       <a class="nav-link" id="nav-prehled" href="#/" data-route="prehled">Přehled</a>
       <a class="nav-link" id="nav-zkouska" href="#/zkouska" data-route="zkouska">Zkouška</a>

@@ -51,8 +51,12 @@
       };
     });
     var id = pad2(q.id);
+    var kod = str(q.kod).trim() || 'OS';
+    var predmet = str(q.predmet).trim() || PREDMET;
     return {
       id: id,
+      kod: kod,
+      predmet: predmet,
       skupina: str(q.skupina).trim(),
       nazev: str(q.nazev).trim(),
       bloky: bloky,
@@ -66,7 +70,7 @@
     return t;
   }
   function headerTitle(n) {
-    return PREDMET + ' ' + MID + ' Maturitní otázka' + (n.id ? ' č. ' + n.id.replace(/^0+(?=\d)/, '') : '');
+    return (n.predmet || PREDMET) + ' ' + MID + ' Maturitní otázka' + (n.id ? ' č. ' + n.id.replace(/^0+(?=\d)/, '') : '');
   }
   function blockHeading(b) {
     return b.nadpis || 'Blok';
@@ -162,7 +166,8 @@
   function filename(q, ext) {
     q = q || {};
     var id = pad2(q.id);
-    var name = 'OS_otazka' + (id ? '_' + slug(id) : '');
+    var prefix = (q.kod ? slug(q.kod) : '') || 'OS';
+    var name = prefix + '_otazka' + (id ? '_' + slug(id) : '');
     var sl = slug(q.nazev);
     if (sl) name += '_' + sl;
     ext = str(ext).replace(/^\./, '') || 'md';
@@ -586,7 +591,7 @@
           border: { top: { style: d.BorderStyle.SINGLE, size: 4, color: C_BORDER, space: 4 } },
           spacing: { before: 80, after: 0 },
           children: [
-            new d.TextRun({ text: PREDMET, color: C_MUTED, size: 18 }),
+            new d.TextRun({ text: n.predmet || PREDMET, color: C_MUTED, size: 18 }),
             new d.TextRun({
               children: [new d.Tab(), 'Strana ', d.PageNumber.CURRENT, ' z ', d.PageNumber.TOTAL_PAGES],
               color: C_MUTED,
@@ -598,9 +603,9 @@
     });
 
     var doc = new d.Document({
-      creator: 'Maturita OS',
+      creator: 'Maturita ' + (n.kod || 'OS'),
       title: title(n),
-      description: 'Maturitní otázka ' + EN + ' ' + PREDMET,
+      description: 'Maturitní otázka ' + EN + ' ' + (n.predmet || PREDMET),
       styles: {
         default: {
           document: {

@@ -1,4 +1,4 @@
-/* Maturita OS – aplikace (vanilla JS, offline). Části: utils, úložiště, IndexedDB, nahrávání, router, pohledy. */
+/* Maturita IT (OS a AS) – aplikace (vanilla JS, offline). Části: utils, úložiště, předměty, IndexedDB, nahrávání, router, pohledy. */
 (function () {
 'use strict';
 
@@ -10,7 +10,6 @@ const STATUSES = [
   { key: 'nacvicuji', label: 'Nacvičuji', short: 'Nacvičuji' },
   { key: 'umim', label: 'Umím', short: 'Umím' }
 ];
-const GROUPS = ['Obecné', 'DOS', 'Windows', 'Linux', 'Mobil'];
 const TOTAL_SEC = 15 * 60;
 const TOL_SEC = 20;
 
@@ -195,7 +194,7 @@ function confirmDialog(o) {
 }
 
 /* ======================================================================
-   Úložiště (localStorage) – úpravy, poznámky, pokrok, pokusy
+   Úložiště (localStorage) – úpravy, poznámky, pokrok, pokusy (OS i AS)
    ====================================================================== */
 const LS_KEY = 'mos.data.v1';
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -204,7 +203,12 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e
 function emptyQuizStore() {
   return { stats: {}, edits: {}, custom: {}, deleted: [], last: { len: 10, mode: 'mix' } };
 }
-function emptyStore() { return { v: 1, edits: {}, notes: {}, progress: {}, attempts: [], quiz: emptyQuizStore() }; }
+function emptySubjectStore() {
+  return { edits: {}, notes: {}, progress: {}, attempts: [], quiz: emptyQuizStore() };
+}
+function emptyStore() {
+  return { v: 2, activeSubject: 'os', subjects: { os: emptySubjectStore(), as: emptySubjectStore() } };
+}
 function sanitizeQuizStat(st) {
   if (!st || typeof st !== 'object') return null;
   const box = Math.max(0, Math.min(5, Math.floor(Number(st.box) || 0)));
@@ -284,8 +288,8 @@ function sanitizeQuizStore(q) {
   }
   return res;
 }
-function sanitizeStore(o) {
-  const s = emptyStore();
+function sanitizeSubjectStore(o) {
+  const s = emptySubjectStore();
   if (!o || typeof o !== 'object') return s;
   if (o.edits && typeof o.edits === 'object') s.edits = o.edits;
   if (o.notes && typeof o.notes === 'object') s.notes = o.notes;
@@ -294,8 +298,27 @@ function sanitizeStore(o) {
   s.quiz = sanitizeQuizStore(o.quiz);
   return s;
 }
+function sanitizeStore(o) {
+  const s = emptyStore();
+  if (!o || typeof o !== 'object') return s;
+  s.activeSubject = o.activeSubject === 'as' ? 'as' : 'os';
+  if (o.subjects && typeof o.subjects === 'object') {
+    s.subjects.os = sanitizeSubjectStore(o.subjects.os);
+    s.subjects.as = sanitizeSubjectStore(o.subjects.as);
+  } else if (o.edits || o.notes || o.progress || o.attempts || o.quiz) {
+    // Zpětná kompatibilita: původní v1 úložiště/záloha patří předmětu OS
+    s.subjects.os = sanitizeSubjectStore(o);
+  }
+  return s;
+}
 let store;
-try { store = sanitizeStore(JSON.parse(lsGet(LS_KEY) || 'null')); } catch (e) { store = emptyStore(); }
+try {
+  const parsedInit = JSON.parse(lsGet(LS_KEY) || 'null');
+  store = sanitizeStore(parsedInit);
+  if (parsedInit && typeof parsedInit === 'object' && !parsedInit.subjects && (parsedInit.edits || parsedInit.notes || parsedInit.progress || parsedInit.attempts || parsedInit.quiz)) {
+    lsSet(LS_KEY, JSON.stringify(store));
+  }
+} catch (e) { store = emptyStore(); }
 let saveWarned = false;
 function saveNow() {
   const ok = lsSet(LS_KEY, JSON.stringify(store));
@@ -308,7 +331,7 @@ window.addEventListener('beforeunload', (e) => {
   if (exam && (exam.phase === 'prep' || exam.phase === 'speech')) { e.preventDefault(); e.returnValue = ''; }
 });
 
-/* ---------- Otázky ---------- */
+/* ---------- Předměty a otázky ---------- */
 function normBlock(b) {
   b = b || {};
   const m = parseFloat(String(b.minuty).replace(',', '.'));
@@ -319,21 +342,87 @@ function normBlock(b) {
     priklady: Array.isArray(b.priklady) ? b.priklady.map(String) : []
   };
 }
-const BASE = (window.QUESTIONS || []).filter((q) => q && q.id != null).map((q) => ({
-  id: Number(q.id),
-  skupina: q.skupina || 'Obecné',
-  nazev: String(q.nazev || ''),
-  bloky: (Array.isArray(q.bloky) ? q.bloky : []).map(normBlock),
-  doplnujici: Array.isArray(q.doplnujici) ? q.doplnujici.map(String) : []
-})).sort((a, b) => a.id - b.id);
+function buildQuestions(raw) {
+  return (Array.isArray(raw) ? raw : []).filter((q) => q && q.id != null).map((q) => ({
+    id: Number(q.id),
+    skupina: q.skupina || 'Obecné',
+    nazev: String(q.nazev || ''),
+    bloky: (Array.isArray(q.bloky) ? q.bloky : []).map(normBlock),
+    doplnujici: Array.isArray(q.doplnujici) ? q.doplnujici.map(String) : []
+  })).sort((a, b) => a.id - b.id);
+}
+function buildQuizMap(raw) {
+  const map = {};
+  (Array.isArray(raw) ? raw : []).forEach((entry) => {
+    if (!entry || entry.qid == null || !Array.isArray(entry.items)) return;
+    const qid = Number(entry.qid);
+    if (!isFinite(qid) || qid <= 0) return;
+    if (!map[qid]) map[qid] = [];
+    const seenIds = new Set(map[qid].map((x) => x.id));
+    entry.items.forEach((it) => {
+      const clean = sanitizeQuizItem(it, qid);
+      if (clean && !seenIds.has(clean.id)) {
+        seenIds.add(clean.id);
+        map[qid].push(clean);
+      }
+    });
+  });
+  return map;
+}
 
-function baseQ(id) { return BASE.find((q) => q.id === id); }
-function isEdited(id) { return !!store.edits[id]; }
+const SUBJECTS = {
+  os: {
+    key: 'os',
+    code: 'OS',
+    name: 'Operační systémy',
+    groups: ['Obecné', 'DOS', 'Windows', 'Linux', 'Mobil'],
+    questions: buildQuestions(window.QUESTIONS),
+    quiz: Array.isArray(window.QUIZ) ? window.QUIZ : [],
+    quizMap: buildQuizMap(window.QUIZ)
+  },
+  as: {
+    key: 'as',
+    code: 'AS',
+    name: 'Aplikační software',
+    groups: ['Obecné', 'Word & DTP', 'Excel', 'Access', 'PowerPoint', 'Web & Média'],
+    questions: buildQuestions(window.AS_QUESTIONS),
+    quiz: Array.isArray(window.AS_QUIZ) ? window.AS_QUIZ : [],
+    quizMap: buildQuizMap(window.AS_QUIZ)
+  }
+};
+
+const AS_GUIDE_BY_QID = (function () {
+  const map = {};
+  const raw = Array.isArray(window.AS_GUIDES) ? window.AS_GUIDES : [];
+  raw.forEach((g) => {
+    if (!g || g.qid == null) return;
+    const qid = Number(g.qid);
+    if (isFinite(qid) && qid > 0) map[qid] = g;
+  });
+  return map;
+})();
+
+function activeSubjectKey() { return store && store.activeSubject === 'as' ? 'as' : 'os'; }
+function curSubj() { return SUBJECTS[activeSubjectKey()]; }
+function subjStore() {
+  const k = activeSubjectKey();
+  if (!store.subjects) store.subjects = { os: emptySubjectStore(), as: emptySubjectStore() };
+  if (!store.subjects[k]) store.subjects[k] = emptySubjectStore();
+  return store.subjects[k];
+}
+function BASE() { return curSubj().questions; }
+function GROUPS() { return curSubj().groups; }
+function BASE_QUIZ_BY_QID() { return curSubj().quizMap; }
+function guideFor(qid) { return activeSubjectKey() === 'as' ? (AS_GUIDE_BY_QID[qid] || null) : null; }
+
+function baseQ(id) { return BASE().find((q) => q.id === id); }
+function isEdited(id) { return !!subjStore().edits[id]; }
 /** Efektivní otázka (s úpravami uživatele). clean=true odstraní prázdné řádky (pro export, zkoušku). */
 function eff(id, clean) {
   const b = baseQ(id);
   if (!b) return null;
-  const e = store.edits[id] || {};
+  const st = subjStore();
+  const e = st.edits[id] || {};
   let bloky = Array.isArray(e.bloky) ? e.bloky.map(normBlock) : clone(b.bloky);
   let dopl = Array.isArray(e.doplnujici) ? e.doplnujici.map(String) : clone(b.doplnujici);
   if (clean) {
@@ -341,12 +430,18 @@ function eff(id, clean) {
     bloky = bloky.map((x) => ({ nadpis: x.nadpis, minuty: x.minuty, body: x.body.filter(nz), priklady: x.priklady.filter(nz) }));
     dopl = dopl.filter(nz);
   }
-  return { id: b.id, skupina: b.skupina, nazev: b.nazev, bloky: bloky, doplnujici: dopl, poznamky: store.notes[id] || '' };
+  return { id: b.id, skupina: b.skupina, nazev: b.nazev, bloky: bloky, doplnujici: dopl, poznamky: st.notes[id] || '' };
 }
-function statusOf(id) { const p = store.progress[id]; return p && p.status ? p.status : 'nenacviceno'; }
-function setStatus(id, s) { store.progress[id] = Object.assign({}, store.progress[id], { status: s }); saveSoon(); }
+function exportQ(id) {
+  const q = eff(id, true);
+  if (!q) return null;
+  const s = curSubj();
+  return Object.assign({}, q, { kod: s.code, predmet: s.name });
+}
+function statusOf(id) { const p = subjStore().progress[id]; return p && p.status ? p.status : 'nenacviceno'; }
+function setStatus(id, s) { subjStore().progress[id] = Object.assign({}, subjStore().progress[id], { status: s }); saveSoon(); }
 function statusLabel(k) { const s = STATUSES.find((x) => x.key === k); return s ? s.label : k; }
-function attemptsOf(id) { return store.attempts.filter((a) => a.qid === id).sort((a, b) => String(a.date).localeCompare(String(b.date))); }
+function attemptsOf(id) { return subjStore().attempts.filter((a) => a.qid === id).sort((a, b) => String(a.date).localeCompare(String(b.date))); }
 function qStats(id) {
   const at = attemptsOf(id);
   const last = at[at.length - 1] || null;
@@ -375,27 +470,7 @@ function addDays(ymd, days) {
   return localDateStr(dt);
 }
 
-const BASE_QUIZ_BY_QID = (function () {
-  const map = {};
-  const raw = Array.isArray(window.QUIZ) ? window.QUIZ : [];
-  raw.forEach((entry) => {
-    if (!entry || entry.qid == null || !Array.isArray(entry.items)) return;
-    const qid = Number(entry.qid);
-    if (!isFinite(qid) || qid <= 0) return;
-    if (!map[qid]) map[qid] = [];
-    const seenIds = new Set(map[qid].map((x) => x.id));
-    entry.items.forEach((it) => {
-      const clean = sanitizeQuizItem(it, qid);
-      if (clean && !seenIds.has(clean.id)) {
-        seenIds.add(clean.id);
-        map[qid].push(clean);
-      }
-    });
-  });
-  return map;
-})();
-
-function baseQuizFor(qid) { return BASE_QUIZ_BY_QID[qid] || []; }
+function baseQuizFor(qid) { return BASE_QUIZ_BY_QID()[qid] || []; }
 function quizTypeLabel(typ) {
   if (typ === 'abcd') return 'ABCD';
   if (typ === 'pn') return 'Pravda / Nepravda';
@@ -408,15 +483,16 @@ function quizCorrectText(item) {
   return item.odpoved || '';
 }
 function effQuizItems(qid) {
-  const del = new Set(store.quiz.deleted || []);
+  const qz = subjStore().quiz;
+  const del = new Set(qz.deleted || []);
   const out = [];
   baseQuizFor(qid).forEach((it) => {
     if (del.has(it.id)) return;
-    const ed = store.quiz.edits[it.id];
+    const ed = qz.edits[it.id];
     if (ed) out.push(Object.assign({}, clone(ed), { id: it.id, qid: qid, isCustom: false, isEdited: true }));
     else out.push(Object.assign({}, clone(it), { isCustom: false, isEdited: false }));
   });
-  const cust = store.quiz.custom[qid];
+  const cust = qz.custom[qid];
   if (Array.isArray(cust)) {
     cust.forEach((it) => {
       if (!del.has(it.id)) out.push(Object.assign({}, clone(it), { qid: qid, isCustom: true, isEdited: false }));
@@ -426,9 +502,9 @@ function effQuizItems(qid) {
 }
 function allQuizQids() {
   const set = new Set();
-  BASE.forEach((q) => set.add(q.id));
-  Object.keys(BASE_QUIZ_BY_QID).forEach((k) => set.add(Number(k)));
-  Object.keys(store.quiz.custom || {}).forEach((k) => set.add(Number(k)));
+  BASE().forEach((q) => set.add(q.id));
+  Object.keys(BASE_QUIZ_BY_QID()).forEach((k) => set.add(Number(k)));
+  Object.keys(subjStore().quiz.custom || {}).forEach((k) => set.add(Number(k)));
   return Array.from(set).filter((n) => isFinite(n) && n > 0).sort((a, b) => a - b);
 }
 function allEffQuizItems() {
@@ -439,7 +515,8 @@ function allEffQuizItems() {
   return out;
 }
 function quizStat(id) {
-  const st = store.quiz.stats && store.quiz.stats[id];
+  const qz = subjStore().quiz;
+  const st = qz.stats && qz.stats[id];
   return st ? { box: Number(st.box) || 0, due: st.due || null, seen: Number(st.seen) || 0, wrong: Number(st.wrong) || 0 } : { box: 0, due: null, seen: 0, wrong: 0 };
 }
 function recordQuizAnswer(id, isCorrect) {
@@ -455,7 +532,7 @@ function recordQuizAnswer(id, isCorrect) {
     st.seen += 1;
     st.wrong += 1;
   }
-  store.quiz.stats[id] = st;
+  subjStore().quiz.stats[id] = st;
   saveNow();
   return st;
 }
@@ -508,10 +585,11 @@ function computeQuizSummary(items) {
   return { total: items.length, seenItems: seenItems, totalSeen: totalSeen, totalWrong: totalWrong, mastered: mastered, due: due, accuracy: accuracy };
 }
 function hasTopicQuizChanges(qid) {
+  const qz = subjStore().quiz;
   const baseIds = new Set(baseQuizFor(qid).map((it) => it.id));
-  if ((store.quiz.deleted || []).some((id) => baseIds.has(id))) return true;
-  if (Object.keys(store.quiz.edits || {}).some((id) => baseIds.has(id))) return true;
-  if (Array.isArray(store.quiz.custom[qid]) && store.quiz.custom[qid].length > 0) return true;
+  if ((qz.deleted || []).some((id) => baseIds.has(id))) return true;
+  if (Object.keys(qz.edits || {}).some((id) => baseIds.has(id))) return true;
+  if (Array.isArray(qz.custom[qid]) && qz.custom[qid].length > 0) return true;
   return false;
 }
 
@@ -607,7 +685,10 @@ function createRecorder() {
   return api;
 }
 async function saveRecording(res, qid, extra) {
-  const rec = Object.assign({ qid: qid, created: new Date().toISOString(), duration: res.duration, mime: res.mime, size: res.blob.size, blob: res.blob }, extra || {});
+  const rec = Object.assign(
+    { subject: activeSubjectKey(), qid: qid, created: new Date().toISOString(), duration: res.duration, mime: res.mime, size: res.blob.size, blob: res.blob },
+    extra || {}
+  );
   rec.id = await DB.add(rec);
   return rec;
 }
@@ -683,7 +764,69 @@ function parseRoute() {
 }
 const main = $('#app');
 let routeName = '';
-function setTitle(t) { document.title = t ? t + ' · Maturita OS' : 'Maturita z operačních systémů – příprava a zkouška nanečisto'; }
+function setTitle(t) {
+  const s = curSubj();
+  document.title = t ? t + ' · Maturita ' + s.code : 'Maturita ' + s.code + ' – ' + s.name + ' – příprava a zkouška nanečisto';
+}
+
+function paintSubjectUI() {
+  const s = curSubj();
+  const mark = $('#brand-mark');
+  const subname = $('#brand-subname');
+  const link = $('#brand-link');
+  if (mark) mark.textContent = s.code;
+  if (subname) subname.textContent = s.name;
+  if (link) link.setAttribute('aria-label', 'Maturita ' + s.code + ' – přehled otázek');
+  document.querySelectorAll('#subject-switch .subject-btn').forEach((btn) => {
+    const active = btn.dataset.subj === s.key;
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+  });
+}
+
+async function switchSubject(nextKey) {
+  if (nextKey !== 'os' && nextKey !== 'as') return;
+  if (nextKey === activeSubjectKey()) return;
+  if (exam && (exam.phase === 'prep' || exam.phase === 'speech')) {
+    const ok = await confirmDialog({
+      title: 'Přepnout předmět a ukončit zkoušku?',
+      text: 'Probíhající zkouška nanečisto bude ukončena a pokus se neuloží.',
+      ok: 'Přepnout předmět',
+      danger: true
+    });
+    if (!ok) return;
+  }
+  examStopLoops();
+  if (exam && exam.rec && exam.rec.active) exam.rec.cancel();
+  if (exam && exam.previewUrl) { URL.revokeObjectURL(exam.previewUrl); exam.previewUrl = null; }
+  exam = null;
+  lastDrawnId = null;
+
+  filterState.group = 'all';
+  filterState.q = '';
+  store.activeSubject = nextKey;
+  saveNow();
+  paintSubjectUI();
+
+  const r = parseRoute();
+  if (r.name === 'otazka') {
+    location.hash = '#/';
+    return;
+  }
+  if (r.name === 'kviz' && r.arg && r.arg !== 'mix' && r.arg !== 'chyby') {
+    location.hash = '#/kviz';
+    return;
+  }
+  if (r.name === 'zkouska' && r.arg) {
+    location.hash = '#/zkouska';
+    return;
+  }
+  route();
+}
+
+document.querySelectorAll('#subject-switch .subject-btn').forEach((btn) => {
+  btn.addEventListener('click', () => switchSubject(btn.dataset.subj));
+});
+paintSubjectUI();
 
 function route() {
   const prev = routeName;
@@ -724,7 +867,7 @@ function route() {
 window.addEventListener('hashchange', route);
 
 /* ======================================================================
-   Přehled 20 otázek
+   Přehled otázek aktivního předmětu
    ====================================================================== */
 const filterState = { group: 'all', status: 'all', q: '' };
 
@@ -734,21 +877,31 @@ function asciiSlug(s) {
 
 function summaryCounts() {
   const c = { nenacviceno: 0, nacvicuji: 0, umim: 0 };
-  BASE.forEach((q) => { c[statusOf(q.id)] = (c[statusOf(q.id)] || 0) + 1; });
+  BASE().forEach((q) => { c[statusOf(q.id)] = (c[statusOf(q.id)] || 0) + 1; });
   return c;
 }
 
 function viewOverview() {
   setTitle('');
+  const s = curSubj();
+  const questions = BASE();
   const counts = summaryCounts();
-  const total = BASE.length;
+  const total = questions.length;
   const pctUmim = total ? (counts.umim / total) * 100 : 0;
   const pctNac = total ? (counts.nacvicuji / total) * 100 : 0;
+  const attemptsCount = subjStore().attempts.length;
+  const zipBtnLabel = total >= 5
+    ? 'Stáhnout všech ' + total + ' (ZIP)'
+    : total >= 2
+      ? 'Stáhnout všechny ' + total + ' (ZIP)'
+      : total === 1
+        ? 'Stáhnout 1 otázku (ZIP)'
+        : 'Stáhnout vše (ZIP)';
 
   const header = h('section', { class: 'page-head' },
     h('div', { class: 'page-head-copy' },
-      h('p', { class: 'eyebrow', text: 'Příprava k maturitní zkoušce · 15 min příprava + 15 min projev' }),
-      h('h1', { text: 'Maturitní okruhy – Operační systémy' })
+      h('p', { class: 'eyebrow', text: 'Přehled ' + total + (total === 1 ? ' otázky' : ' otázek') + ' · 15 min příprava + 15 min projev' }),
+      h('h1', { text: 'Maturitní okruhy – ' + s.name })
     ),
     h('div', { class: 'page-head-actions' },
       h('a', { class: 'btn btn-primary', id: 'btn-overview-exam', href: '#/zkouska', text: 'Spustit zkoušku nanečisto' }),
@@ -756,14 +909,15 @@ function viewOverview() {
         class: 'btn', id: 'btn-export-zip', type: 'button',
         onclick: async (ev) => {
           const btn = ev.currentTarget;
-          if (!BASE.length) { toast('Žádné otázky k exportu.', 'error'); return; }
+          const listNow = BASE();
+          if (!listNow.length) { toast('Žádné otázky k exportu.', 'error'); return; }
           btn.disabled = true;
           const orig = btn.textContent;
           btn.textContent = 'Připravuji ZIP…';
           try {
-            const qs = BASE.map((q) => eff(q.id, true));
+            const qs = listNow.map((q) => exportQ(q.id));
             const blob = await window.Export.toZip(qs);
-            download(blob, 'Maturita_OS_vsech_' + BASE.length + '_otazek.zip');
+            download(blob, 'maturita-' + s.key + '-vsechny-otazky.zip');
             toast('ZIP archiv všech otázek byl stažen.');
           } catch (err) {
             toast('Export ZIP selhal: ' + (err && err.message || err), 'error');
@@ -772,7 +926,7 @@ function viewOverview() {
             btn.textContent = orig;
           }
         }
-      }, 'Stáhnout všech 20 (ZIP)') : null
+      }, zipBtnLabel) : null
     )
   );
 
@@ -791,8 +945,8 @@ function viewOverview() {
         h('span', { class: 'metric-lbl', text: 'Nenacvičeno' })
       ),
       h('div', { class: 'metric' },
-        h('span', { class: 'metric-val', id: 'sum-pokusy', text: String(store.attempts.length) }),
-        h('span', { class: 'metric-lbl', text: plural(store.attempts.length, ['pokus celkem', 'pokusy celkem', 'pokusů celkem']).replace(/^\d+\s+/, '') })
+        h('span', { class: 'metric-val', id: 'sum-pokusy', text: String(attemptsCount) }),
+        h('span', { class: 'metric-lbl', text: plural(attemptsCount, ['pokus celkem', 'pokusy celkem', 'pokusů celkem']).replace(/^\d+\s+/, '') })
       )
     ),
     h('div', { class: 'meter', role: 'img', 'aria-label': 'Pokrok: ' + counts.umim + ' umím, ' + counts.nacvicuji + ' nacvičuji, ' + counts.nenacviceno + ' nenacvičeno' },
@@ -814,7 +968,7 @@ function viewOverview() {
     id: 'filter-group-all', type: 'button',
     onclick: () => { filterState.group = 'all'; updateFilterUI(); renderList(); }
   }, 'Všechny okruhy')];
-  GROUPS.forEach((g) => {
+  GROUPS().forEach((g) => {
     grpBtns.push(h('button', {
       class: 'chip' + (filterState.group === g ? ' active' : ''),
       id: 'filter-group-' + asciiSlug(g), type: 'button',
@@ -828,13 +982,13 @@ function viewOverview() {
     id: 'filter-status-all', type: 'button',
     onclick: () => { filterState.status = 'all'; updateFilterUI(); renderList(); }
   }, 'Všechny stavy')];
-  STATUSES.forEach((s) => {
+  STATUSES.forEach((stItem) => {
     stBtns.push(h('button', {
-      class: 'chip' + (filterState.status === s.key ? ' active' : ''),
-      id: 'filter-status-' + s.key, type: 'button',
-      'data-status': s.key,
-      onclick: () => { filterState.status = s.key; updateFilterUI(); renderList(); }
-    }, s.label));
+      class: 'chip' + (filterState.status === stItem.key ? ' active' : ''),
+      id: 'filter-status-' + stItem.key, type: 'button',
+      'data-status': stItem.key,
+      onclick: () => { filterState.status = stItem.key; updateFilterUI(); renderList(); }
+    }, stItem.label));
   });
 
   const filterCount = h('p', { class: 'filter-count', id: 'filter-count' });
@@ -855,8 +1009,8 @@ function viewOverview() {
       b.classList.toggle('active', filterState.group === g);
     });
     filters.querySelectorAll('[id^="filter-status-"]').forEach((b) => {
-      const s = b.dataset.status || 'all';
-      b.classList.toggle('active', filterState.status === s);
+      const stKey = b.dataset.status || 'all';
+      b.classList.toggle('active', filterState.status === stKey);
     });
   }
 
@@ -872,7 +1026,7 @@ function viewOverview() {
 
   function renderList() {
     clear(list);
-    if (!BASE.length) {
+    if (!questions.length) {
       filterCount.textContent = '0 otázek';
       list.appendChild(h('li', { class: 'empty' },
         h('h2', { text: 'Zatím nejsou načtené žádné otázky' }),
@@ -881,7 +1035,7 @@ function viewOverview() {
       return;
     }
     const qLower = filterState.q.trim().toLowerCase();
-    const filtered = BASE.filter((q) => {
+    const filtered = questions.filter((q) => {
       if (filterState.group !== 'all' && q.skupina !== filterState.group) return false;
       if (filterState.status !== 'all' && statusOf(q.id) !== filterState.status) return false;
       if (qLower) {
@@ -895,7 +1049,7 @@ function viewOverview() {
       }
       return true;
     });
-    filterCount.textContent = 'Zobrazeno ' + filtered.length + ' z ' + BASE.length;
+    filterCount.textContent = 'Zobrazeno ' + filtered.length + ' z ' + questions.length;
     if (!filtered.length) {
       list.appendChild(h('li', { class: 'empty' },
         h('h2', { text: 'Žádná otázka neodpovídá filtru' }),
@@ -925,7 +1079,7 @@ function viewOverview() {
           refreshSummary();
           if (filterState.status !== 'all') renderList();
         }
-      }, STATUSES.map((s) => h('option', { value: s.key, selected: s.key === st, text: s.label })));
+      }, STATUSES.map((stItem) => h('option', { value: stItem.key, selected: stItem.key === st, text: stItem.label })));
 
       const metaParts = [
         plural(q.bloky.length, ['blok', 'bloky', 'bloků']) + ' · ' + fmtMin(mins),
@@ -961,6 +1115,284 @@ function viewOverview() {
 }
 
 /* ======================================================================
+   Vizuální průvodce programem (AS – Kde to v programu najít)
+   ====================================================================== */
+const GUIDE_ICON_SVG = {
+  page: '<path d="M4 2h6l3 3v9H4z"/><path d="M10 2v3h3"/>',
+  rotate: '<path d="M13 8a5 5 0 1 1-1.5-3.5"/><path d="M13 2v3h-3"/>',
+  cols: '<rect x="2" y="3" width="5" height="10" rx="1"/><rect x="9" y="3" width="5" height="10" rx="1"/>',
+  font: '<path d="M3 13 7 3h2l4 10"/><path d="M4.5 9.5h7"/><path d="M2 14.5h12"/>',
+  para: '<path d="M10 3v10"/><path d="M12.5 3v10"/><path d="M10 3H7a2.5 2.5 0 0 0 0 5h3"/>',
+  style: '<path d="M3 12.5c1.5-2 3-2 4.5 0S10.5 14 13 11"/><path d="M8.5 3 13 7.5 6.5 14H2V9.5z"/>',
+  table: '<rect x="2" y="3" width="12" height="10" rx="1"/><path d="M2 6.5h12M2 10h12M6 6.5V13M10 6.5V13"/>',
+  image: '<rect x="2" y="3" width="12" height="10" rx="1"/><circle cx="5.5" cy="6.2" r="1.1"/><path d="m3 12 3.5-3.5 2.5 2.5 2-2 2 3"/>',
+  link: '<path d="M6.5 9.5 9.5 6.5"/><path d="M7.5 11.5 5.5 13.5a2.1 2.1 0 0 1-3-3l2-2"/><path d="M8.5 4.5 10.5 2.5a2.1 2.1 0 0 1 3 3l-2 2"/>',
+  toc: '<path d="M3 4h1M6 4h7M3 8h1M6 8h7M3 12h1M6 12h5"/>',
+  mail: '<rect x="2" y="3.5" width="12" height="9" rx="1.2"/><path d="m2.5 4.5 5.5 4 5.5-4"/>',
+  check: '<circle cx="8" cy="8" r="6"/><path d="m5.5 8 1.8 1.8L11 6"/>',
+  find: '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.2 3.2"/>',
+  formula: '<path d="M12.5 3H4l4.5 5L4 13h8.5"/>',
+  fx: '<path d="M4.5 13V6a2.5 2.5 0 0 1 2.5-2.5h1"/><path d="M3 8h4"/><path d="m9 7 4 6M13 7l-4 6"/>',
+  filter: '<path d="M2.5 3h11L9.5 8.2V13l-3-1.5V8.2z"/>',
+  sort: '<path d="M5 3v10M2.8 10.5 5 13l2.2-2.5"/><path d="M11 13V3M8.8 5.5 11 3l2.2 2.5"/>',
+  chart: '<path d="M2.5 13.5h11"/><rect x="3.5" y="8" width="2.2" height="5.5"/><rect x="7" y="5" width="2.2" height="8.5"/><rect x="10.5" y="3" width="2.2" height="10.5"/>',
+  pivot: '<rect x="2.5" y="2.5" width="11" height="11" rx="1"/><path d="M2.5 6.5h11M6.5 2.5v11"/><path d="M11.5 11.5h-2v-2"/>',
+  lock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1.2"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>',
+  print: '<path d="M4.5 6V2.5h7V6"/><rect x="2" y="6" width="12" height="5" rx="1"/><path d="M4.5 9.5h7v4h-7z"/>',
+  shield: '<path d="M8 2 13 4v4c0 3.2-2.2 5.2-5 6-2.8-.8-5-2.8-5-6V4z"/><path d="m5.8 8 1.5 1.5L10.5 6.5"/>',
+  help: '<circle cx="8" cy="8" r="6"/><path d="M6.2 6.2a1.8 1.8 0 0 1 3.3 1c0 1.2-1.5 1.5-1.5 2.5"/><circle cx="8" cy="11.8" r="0.5"/>',
+  grid: '<rect x="2.5" y="2.5" width="11" height="11" rx="1"/><path d="M6.2 2.5v11M9.8 2.5v11M2.5 6.2h11M2.5 9.8h11"/>',
+  layers: '<path d="m8 2.5 5.5 3-5.5 3-5.5-3z"/><path d="m2.5 8 5.5 3 5.5-3"/><path d="m2.5 10.5 5.5 3 5.5-3"/>',
+  type: '<path d="M3 4V3h10v1M8 3v10M5.5 13h5"/>',
+  frame: '<rect x="2.5" y="2.5" width="11" height="11" rx="1"/><path d="m2.5 2.5 11 11M13.5 2.5l-11 11"/>',
+  db: '<ellipse cx="8" cy="4.2" rx="5" ry="1.8"/><path d="M3 4.2v7.6c0 1 2.2 1.8 5 1.8s5-.8 5-1.8V4.2"/><path d="M3 8c0 1 2.2 1.8 5 1.8s5-.8 5-1.8"/>',
+  query: '<rect x="2" y="2.5" width="8.5" height="8" rx="1"/><path d="M2 5.5h8.5"/><circle cx="11" cy="11" r="2.3"/><path d="m12.8 12.8 1.5 1.5"/>',
+  form: '<rect x="2" y="2.5" width="12" height="11" rx="1.2"/><path d="M2 5.5h12M4.5 8h2M8 8h3.5M4.5 10.8h2M8 10.8h3.5"/>',
+  report: '<path d="M3.5 2h9v12h-9z"/><path d="M5.5 5h5M5.5 8h3M5.5 11h5"/>',
+  rel: '<rect x="2" y="2.5" width="4.5" height="3.5" rx="0.8"/><rect x="9.5" y="2.5" width="4.5" height="3.5" rx="0.8"/><rect x="5.8" y="10" width="4.5" height="3.5" rx="0.8"/><path d="M6.5 4.2h3M4.2 6v2.5h3.8v1.5M11.8 6v2.5H8"/>',
+  wizard: '<path d="m3 13 7.5-7.5"/><path d="M10.5 2.5v2M9.5 3.5h2M13 6.5v2M12 7.5h2M6 2.5v1.5M5.2 3.2h1.6"/>',
+  video: '<rect x="2" y="4" width="8.5" height="8" rx="1.2"/><path d="m10.5 6.8 3.5-2v6.4l-3.5-2z"/>',
+  audio: '<path d="M3 6.5h2.5L9 3.5v9L5.5 9.5H3z"/><path d="M11.5 5.5a3.5 3.5 0 0 1 0 5"/><path d="M13 4a5.5 5.5 0 0 1 0 8"/>',
+  cut: '<circle cx="4.5" cy="11.5" r="1.8"/><circle cx="11.5" cy="11.5" r="1.8"/><path d="M5.8 10.2 12 3M10.2 10.2 4 3"/>',
+  fxvid: '<path d="M2.5 5h11M2.5 11h11"/><circle cx="6" cy="5" r="1.5"/><circle cx="10.5" cy="11" r="1.5"/>',
+  globe: '<circle cx="8" cy="8" r="5.5"/><ellipse cx="8" cy="8" rx="2.5" ry="5.5"/><path d="M2.8 6h10.4M2.8 10h10.4"/>',
+  bookmark: '<path d="M4.5 2.5h7v11L8 10.8 4.5 13.5z"/>',
+  incognito: '<path d="M2 8.5h12"/><path d="M4 8.5 5.2 4h5.6L12 8.5"/><circle cx="5.3" cy="11.5" r="1.7"/><circle cx="10.7" cy="11.5" r="1.7"/><path d="M7 11.5h2"/>',
+  ext: '<path d="M3 5h3a1.5 1.5 0 0 1 3 0h3v3a1.5 1.5 0 0 1 0 3v3H3v-3a1.5 1.5 0 0 0 0-3z"/>',
+  note: '<path d="M3.5 2.5h9v8l-3 3h-6z"/><path d="M9.5 13.5v-3h3M5.5 6h5M5.5 8.5h4"/>',
+  tag: '<path d="M2.5 8V3h5l6 6-5 5z"/><circle cx="5.5" cy="5.5" r="0.8"/>',
+  slide: '<rect x="2" y="3" width="12" height="8" rx="1"/><path d="M8 11v2.5M5.5 13.5h5"/>',
+  anim: '<path d="m8 2.5 1.6 3.5 3.9.5-2.8 2.7.7 3.8L8 11.2 4.6 13l.7-3.8L2.5 6.5l3.9-.5z"/>',
+  play: '<path d="m4.5 3 8.5 5-8.5 5z"/>'
+};
+
+function svgIcon(name) {
+  const wrap = h('span', { class: 'ui-tool-ico', 'aria-hidden': 'true' });
+  const body = GUIDE_ICON_SVG[name] || GUIDE_ICON_SVG.page;
+  wrap.innerHTML = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
+  return wrap;
+}
+
+function renderUiGuide(guide) {
+  const tabs = Array.isArray(guide.tabs) ? guide.tabs : [];
+  const callouts = Array.isArray(guide.callouts) ? guide.callouts.slice().sort((a, b) => Number(a.pin) - Number(b.pin)) : [];
+  const layout = ['ribbon', 'panels', 'database', 'timeline', 'browser', 'window'].includes(guide.layout) ? guide.layout : 'ribbon';
+
+  let activeTab = tabs.findIndex((t) => t && t.active);
+  if (activeTab < 0) activeTab = 0;
+  let activePin = null;
+
+  const pinToTab = {};
+  const tabPins = tabs.map((t, ti) => {
+    const pins = [];
+    (Array.isArray(t && t.groups) ? t.groups : []).forEach((g) => {
+      (Array.isArray(g && g.items) ? g.items : []).forEach((it) => {
+        if (it && it.pin != null) {
+          pins.push(it.pin);
+          if (pinToTab[it.pin] == null) pinToTab[it.pin] = ti;
+        }
+      });
+    });
+    return pins;
+  });
+
+  const tabsBar = tabs.length ? h('div', { class: 'ui-tabs', id: 'ui-guide-tabs', role: 'tablist', 'aria-label': 'Karty programu' }) : null;
+  const ribbonEl = tabs.length ? h('div', { class: 'ui-ribbon', id: 'ui-guide-ribbon', role: 'tabpanel' }) : null;
+
+  const panel = h('section', { class: 'panel ui-guide-panel', id: 'detail-ui-guide', 'aria-labelledby': 'ui-guide-heading' },
+    h('div', { class: 'panel-head' },
+      h('h2', { id: 'ui-guide-heading', text: 'Kde to v programu najít – vizuální průvodce' }),
+      guide.program ? h('span', { class: 'tag tag-group', id: 'ui-guide-program', text: guide.program }) : null
+    ),
+    h('p', { class: 'muted-hint ui-guide-hint', text: 'Klikni na kartu programu nebo očíslovaný bod (1–' + (callouts.length || 1) + ') pro zvýraznění umístění prvku.' })
+  );
+
+  function paintHighlight() {
+    panel.querySelectorAll('[data-pin]').forEach((el) => {
+      const p = Number(el.dataset.pin);
+      const on = activePin != null && p === activePin;
+      el.classList.toggle('is-highlighted', on);
+      if (el.classList.contains('ui-callout')) {
+        el.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    });
+  }
+
+  function selectPin(pin) {
+    activePin = Number(pin);
+    const targetTab = pinToTab[activePin];
+    if (targetTab != null && targetTab !== activeTab) {
+      activeTab = targetTab;
+      paintTabsAndRibbon();
+    }
+    paintHighlight();
+  }
+
+  function paintTabsAndRibbon() {
+    if (!tabsBar || !ribbonEl) return;
+    clear(tabsBar);
+    tabs.forEach((t, ti) => {
+      const isSel = ti === activeTab;
+      const pins = tabPins[ti] || [];
+      tabsBar.appendChild(h('button', {
+        class: 'ui-tab',
+        id: 'ui-guide-tab-' + ti,
+        type: 'button',
+        role: 'tab',
+        'aria-selected': isSel ? 'true' : 'false',
+        onclick: () => {
+          activeTab = ti;
+          paintTabsAndRibbon();
+          paintHighlight();
+        }
+      },
+        h('span', { text: (t && t.name) || 'Karta' }),
+        pins.length ? h('span', {
+          class: 'ui-tab-badge',
+          title: 'Obsahuje body: ' + pins.join(', '),
+          text: String(pins.length)
+        }) : null
+      ));
+    });
+
+    clear(ribbonEl);
+    const curTab = tabs[activeTab];
+    const groups = Array.isArray(curTab && curTab.groups) ? curTab.groups : [];
+    const groupsWrap = h('div', { class: 'ui-groups' });
+    groups.forEach((g, gi) => {
+      const itemsWrap = h('div', { class: 'ui-group-items' });
+      (Array.isArray(g && g.items) ? g.items : []).forEach((it, ii) => {
+        if (!it) return;
+        const hasPin = it.pin != null;
+        const tag = hasPin ? 'button' : 'div';
+        const props = {
+          class: 'ui-tool' + (hasPin ? ' has-pin' : ''),
+          id: 'ui-guide-tool-' + activeTab + '-' + gi + '-' + ii
+        };
+        if (hasPin) {
+          props.type = 'button';
+          props['data-pin'] = String(it.pin);
+          props.onclick = () => selectPin(it.pin);
+        }
+        itemsWrap.appendChild(h(tag, props,
+          svgIcon(it.icon),
+          h('span', { class: 'ui-tool-lbl', text: it.label || '' }),
+          hasPin ? h('span', { class: 'ui-pin', text: String(it.pin) }) : null
+        ));
+      });
+      groupsWrap.appendChild(h('div', { class: 'ui-group' },
+        itemsWrap,
+        g && g.name ? h('div', { class: 'ui-group-name', text: g.name }) : null
+      ));
+    });
+    ribbonEl.appendChild(groupsWrap);
+  }
+
+  let barEl = null;
+  if (guide.bar && (guide.bar.label || guide.bar.text)) {
+    const b = guide.bar;
+    const hasPin = b.pin != null;
+    const props = { class: 'ui-bar' + (hasPin ? ' has-pin' : ''), id: 'ui-guide-bar' };
+    if (hasPin) {
+      props.type = 'button';
+      props['data-pin'] = String(b.pin);
+      props.onclick = () => selectPin(b.pin);
+    }
+    barEl = h(hasPin ? 'button' : 'div', props,
+      b.label ? h('span', { class: 'ui-bar-label', text: b.label }) : null,
+      h('span', { class: 'ui-bar-text', text: b.text || '' }),
+      hasPin ? h('span', { class: 'ui-pin', text: String(b.pin) }) : null
+    );
+  }
+
+  let wsEl = null;
+  if (guide.workspace && typeof guide.workspace === 'object') {
+    const ws = guide.workspace;
+    const sides = ['left', 'center', 'right'].filter((k) => ws[k] && Array.isArray(ws[k].items));
+    if (sides.length) {
+      const hasL = sides.includes('left');
+      const hasR = sides.includes('right');
+      const wsCls = 'ui-workspace ' + (hasL && hasR ? 'ui-ws-lcr' : hasL ? 'ui-ws-lc' : hasR ? 'ui-ws-cr' : 'ui-ws-c');
+      wsEl = h('div', { class: wsCls, id: 'ui-guide-workspace' },
+        sides.map((side) => {
+          const pane = ws[side];
+          return h('div', { class: 'ui-pane ui-pane-' + side, id: 'ui-guide-pane-' + side },
+            pane.title ? h('div', { class: 'ui-pane-head', text: pane.title }) : null,
+            h('div', { class: 'ui-pane-list' },
+              pane.items.map((it, ii) => {
+                if (!it) return null;
+                const hasPin = it.pin != null;
+                const props = {
+                  class: 'ui-pane-item' + (hasPin ? ' has-pin' : ''),
+                  id: 'ui-guide-ws-' + side + '-' + ii
+                };
+                if (hasPin) {
+                  props.type = 'button';
+                  props['data-pin'] = String(it.pin);
+                  props.onclick = () => selectPin(it.pin);
+                }
+                return h(hasPin ? 'button' : 'div', props,
+                  h('span', { text: it.label || '' }),
+                  hasPin ? h('span', { class: 'ui-pin', text: String(it.pin) }) : null
+                );
+              })
+            )
+          );
+        })
+      );
+    }
+  }
+
+  const mockup = h('div', { class: 'ui-mockup ui-layout-' + layout, id: 'ui-guide-mockup' },
+    h('div', { class: 'ui-win-bar' },
+      h('span', { class: 'ui-win-dots', 'aria-hidden': 'true' }, h('span'), h('span'), h('span')),
+      h('span', { class: 'ui-win-title', text: guide.windowTitle || guide.program || 'Okno programu' }),
+      guide.program ? h('span', { class: 'ui-win-prog', text: guide.program }) : null
+    ),
+    tabsBar,
+    ribbonEl,
+    barEl,
+    wsEl
+  );
+
+  paintTabsAndRibbon();
+  panel.appendChild(mockup);
+
+  if (callouts.length) {
+    const seenIds = new Set();
+    const list = h('ol', { class: 'ui-callout-list', id: 'ui-guide-callouts' },
+      callouts.map((c, ci) => {
+        let cid = 'ui-guide-callout-' + c.pin;
+        if (seenIds.has(cid)) cid += '-' + ci;
+        seenIds.add(cid);
+        return h('li', null,
+          h('button', {
+            class: 'ui-callout',
+            id: cid,
+            type: 'button',
+            'data-pin': String(c.pin),
+            'aria-pressed': 'false',
+            onclick: () => selectPin(c.pin)
+          },
+            h('span', { class: 'ui-pin', text: String(c.pin) }),
+            h('span', { class: 'ui-callout-body' },
+              h('span', { class: 'ui-callout-top' },
+                h('code', { class: 'inline-code ui-callout-path', text: c.path || '' }),
+                c.shortcut ? h('kbd', { class: 'ui-kbd', text: c.shortcut }) : null
+              ),
+              c.desc ? h('span', { class: 'ui-callout-desc', text: c.desc }) : null
+            )
+          )
+        );
+      })
+    );
+    panel.appendChild(h('div', { class: 'ui-callouts' }, list));
+  }
+
+  return panel;
+}
+
+/* ======================================================================
    Detail otázky (editable osnova + časová osa + poznámky + export)
    ====================================================================== */
 function viewDetail(id) {
@@ -978,7 +1410,7 @@ function viewDetail(id) {
   // Pracovní kopie pro editaci (prázdné položky zůstanou viditelné dokud uživatel píše)
   function getWorking() { return eff(id, false); }
   function commitEdit(data) {
-    store.edits[id] = {
+    subjStore().edits[id] = {
       bloky: data.bloky.map(normBlock),
       doplnujici: data.doplnujici.map(String)
     };
@@ -1015,7 +1447,7 @@ function viewDetail(id) {
         danger: true
       });
       if (!ok) return;
-      delete store.edits[id];
+      delete subjStore().edits[id];
       saveNow();
       data = getWorking();
       renderBlocks();
@@ -1061,7 +1493,7 @@ function viewDetail(id) {
           const orig = btn.textContent;
           btn.textContent = 'Připravuji .docx…';
           try {
-            const q = eff(id, true);
+            const q = exportQ(id);
             const blob = await window.Export.toDocx(q);
             download(blob, window.Export.filename(q, 'docx'));
             toast('Soubor .docx byl stažen.');
@@ -1077,7 +1509,7 @@ function viewDetail(id) {
         class: 'btn', id: 'btn-export-md', type: 'button',
         onclick: () => {
           try {
-            const q = eff(id, true);
+            const q = exportQ(id);
             const md = (window.Export.toMd || window.Export.toTxt)(q);
             download(new Blob([md], { type: 'text/markdown;charset=utf-8' }), window.Export.filename(q, 'md'));
             toast('Soubor .md byl stažen.');
@@ -1351,11 +1783,11 @@ function viewDetail(id) {
   /* Poznámky */
   const notesArea = h('textarea', {
     class: 'input auto notes-area', id: 'detail-notes', rows: '4',
-    value: store.notes[id] || '',
+    value: subjStore().notes[id] || '',
     placeholder: 'Vlastní taháky, mnemotechnické pomůcky, definice… (uloží se i do DOCX/MD exportu)',
     'aria-label': 'Moje poznámky k otázce',
     oninput: (ev) => {
-      store.notes[id] = ev.target.value;
+      subjStore().notes[id] = ev.target.value;
       autosize(ev.target);
       saveSoon();
       if (previewPanel.open) paintPreview();
@@ -1370,16 +1802,20 @@ function viewDetail(id) {
   );
 
   /* Navigace předchozí / další otázka */
-  const idx = BASE.findIndex((q) => q.id === id);
-  const prevQ = idx > 0 ? BASE[idx - 1] : null;
-  const nextQ = idx >= 0 && idx < BASE.length - 1 ? BASE[idx + 1] : null;
+  const questions = BASE();
+  const idx = questions.findIndex((q) => q.id === id);
+  const prevQ = idx > 0 ? questions[idx - 1] : null;
+  const nextQ = idx >= 0 && idx < questions.length - 1 ? questions[idx + 1] : null;
   const pager = h('nav', { class: 'detail-pager', 'aria-label': 'Přechod mezi otázkami' },
     prevQ ? h('a', { class: 'btn', id: 'btn-prev-question', href: '#/otazka/' + prevQ.id, text: '← ' + pad2(prevQ.id) + '. ' + prevQ.nazev }) : h('span'),
     nextQ ? h('a', { class: 'btn', id: 'btn-next-question', href: '#/otazka/' + nextQ.id, text: pad2(nextQ.id) + '. ' + nextQ.nazev + ' →' }) : h('span')
   );
 
+  const guide = guideFor(id);
+
   main.appendChild(head);
   main.appendChild(timelineSec);
+  if (guide) main.appendChild(renderUiGuide(guide));
   main.appendChild(previewPanel);
   main.appendChild(blocksWrap);
   main.appendChild(h('div', { class: 'add-block-row' }, addBlockBtn));
@@ -1400,21 +1836,22 @@ let exam = null;
 let lastDrawnId = null;
 
 function drawQuestion() {
-  if (!BASE.length) return null;
-  const weights = BASE.map((q) => {
+  const questions = BASE();
+  if (!questions.length) return null;
+  const weights = questions.map((q) => {
     const st = statusOf(q.id);
     let w = st === 'nenacviceno' ? 5 : st === 'nacvicuji' ? 3 : 1;
-    if (BASE.length > 1 && q.id === lastDrawnId) w *= 0.15;
+    if (questions.length > 1 && q.id === lastDrawnId) w *= 0.15;
     return w;
   });
   const sum = weights.reduce((a, b) => a + b, 0);
   let r = Math.random() * sum;
-  for (let i = 0; i < BASE.length; i++) {
+  for (let i = 0; i < questions.length; i++) {
     r -= weights[i];
-    if (r <= 0) { lastDrawnId = BASE[i].id; return BASE[i].id; }
+    if (r <= 0) { lastDrawnId = questions[i].id; return questions[i].id; }
   }
-  lastDrawnId = BASE[0].id;
-  return BASE[0].id;
+  lastDrawnId = questions[0].id;
+  return questions[0].id;
 }
 
 function examStopLoops() {
@@ -1436,15 +1873,18 @@ function examLeave() {
 
 function viewExam(presetQid) {
   setTitle('Zkouška nanečisto');
-  if (!BASE.length) {
+  const questions = BASE();
+  if (!questions.length) {
     main.appendChild(h('section', { class: 'empty' }, h('h1', { text: 'Nejsou načtené žádné otázky' }), h('a', { class: 'btn btn-primary', id: 'btn-exam-empty-back', href: '#/', text: 'Zpět na přehled' })));
     return;
   }
 
+  const subjKey = activeSubjectKey();
   // Pokud běží zkouška a nepřišlo jiné presetQid, navážeme na ni
-  if (!exam || exam.phase === 'saved' || (presetQid && baseQ(presetQid) && exam.qid !== presetQid && exam.phase === 'setup')) {
+  if (!exam || exam.subject !== subjKey || exam.phase === 'saved' || (presetQid && baseQ(presetQid) && exam.qid !== presetQid && exam.phase === 'setup')) {
     const initId = (presetQid && baseQ(presetQid)) ? presetQid : drawQuestion();
     exam = {
+      subject: subjKey,
       phase: 'setup',
       qid: initId,
       recordMic: false,
@@ -1489,7 +1929,7 @@ function viewExam(presetQid) {
     const selectQ = h('select', {
       class: 'input', id: 'exam-select-q', 'aria-label': 'Vybrat konkrétní otázku',
       onchange: (ev) => { exam.qid = Number(ev.target.value); paint(); }
-    }, BASE.map((item) => h('option', {
+    }, questions.map((item) => h('option', {
       value: String(item.id), selected: item.id === exam.qid,
       text: pad2(item.id) + '. ' + item.nazev + ' (' + statusLabel(statusOf(item.id)) + ')'
     })));
@@ -1501,7 +1941,7 @@ function viewExam(presetQid) {
 
     main.appendChild(h('section', { class: 'page-head' },
       h('div', { class: 'page-head-copy' },
-        h('p', { class: 'eyebrow', text: 'Simulace maturitní zkoušky' }),
+        h('p', { class: 'eyebrow', text: 'Simulace maturitní zkoušky · ' + curSubj().name }),
         h('h1', { text: 'Zkouška nanečisto' })
       )
     ));
@@ -1863,7 +2303,7 @@ function viewExam(presetQid) {
         exam.recResult = res;
         if (res) {
           try {
-            const saved = await saveRecording(res, exam.qid, { source: 'exam' });
+            const saved = await saveRecording(res, exam.qid, { source: 'exam', subject: exam.subject || activeSubjectKey() });
             exam.savedRecId = saved.id;
             exam.previewUrl = URL.createObjectURL(res.blob);
           } catch (dbErr) {
@@ -1974,7 +2414,7 @@ function viewExam(presetQid) {
           h('button', {
             class: 'btn btn-primary btn-lg', id: 'btn-exam-save', type: 'button',
             onclick: () => {
-              store.attempts.push({
+              subjStore().attempts.push({
                 id: uid('att_'),
                 qid: q.id,
                 date: new Date().toISOString(),
@@ -2025,14 +2465,14 @@ function viewExam(presetQid) {
 /* ======================================================================
    Pokrok, statistiky a JSON záloha
    ====================================================================== */
-function viewProgress() {
-  setTitle('Pokrok a statistiky');
-  const counts = summaryCounts();
-  const totalAttempts = store.attempts.length;
-  const rated = store.attempts.filter((a) => a.rating > 0);
-  const avgRating = rated.length ? (rated.reduce((s, a) => s + a.rating, 0) / rated.length).toFixed(1).replace('.', ',') : '—';
-  const totalPracticeSec = store.attempts.reduce((s, a) => s + (Number(a.duration) || 0), 0);
+function isValidBackupObject(o) {
+  if (!o || typeof o !== 'object') return false;
+  if (o.subjects && typeof o.subjects === 'object' && (o.subjects.os || o.subjects.as)) return true;
+  if (o.progress || o.attempts || o.edits || o.notes || o.quiz) return true;
+  return false;
+}
 
+function viewProgress() {
   const importInput = h('input', {
     type: 'file', id: 'input-json-import', accept: 'application/json,.json', hidden: true,
     onchange: async (ev) => {
@@ -2042,19 +2482,24 @@ function viewProgress() {
       try {
         const txt = await file.text();
         const parsed = JSON.parse(txt);
-        if (!parsed || typeof parsed !== 'object' || (!parsed.progress && !parsed.attempts && !parsed.edits && !parsed.notes && !parsed.quiz)) {
-          toast('Soubor nevypadá jako platná záloha aplikace Maturita OS.', 'error');
+        if (!isValidBackupObject(parsed)) {
+          toast('Soubor nevypadá jako platná záloha aplikace Maturita IT.', 'error');
           return;
         }
         const ok = await confirmDialog({
           title: 'Obnovit data ze zálohy?',
-          text: 'Aktuální úpravy osnov, poznámky, stavy, historie pokusů a výsledky kvízů budou nahrazeny daty ze souboru „' + file.name + '“. Zvukové nahrávky zůstanou nedotčené.',
+          text: 'Aktuální úpravy osnov, poznámky, stavy, historie pokusů a výsledky kvízů (OS i AS) budou nahrazeny daty ze souboru „' + file.name + '“. Zvukové nahrávky zůstanou nedotčené.',
           ok: 'Importovat',
           danger: true
         });
         if (!ok) return;
         store = sanitizeStore(parsed);
         saveNow();
+        filterState.group = 'all';
+        filterState.q = '';
+        exam = null;
+        lastDrawnId = null;
+        paintSubjectUI();
         toast('Data byla úspěšně importována.');
         viewProgressRender();
       } catch (err) {
@@ -2064,23 +2509,27 @@ function viewProgress() {
   });
 
   function viewProgressRender() {
+    setTitle('Pokrok a statistiky');
     clear(main);
+    const sSubj = curSubj();
+    const questions = BASE();
+    const stData = subjStore();
     const c = summaryCounts();
-    const attCnt = store.attempts.length;
-    const rt = store.attempts.filter((a) => a.rating > 0);
+    const attCnt = stData.attempts.length;
+    const rt = stData.attempts.filter((a) => a.rating > 0);
     const avg = rt.length ? (rt.reduce((s, a) => s + a.rating, 0) / rt.length).toFixed(1).replace('.', ',') : '—';
-    const totSec = store.attempts.reduce((s, a) => s + (Number(a.duration) || 0), 0);
+    const totSec = stData.attempts.reduce((s, a) => s + (Number(a.duration) || 0), 0);
     const globalQz = computeQuizSummary(allEffQuizItems());
 
     main.appendChild(h('section', { class: 'page-head' },
       h('div', { class: 'page-head-copy' },
-        h('p', { class: 'eyebrow', text: 'Přehled nacvičení a historie zkoušek' }),
+        h('p', { class: 'eyebrow', text: 'Přehled nacvičení a historie zkoušek · ' + sSubj.name }),
         h('h1', { text: 'Pokrok a statistiky' })
       )
     ));
 
     main.appendChild(h('section', { class: 'panel stats-grid', 'aria-label': 'Souhrnné statistiky' },
-      h('div', { class: 'metric' }, h('span', { class: 'metric-val', id: 'prog-sum-umim', text: c.umim + ' / ' + BASE.length }), h('span', { class: 'metric-lbl', text: 'Otázek umím' })),
+      h('div', { class: 'metric' }, h('span', { class: 'metric-val', id: 'prog-sum-umim', text: c.umim + ' / ' + questions.length }), h('span', { class: 'metric-lbl', text: 'Otázek umím' })),
       h('div', { class: 'metric' }, h('span', { class: 'metric-val', id: 'prog-sum-nacvicuji', text: String(c.nacvicuji) }), h('span', { class: 'metric-lbl', text: 'Nacvičuji' })),
       h('div', { class: 'metric' }, h('span', { class: 'metric-val', text: String(attCnt) }), h('span', { class: 'metric-lbl', text: 'Zkoušek nanečisto' })),
       h('div', { class: 'metric' }, h('span', { class: 'metric-val', text: avg === '—' ? avg : avg + ' / 5' }), h('span', { class: 'metric-lbl', text: 'Průměrné hodnocení' })),
@@ -2092,7 +2541,7 @@ function viewProgress() {
     main.appendChild(h('section', { class: 'panel backup-panel', id: 'backup-panel' },
       h('div', { class: 'backup-copy' },
         h('h2', { text: 'Záloha a přenos dat (JSON)' }),
-        h('p', { class: 'muted-hint', text: 'Exportuje všechny vlastní úpravy osnov, poznámky, stavy otázek, historii pokusů a pokrok v kvízu. Hlasové nahrávky se do JSON neukládají.' })
+        h('p', { class: 'muted-hint', text: 'Exportuje všechny vlastní úpravy osnov, poznámky, stavy otázek, historii pokusů a pokrok v kvízu pro oba předměty (OS i AS). Hlasové nahrávky se do JSON neukládají.' })
       ),
       h('div', { class: 'backup-actions' },
         h('button', {
@@ -2100,7 +2549,7 @@ function viewProgress() {
           onclick: () => {
             const payload = Object.assign({ exportedAt: new Date().toISOString() }, store);
             const stamp = new Date().toISOString().slice(0, 10);
-            download(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), 'maturita-os-zaloha-' + stamp + '.json');
+            download(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }), 'maturita-it-zaloha-' + stamp + '.json');
             toast('Záloha JSON byla stažena.');
           }
         }, 'Exportovat data (JSON)'),
@@ -2114,13 +2563,18 @@ function viewProgress() {
           onclick: async () => {
             const ok = await confirmDialog({
               title: 'Vymazat všechna uložená data?',
-              text: 'Smaže úpravy osnov, poznámky, stavy, historii pokusů a výsledky kvízů. Hlasové nahrávky zůstávají v záložce Nahrávky.',
+              text: 'Smaže úpravy osnov, poznámky, stavy, historii pokusů a výsledky kvízů u obou předmětů (OS i AS). Hlasové nahrávky zůstávají v záložce Nahrávky.',
               ok: 'Vymazat vše',
               danger: true
             });
             if (!ok) return;
             store = emptyStore();
             saveNow();
+            filterState.group = 'all';
+            filterState.q = '';
+            exam = null;
+            lastDrawnId = null;
+            paintSubjectUI();
             toast('Data byla vymazána.');
             viewProgressRender();
           }
@@ -2129,7 +2583,7 @@ function viewProgress() {
     ));
 
     const list = h('div', { class: 'prog-list', id: 'progress-list' });
-    BASE.forEach((q) => {
+    questions.forEach((q) => {
       const st = statusOf(q.id);
       const s = qStats(q.id);
       const qz = computeQuizSummary(effQuizItems(q.id));
@@ -2158,7 +2612,7 @@ function viewProgress() {
           saveNow();
           const sc = summaryCounts();
           const uEl = $('#prog-sum-umim'), nEl = $('#prog-sum-nacvicuji');
-          if (uEl) uEl.textContent = sc.umim + ' / ' + BASE.length;
+          if (uEl) uEl.textContent = sc.umim + ' / ' + questions.length;
           if (nEl) nEl.textContent = String(sc.nacvicuji);
         }
       }, STATUSES.map((item) => h('option', { value: item.key, selected: item.key === st, text: item.label })));
@@ -2200,7 +2654,6 @@ function viewProgress() {
     main.appendChild(list);
   }
 
-  void counts; void totalAttempts; void avgRating; void totalPracticeSec;
   viewProgressRender();
 }
 
@@ -2209,6 +2662,8 @@ function viewProgress() {
    ====================================================================== */
 function viewRecordings() {
   setTitle('Hlasové nahrávky');
+  const sSubj = curSubj();
+  const questions = BASE();
   const urls = [];
   let rec = null;
   let recTick = 0;
@@ -2219,12 +2674,14 @@ function viewRecordings() {
     urls.forEach((u) => URL.revokeObjectURL(u));
   });
 
-  const qSel = h('select', { class: 'input', id: 'rec-qid', 'aria-label': 'Vyber otázku pro nahrávku' },
-    BASE.map((q) => h('option', { value: String(q.id), text: pad2(q.id) + '. ' + q.nazev }))
+  const qSel = h('select', { class: 'input', id: 'rec-qid', 'aria-label': 'Vyber otázku pro nahrávku', disabled: !questions.length },
+    questions.length
+      ? questions.map((q) => h('option', { value: String(q.id), text: pad2(q.id) + '. ' + q.nazev }))
+      : [h('option', { value: '', text: 'Nejsou načtené žádné otázky' })]
   );
   const timerEl = h('span', { class: 'rec-timer', id: 'rec-timer', text: '0:00' });
   const errBox = h('div', { class: 'alert alert-warn', id: 'rec-error', role: 'alert', hidden: true });
-  const recBtn = h('button', { class: 'btn btn-primary', id: 'btn-rec-toggle', type: 'button', text: 'Spustit nahrávání' });
+  const recBtn = h('button', { class: 'btn btn-primary', id: 'btn-rec-toggle', type: 'button', text: 'Spustit nahrávání', disabled: !questions.length });
   const listEl = h('div', { class: 'rec-list', id: 'recordings-list' });
 
   recBtn.addEventListener('click', async () => {
@@ -2240,7 +2697,7 @@ function viewRecordings() {
       timerEl.textContent = '0:00';
       if (res) {
         try {
-          await saveRecording(res, Number(qSel.value) || 1, { source: 'manual' });
+          await saveRecording(res, Number(qSel.value) || 1, { source: 'manual', subject: sSubj.key });
           toast('Nahrávka byla uložena.');
           loadList();
         } catch (err) {
@@ -2268,7 +2725,8 @@ function viewRecordings() {
     clear(listEl);
     urls.splice(0).forEach((u) => URL.revokeObjectURL(u));
     try {
-      const recs = await DB.all();
+      const allRecs = await DB.all();
+      const recs = allRecs.filter((r) => (r.subject || 'os') === sSubj.key);
       if (!recs.length) {
         listEl.appendChild(h('section', { class: 'panel empty' },
           h('h2', { text: 'Zatím žádné nahrávky' }),
@@ -2293,7 +2751,7 @@ function viewRecordings() {
             h('div', { class: 'rec-actions' },
               h('button', {
                 class: 'btn btn-sm', id: 'rec-dl-' + r.id, type: 'button',
-                onclick: () => download(r.blob, 'OS_otazka_' + pad2(r.qid) + '_' + String(r.id) + '.' + recExt(r.mime || ''))
+                onclick: () => download(r.blob, sSubj.code + '_otazka_' + pad2(r.qid) + '_' + String(r.id) + '.' + recExt(r.mime || ''))
               }, 'Stáhnout'),
               h('button', {
                 class: 'btn btn-quiet btn-sm', id: 'rec-del-' + r.id, type: 'button',
@@ -2317,7 +2775,7 @@ function viewRecordings() {
 
   main.appendChild(h('section', { class: 'page-head' },
     h('div', { class: 'page-head-copy' },
-      h('p', { class: 'eyebrow', text: 'Uloženo lokálně v prohlížeči (IndexedDB)' }),
+      h('p', { class: 'eyebrow', text: 'Uloženo lokálně v prohlížeči (IndexedDB) · ' + sSubj.name }),
       h('h1', { text: 'Hlasové nahrávky' })
     )
   ));
@@ -2342,13 +2800,18 @@ function quizFormatTopicTitle(qid) {
 
 function viewQuizLobby() {
   setTitle('Kvíz');
+  const sSubj = curSubj();
+  const qzStore = subjStore().quiz;
+  const qids = allQuizQids();
+  const topicCount = qids.length || BASE().length;
+  const mixTitle = topicCount ? 'Mix všech ' + topicCount + ' okruhů' : 'Mix všech okruhů';
   const allItems = allEffQuizItems();
   const globalSum = computeQuizSummary(allItems);
   const wrongItems = getWrongQuizItems();
 
   const header = h('section', { class: 'page-head' },
     h('div', { class: 'page-head-copy' },
-      h('p', { class: 'eyebrow', text: 'Procvičování znalostí · Leitnerovo opakování' }),
+      h('p', { class: 'eyebrow', text: 'Procvičování znalostí · Leitnerovo opakování · ' + sSubj.name }),
       h('h1', { text: 'Kvíz' })
     )
   );
@@ -2372,7 +2835,7 @@ function viewQuizLobby() {
     )
   );
 
-  let curLen = store.quiz.last && QUIZ_LENGTHS.includes(store.quiz.last.len) ? store.quiz.last.len : 10;
+  let curLen = qzStore.last && QUIZ_LENGTHS.includes(qzStore.last.len) ? qzStore.last.len : 10;
   const lenBtns = QUIZ_LENGTHS.map((n) => h('button', {
     class: 'chip' + (curLen === n ? ' active' : ''),
     id: 'quiz-len-' + n,
@@ -2380,7 +2843,7 @@ function viewQuizLobby() {
     'aria-pressed': curLen === n ? 'true' : 'false',
     onclick: () => {
       curLen = n;
-      store.quiz.last.len = n;
+      subjStore().quiz.last.len = n;
       saveNow();
       QUIZ_LENGTHS.forEach((x) => {
         const b = $('#quiz-len-' + x);
@@ -2406,7 +2869,7 @@ function viewQuizLobby() {
     h('article', { class: 'panel quiz-quick-card', id: 'quiz-card-mix' },
       h('div', { class: 'quiz-quick-copy' },
         h('span', { class: 'tag tag-group', text: 'Všechny okruhy' }),
-        h('h2', { text: 'Mix všech 20 okruhů' }),
+        h('h2', { text: mixTitle }),
         h('p', {
           class: 'muted-hint',
           text: allItems.length
@@ -2440,7 +2903,6 @@ function viewQuizLobby() {
     h('p', { text: 'Můžeš přidat vlastní otázky u libovolného okruhu přes tlačítko „Upravit otázky“.' })
   ) : null;
 
-  const qids = allQuizQids();
   const topicGrid = h('section', { class: 'quiz-topic-grid', id: 'quiz-topic-grid', 'aria-label': 'Okruhy kvízu' });
   qids.forEach((qid) => {
     const b = baseQ(qid);
@@ -2490,11 +2952,12 @@ function viewQuizPlay(mode) {
     return;
   }
 
-  store.quiz.last.mode = String(mode);
+  subjStore().quiz.last.mode = String(mode);
   saveSoon();
 
+  const topicCount = allQuizQids().length || BASE().length;
   const modeTitle = mode === 'mix'
-    ? 'Mix všech 20 okruhů'
+    ? (topicCount ? 'Mix všech ' + topicCount + ' okruhů' : 'Mix všech okruhů')
     : mode === 'chyby'
       ? 'Jen moje chyby'
       : (topicBase ? pad2(topicBase.id) + '. ' + topicBase.nazev : 'Okruh ' + pad2(mode));
@@ -2528,7 +2991,8 @@ function viewQuizPlay(mode) {
 
   let session = null;
   function startSession(customDeck) {
-    const len = store.quiz.last && QUIZ_LENGTHS.includes(store.quiz.last.len) ? store.quiz.last.len : 10;
+    const qzLast = subjStore().quiz.last;
+    const len = qzLast && QUIZ_LENGTHS.includes(qzLast.len) ? qzLast.len : 10;
     const deck = customDeck && customDeck.length ? customDeck.slice() : selectQuizItems(getPool(), len);
     if (!deck.length) {
       toast('Nejsou dostupné žádné otázky pro nový kvíz.', 'error');
@@ -3130,10 +3594,11 @@ function viewQuizManage(topicId) {
               danger: true
             });
             if (!ok) return;
+            const qzSt = subjStore().quiz;
             const baseIds = new Set(baseQuizFor(topicId).map((it) => it.id));
-            baseIds.forEach((id) => { delete store.quiz.edits[id]; });
-            store.quiz.deleted = (store.quiz.deleted || []).filter((id) => !baseIds.has(id));
-            delete store.quiz.custom[topicId];
+            baseIds.forEach((id) => { delete qzSt.edits[id]; });
+            qzSt.deleted = (qzSt.deleted || []).filter((id) => !baseIds.has(id));
+            delete qzSt.custom[topicId];
             saveNow();
             addingOpen = false;
             editingId = null;
@@ -3154,8 +3619,9 @@ function viewQuizManage(topicId) {
           submitLabel: 'Přidat otázku',
           onSubmit: (payload) => {
             const newItem = Object.assign({ id: uid('c' + topicId + '_'), qid: topicId }, payload);
-            if (!Array.isArray(store.quiz.custom[topicId])) store.quiz.custom[topicId] = [];
-            store.quiz.custom[topicId].push(newItem);
+            const qzSt = subjStore().quiz;
+            if (!Array.isArray(qzSt.custom[topicId])) qzSt.custom[topicId] = [];
+            qzSt.custom[topicId].push(newItem);
             saveNow();
             addingOpen = false;
             toast('Vlastní otázka byla přidána.');
@@ -3189,12 +3655,13 @@ function viewQuizManage(topicId) {
               prefix: 'quiz-edit-' + idx,
               submitLabel: 'Uložit změny',
               onSubmit: (payload) => {
+                const qzSt = subjStore().quiz;
                 if (item.isCustom) {
-                  const arr = store.quiz.custom[topicId] || [];
+                  const arr = qzSt.custom[topicId] || [];
                   const pos = arr.findIndex((c) => c.id === item.id);
                   if (pos !== -1) arr[pos] = Object.assign({ id: item.id, qid: topicId }, payload);
                 } else {
-                  store.quiz.edits[item.id] = Object.assign({ id: item.id, qid: topicId }, payload);
+                  qzSt.edits[item.id] = Object.assign({ id: item.id, qid: topicId }, payload);
                 }
                 saveNow();
                 editingId = null;
@@ -3246,12 +3713,13 @@ function viewQuizManage(topicId) {
                     danger: true
                   });
                   if (!ok) return;
+                  const qzSt = subjStore().quiz;
                   if (item.isCustom) {
-                    store.quiz.custom[topicId] = (store.quiz.custom[topicId] || []).filter((c) => c.id !== item.id);
+                    qzSt.custom[topicId] = (qzSt.custom[topicId] || []).filter((c) => c.id !== item.id);
                   } else {
-                    if (!Array.isArray(store.quiz.deleted)) store.quiz.deleted = [];
-                    if (!store.quiz.deleted.includes(item.id)) store.quiz.deleted.push(item.id);
-                    delete store.quiz.edits[item.id];
+                    if (!Array.isArray(qzSt.deleted)) qzSt.deleted = [];
+                    if (!qzSt.deleted.includes(item.id)) qzSt.deleted.push(item.id);
+                    delete qzSt.edits[item.id];
                   }
                   saveNow();
                   toast('Otázka byla smazána.');
