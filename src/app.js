@@ -2076,8 +2076,13 @@ function renderBlockCodeCards(q, blockIdx) {
    ====================================================================== */
 function runCProgram(code, stdinText, opts) {
   const src = String(code == null ? '' : code);
-  let stdin = String(stdinText == null ? '' : stdinText).replace(/\r\n?/g, '\n');
-  if (stdin.length > 0 && !stdin.endsWith('\n')) stdin += '\n';
+  const interactive = !!(opts && opts.interactive === true);
+  const inputQueue = interactive && Array.isArray(opts.inputQueue) ? opts.inputQueue : null;
+  let queueIdx = 0;
+  const segments = [];
+  let flushedOutLen = 0;
+  let stdin = interactive ? '' : String(stdinText == null ? '' : stdinText).replace(/\r\n?/g, '\n');
+  if (!interactive && stdin.length > 0 && !stdin.endsWith('\n')) stdin += '\n';
 
   const macros = {};
   const C_TYPES = new Set(['void', 'int', 'float', 'double', 'char', 'long', 'short', 'unsigned', 'signed', 'bool', '_Bool']);
@@ -2239,6 +2244,7 @@ function runCProgram(code, stdinText, opts) {
 
   const tokens = tokenizeRaw(src, true);
   if (tokens && tokens.error) {
+    if (interactive) return { ok: false, waitingForInput: false, stdout: '', segments: [], exitCode: 1, error: tokens.error, line: tokens.line || 1 };
     return { ok: false, stdout: '', exitCode: 1, error: tokens.error, line: tokens.line || 1 };
   }
 
@@ -2613,10 +2619,12 @@ function runCProgram(code, stdinText, opts) {
       }
     }
   } catch (parseErr) {
+    if (interactive) return { ok: false, waitingForInput: false, stdout: '', segments: [], exitCode: 1, error: parseErr.message || String(parseErr), line: parseErr.line || 1 };
     return { ok: false, stdout: '', exitCode: 1, error: parseErr.message || String(parseErr), line: parseErr.line || 1 };
   }
 
   if (!funcs.main) {
+    if (interactive) return { ok: false, waitingForInput: false, stdout: '', segments: [], exitCode: 1, error: 'Chybí funkce main().', line: 1 };
     return { ok: false, stdout: '', exitCode: 1, error: 'Chybí funkce main().', line: 1 };
   }
   if (opts && opts.parseOnly) {
@@ -2637,6 +2645,28 @@ function runCProgram(code, stdinText, opts) {
   }
 
   function Signal(kind, value) { this.kind = kind; this.value = value; }
+
+  function flushStdoutSegment() {
+    if (!interactive) return;
+    if (stdout.length > flushedOutLen) {
+      segments.push({ type: 'out', text: stdout.slice(flushedOutLen) });
+      flushedOutLen = stdout.length;
+    }
+  }
+
+  function pullNextInputChunk(reason) {
+    if (!interactive) return false;
+    flushStdoutSegment();
+    if (inputQueue && queueIdx < inputQueue.length) {
+      const val = inputQueue[queueIdx++];
+      let raw = String(val == null ? '' : val).replace(/\r\n?/g, '\n');
+      if (!raw.endsWith('\n')) raw += '\n';
+      segments.push({ type: 'in', text: raw });
+      stdin += raw;
+      return true;
+    }
+    throw new Signal('need_input', { reason: reason || 'scanf', line: lastExecLine });
+  }
 
   const globalScope = { parent: null, vars: {} };
   function isFloatType(t) { return t === 'float' || t === 'double'; }
@@ -2673,6 +2703,7 @@ function runCProgram(code, stdinText, opts) {
     if (name === 'true') return { val: 1, isFloat: false };
     if (name === 'false') return { val: 0, isFloat: false };
     if (name === 'LC_ALL') return { val: 0, isFloat: false };
+    if (name === 'stdin' || name === 'stdout' || name === 'stderr') return { val: 0, isFloat: false };
     return null;
   }
 
@@ -2734,6 +2765,7 @@ function runCProgram(code, stdinText, opts) {
     let matched = 0;
     let ri = 0;
     let hadInput = false;
+    let pendingWs = false;
     function skipWs() {
       while (inPos < stdin.length && /\s/.test(stdin[inPos])) inPos++;
     }
@@ -2741,14 +2773,35 @@ function runCProgram(code, stdinText, opts) {
       const ch = fmt[i];
       if (/\s/.test(ch)) {
         skipWs();
+        if (interactive) pendingWs = true;
         continue;
       }
       if (ch !== '%') {
+        if (interactive && pendingWs) {
+          skipWs();
+          while (inPos >= stdin.length) {
+            pullNextInputChunk('scanf');
+            skipWs();
+          }
+          pendingWs = false;
+        } else if (inPos >= stdin.length && interactive) {
+          pullNextInputChunk('scanf');
+        }
         if (inPos < stdin.length && stdin[inPos] === ch) { inPos++; continue; }
         return matched === 0 && inPos >= stdin.length ? -1 : matched;
       }
       if (fmt[i + 1] === '%') {
         i++;
+        if (interactive && pendingWs) {
+          skipWs();
+          while (inPos >= stdin.length) {
+            pullNextInputChunk('scanf');
+            skipWs();
+          }
+          pendingWs = false;
+        } else if (inPos >= stdin.length && interactive) {
+          pullNextInputChunk('scanf');
+        }
         if (inPos < stdin.length && stdin[inPos] === '%') { inPos++; continue; }
         return matched;
       }
@@ -2760,7 +2813,16 @@ function runCProgram(code, stdinText, opts) {
       const width = m[2] ? parseInt(m[2], 10) : Infinity;
       const spec = m[3];
 
-      if (spec !== 'c') skipWs();
+      if (spec !== 'c' || (interactive && pendingWs)) {
+        pendingWs = false;
+        skipWs();
+        while (inPos >= stdin.length && interactive) {
+          pullNextInputChunk('scanf');
+          skipWs();
+        }
+      } else if (inPos >= stdin.length && interactive) {
+        pullNextInputChunk('scanf');
+      }
       if (inPos >= stdin.length) {
         return matched > 0 ? matched : -1;
       }
@@ -2803,6 +2865,10 @@ function runCProgram(code, stdinText, opts) {
         }
         matched++;
       }
+    }
+    if (interactive && inPos < stdin.length && (stdin[inPos] === '\r' || stdin[inPos] === '\n')) {
+      if (stdin[inPos] === '\r' && stdin[inPos + 1] === '\n') inPos += 2;
+      else inPos++;
     }
     return matched === 0 && !hadInput && inPos >= stdin.length ? -1 : matched;
   }
@@ -2958,12 +3024,14 @@ function runCProgram(code, stdinText, opts) {
           return { val: Number(c) || 0, isFloat: false };
         }
         if (fname === 'getchar') {
+          if (inPos >= stdin.length && interactive) pullNextInputChunk('getchar');
           if (inPos >= stdin.length) return { val: -1, isFloat: false };
           return { val: stdin.charCodeAt(inPos++), isFloat: false };
         }
         if (fname === 'fgets') {
           const bufRef = node.args[0] && node.args[0].kind === 'Id' ? resolveVar(scope, node.args[0].name) : null;
           const maxLen = Math.max(1, Math.trunc(Number(args[1] && args[1].val) || 256));
+          if (inPos >= stdin.length && interactive) pullNextInputChunk('fgets');
           if (inPos >= stdin.length) return { val: 0, isFloat: false };
           let line = '';
           while (inPos < stdin.length && line.length < maxLen - 1) {
@@ -3146,10 +3214,43 @@ function runCProgram(code, stdinText, opts) {
     globals.forEach((g) => execStmt(g, globalScope));
     const res = callUserFunc(funcs.main, []);
     const codeVal = res && typeof res.val === 'number' ? Math.trunc(res.val) : 0;
+    if (interactive) {
+      flushStdoutSegment();
+      return { ok: true, waitingForInput: false, stdout: stdout, segments: segments, exitCode: codeVal, error: '', line: null };
+    }
     return { ok: true, stdout: stdout, exitCode: codeVal, error: '', line: null };
   } catch (rtErr) {
+    if (rtErr instanceof Signal && rtErr.kind === 'need_input') {
+      flushStdoutSegment();
+      return {
+        ok: true,
+        waitingForInput: true,
+        inputLine: (rtErr.value && rtErr.value.line) || lastExecLine || 1,
+        stdout: stdout,
+        segments: segments,
+        exitCode: null,
+        error: '',
+        line: null
+      };
+    }
     if (rtErr instanceof Signal && rtErr.kind === 'exit') {
+      if (interactive) {
+        flushStdoutSegment();
+        return { ok: true, waitingForInput: false, stdout: stdout, segments: segments, exitCode: rtErr.value, error: '', line: null };
+      }
       return { ok: true, stdout: stdout, exitCode: rtErr.value, error: '', line: null };
+    }
+    if (interactive) {
+      flushStdoutSegment();
+      return {
+        ok: false,
+        waitingForInput: false,
+        stdout: stdout,
+        segments: segments,
+        exitCode: 1,
+        error: rtErr.message || String(rtErr),
+        line: rtErr.line || lastExecLine || 1
+      };
     }
     return { ok: false, stdout: stdout, exitCode: 1, error: rtErr.message || String(rtErr), line: rtErr.line || lastExecLine || 1 };
   }
@@ -4837,6 +4938,11 @@ function renderPrgIde(q, opts) {
     return 'custom';
   }
 
+  function parseStdinLines(txt) {
+    if (!txt) return [];
+    return String(txt).replace(/\r\n?/g, '\n').split('\n').filter((x, idx, arr) => !(idx === arr.length - 1 && x === ''));
+  }
+
   let runnerMode = engine === 'c' ? 'c' : engine === 'c_js' ? (/\.c$/i.test(st.activeFile) ? 'c' : 'web') : 'web';
   const initPages = getWebPages();
   let activeWebPage = ((initPages.find((f) => f.nazev === 'index.html') || initPages[0] || getFileList()[0]) || { nazev: 'index.html' }).nazev;
@@ -4846,6 +4952,10 @@ function renderPrgIde(q, opts) {
   let isFullscreen = false;
   let lastDiag = { ok: true, line: null, msg: 'Bez syntaktických chyb' };
   let lastRunnerRes = null;
+  let cSessionInputs = [];
+  let cLastInputs = parseStdinLines(st.stdin);
+  let cHistory = cLastInputs.slice();
+  let cHistIdx = cHistory.length;
   const runId = uid('ide_');
 
   const regCleanup = (opts && opts.registerCleanup) || onLeave;
@@ -5013,9 +5123,12 @@ function renderPrgIde(q, opts) {
           st.activeFile = f.nazev;
           saveSoon();
           if (engine === 'c_js') {
-            runnerMode = /\.c$/i.test(f.nazev) ? 'c' : 'web';
-            paintRunnerPane();
-            if (runnerMode === 'web') runActiveProgram();
+            const nextMode = /\.c$/i.test(f.nazev) ? 'c' : 'web';
+            if (nextMode !== runnerMode) {
+              runnerMode = nextMode;
+              paintRunnerPane();
+              runActiveProgram({ keepSession: false, focusTerm: false });
+            }
           } else if (engine === 'web' && /\.(x?html?|php)$/i.test(f.nazev) && !/^(menu|paticka|hlavicka)\.php$/i.test(f.nazev)) {
             activeWebPage = f.nazev;
             paintRunnerPane();
@@ -5053,7 +5166,7 @@ function renderPrgIde(q, opts) {
     syncGutterAndHighlight();
     paintModeButtons();
     if (checkResultsEl) checkResultsEl.hidden = true;
-    runActiveProgram();
+    runActiveProgram({ keepSession: false, focusTerm: false });
     updateLiveDiagnostics();
   }
 
@@ -5073,7 +5186,13 @@ function renderPrgIde(q, opts) {
       const fresh = emptySandboxProject(sandboxKind);
       st.files = fresh.files;
       st.activeFile = fresh.activeFile;
-      if (fresh.stdin !== undefined) st.stdin = fresh.stdin;
+      if (fresh.stdin !== undefined) {
+        st.stdin = fresh.stdin;
+        cLastInputs = parseStdinLines(st.stdin);
+        cHistory = cLastInputs.slice();
+        cHistIdx = cHistory.length;
+      }
+      cSessionInputs = [];
       saveNow();
       const pages = getWebPages();
       activeWebPage = ((pages.find((f) => f.nazev === 'index.html') || pages[0] || getFileList()[0]) || { nazev: 'index.html' }).nazev;
@@ -5081,7 +5200,7 @@ function renderPrgIde(q, opts) {
       syncGutterAndHighlight();
       paintFileTabs();
       paintRunnerPane();
-      runActiveProgram();
+      runActiveProgram({ keepSession: false, focusTerm: false });
       updateLiveDiagnostics();
       toast('Výchozí šablona pískoviště byla obnovena.');
     });
@@ -5112,7 +5231,7 @@ function renderPrgIde(q, opts) {
       syncGutterAndHighlight();
       paintFileTabs();
       paintRunnerPane();
-      if (liveEnabled) runActiveProgram();
+      if (liveEnabled) runActiveProgram({ keepSession: false, focusTerm: false });
       updateLiveDiagnostics();
       toast('Soubor ' + newName + ' byl vytvořen.');
       codeTa.focus();
@@ -5143,7 +5262,7 @@ function renderPrgIde(q, opts) {
       syncGutterAndHighlight();
       paintFileTabs();
       paintRunnerPane();
-      if (liveEnabled) runActiveProgram();
+      if (liveEnabled) runActiveProgram({ keepSession: false, focusTerm: false });
       updateLiveDiagnostics();
       toast('Soubor ' + target + ' byl smazán.');
     });
@@ -5151,7 +5270,7 @@ function renderPrgIde(q, opts) {
 
   const liveRunDebounced = debounce(() => {
     if (!liveEnabled) return;
-    runActiveProgram();
+    runActiveProgram({ keepSession: false, focusTerm: false });
     updateLiveDiagnostics();
   }, 350);
   regCleanup(() => liveRunDebounced.cancel());
@@ -5196,7 +5315,7 @@ function renderPrgIde(q, opts) {
     if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
       ev.preventDefault();
       liveRunDebounced.cancel();
-      runActiveProgram();
+      runActiveProgram({ keepSession: false, focusTerm: true });
       updateLiveDiagnostics();
       return;
     }
@@ -5338,7 +5457,7 @@ function renderPrgIde(q, opts) {
         h('div', { class: 'ide-runner-switch' },
           h('button', {
             class: 'btn btn-xs' + (runnerMode === 'c' ? ' btn-primary' : ''), id: 'ide-switch-c', type: 'button',
-            onclick: () => { runnerMode = 'c'; paintRunnerPane(); runActiveProgram(); updateLiveDiagnostics(); }
+            onclick: () => { runnerMode = 'c'; paintRunnerPane(); runActiveProgram({ keepSession: false, focusTerm: false }); updateLiveDiagnostics(); }
           }, 'C Konzole'),
           h('button', {
             class: 'btn btn-xs' + (runnerMode === 'web' ? ' btn-primary' : ''), id: 'ide-switch-js', type: 'button',
@@ -5353,26 +5472,50 @@ function renderPrgIde(q, opts) {
     }
 
     if (runnerMode === 'c') {
-      const stdinTa = h('textarea', {
-        class: 'input ide-stdin-ta', id: 'ide-c-stdin',
-        value: st.stdin || '',
-        placeholder: 'Vstup pro scanf (každé zadání na nový řádek, např. 1\\n5\\nn)…',
-        'aria-label': 'Vstupní data (stdin)',
-        oninput: (ev) => {
-          st.stdin = ev.target.value;
-          saveSoon();
-          if (liveEnabled) liveRunDebounced();
+      const statusEl = h('span', { class: 'ide-term-status', id: 'ide-term-status', 'aria-live': 'polite', text: 'Připraveno' });
+      const replayBtn = h('button', {
+        class: 'btn btn-quiet btn-xs', id: 'btn-term-replay', type: 'button',
+        title: 'Přehrát naposledy zadané vstupy od začátku',
+        disabled: cLastInputs.length === 0,
+        text: cLastInputs.length > 0 ? 'Zopakovat vstupy (' + cLastInputs.length + ')' : 'Zopakovat vstupy',
+        onclick: () => {
+          if (!cLastInputs.length) return;
+          liveRunDebounced.cancel();
+          cSessionInputs = cLastInputs.slice();
+          runActiveProgram({ keepSession: true, focusTerm: true });
+          updateLiveDiagnostics();
         }
       });
-      const stdoutPre = h('pre', { class: 'ide-stdout', id: 'ide-c-stdout', text: 'Klikni na „Spustit“ (Ctrl+Enter) pro spuštění programu.' });
-      runnerPane.appendChild(h('div', { class: 'ide-stdin-wrap' },
-        h('label', { class: 'field-label', for: 'ide-c-stdin', text: 'Vstup programu (stdin)' }),
-        stdinTa
-      ));
-      runnerPane.appendChild(h('div', { class: 'ide-stdin-wrap' },
-        h('span', { class: 'field-label', text: 'Výstup programu (stdout)' }),
-        stdoutPre
-      ));
+      const restartBtn = h('button', {
+        class: 'btn btn-quiet btn-xs', id: 'btn-term-restart', type: 'button',
+        title: 'Vymazat zadané vstupy a spustit od začátku',
+        text: 'Restartovat',
+        onclick: () => {
+          liveRunDebounced.cancel();
+          cSessionInputs = [];
+          runActiveProgram({ keepSession: false, focusTerm: true });
+          updateLiveDiagnostics();
+        }
+      });
+      const stdoutEl = h('div', {
+        class: 'ide-stdout ide-terminal', id: 'ide-c-stdout',
+        text: 'Klikni na „Spustit“ (Ctrl+Enter) pro spuštění programu.'
+      });
+      stdoutEl.addEventListener('click', (ev) => {
+        if (ev.target && (ev.target.id === 'ide-term-input' || ev.target.id === 'btn-term-send')) return;
+        const sel = window.getSelection ? window.getSelection() : null;
+        if (sel && String(sel).length > 0) return;
+        const inp = $('#ide-term-input', stdoutEl);
+        if (inp) inp.focus();
+      });
+      const termPanel = h('div', { class: 'ide-term-panel', id: 'ide-c-terminal' },
+        h('div', { class: 'ide-term-bar' },
+          statusEl,
+          h('div', { class: 'ide-term-actions' }, replayBtn, restartBtn)
+        ),
+        stdoutEl
+      );
+      runnerPane.appendChild(termPanel);
     } else {
       if (engine === 'web') {
         const webPages = getWebPages();
@@ -5412,8 +5555,9 @@ function renderPrgIde(q, opts) {
     }
   }
 
-  function runActiveProgram() {
+  function runActiveProgram(runOpts) {
     if (runnerMode === 'c') {
+      if (!(runOpts && runOpts.keepSession)) cSessionInputs = [];
       const fileList = getFileList();
       const activeIsC = /\.c$/i.test(st.activeFile) && /\bmain\s*\(/.test(st.files[st.activeFile] || '');
       const mainC = fileList.find((f) => f.nazev === 'main.c');
@@ -5422,16 +5566,132 @@ function renderPrgIde(q, opts) {
         ? st.activeFile
         : (anyMainC ? anyMainC.nazev : (mainC ? mainC.nazev : (fileList.find((f) => /\.c$/i.test(f.nazev)) || fileList[0]).nazev));
       const cCode = st.files[cKey] || '';
-      const stdinVal = ($('#ide-c-stdin', runnerPane) ? $('#ide-c-stdin', runnerPane).value : st.stdin) || '';
-      const res = runCProgram(cCode, stdinVal, { files: st.files });
+      const res = runCProgram(cCode, '', { files: st.files, interactive: true, inputQueue: cSessionInputs });
       lastRunnerRes = res;
+
+      const statusEl = $('#ide-term-status', runnerPane);
+      if (statusEl) {
+        if (res.waitingForInput) {
+          statusEl.className = 'ide-term-status is-wait';
+          statusEl.textContent = 'Čeká na vstup (ř. ' + (res.inputLine || 1) + ')…';
+        } else if (res.ok) {
+          statusEl.className = 'ide-term-status is-ok';
+          statusEl.textContent = '✓ Dokončeno (kód ' + (res.exitCode != null ? res.exitCode : 0) + ')';
+        } else {
+          statusEl.className = 'ide-term-status is-err';
+          statusEl.textContent = '✗ Chyba' + (res.line ? ' (ř. ' + res.line + ')' : '');
+        }
+      }
+      const replayBtn = $('#btn-term-replay', runnerPane);
+      if (replayBtn) {
+        replayBtn.disabled = cLastInputs.length === 0;
+        replayBtn.textContent = cLastInputs.length > 0
+          ? 'Zopakovat vstupy (' + cLastInputs.length + ')'
+          : 'Zopakovat vstupy';
+      }
+
       const outEl = $('#ide-c-stdout', runnerPane);
       if (outEl) {
+        clear(outEl);
         outEl.classList.toggle('is-error', !res.ok);
-        let text = res.stdout || '';
-        if (res.error) text += (text && !text.endsWith('\n') ? '\n' : '') + '[Chyba] ' + res.error;
-        if (!text) text = '(Program nevytiskl žádný výstup. Návratový kód: ' + res.exitCode + ')';
-        outEl.textContent = text;
+        outEl.classList.toggle('is-waiting', !!res.waitingForInput);
+        const segs = Array.isArray(res.segments) ? res.segments : [];
+        segs.forEach((seg) => {
+          if (!seg || !seg.text) return;
+          outEl.appendChild(h('span', {
+            class: seg.type === 'in' ? 'term-in' : 'term-out',
+            text: seg.text
+          }));
+        });
+
+        if (res.waitingForInput) {
+          cHistIdx = cHistory.length;
+          const inp = h('input', {
+            id: 'ide-term-input',
+            class: 'term-inline-input',
+            type: 'text',
+            autocomplete: 'off',
+            autocapitalize: 'off',
+            spellcheck: 'false',
+            enterkeyhint: 'send',
+            placeholder: 'Zadej hodnotu…',
+            'aria-label': 'Vstup do konzole'
+          });
+          const syncInpWidth = () => {
+            inp.style.width = Math.max(17, inp.value.length + 2) + 'ch';
+          };
+          const sendBtn = h('button', {
+            id: 'btn-term-send',
+            class: 'term-send-btn',
+            type: 'button',
+            title: 'Odeslat vstup (Enter)',
+            'aria-label': 'Odeslat vstup',
+            text: '↵'
+          });
+          const submitTermInput = () => {
+            const val = inp.value;
+            cSessionInputs.push(val);
+            cLastInputs = cSessionInputs.slice();
+            st.stdin = cLastInputs.join('\n');
+            saveSoon();
+            if (val !== '' && cHistory[cHistory.length - 1] !== val) {
+              cHistory.push(val);
+            }
+            cHistIdx = cHistory.length;
+            runActiveProgram({ keepSession: true, focusTerm: true });
+            updateLiveDiagnostics();
+          };
+          inp.addEventListener('input', syncInpWidth);
+          inp.addEventListener('keydown', (ev) => {
+            if (ev.key === 'Enter') {
+              ev.preventDefault();
+              submitTermInput();
+              return;
+            }
+            if (ev.key === 'ArrowUp') {
+              if (!cHistory.length) return;
+              ev.preventDefault();
+              if (cHistIdx > 0) cHistIdx--;
+              inp.value = cHistory[cHistIdx] != null ? cHistory[cHistIdx] : '';
+              syncInpWidth();
+              inp.setSelectionRange(inp.value.length, inp.value.length);
+              return;
+            }
+            if (ev.key === 'ArrowDown') {
+              if (!cHistory.length) return;
+              ev.preventDefault();
+              if (cHistIdx < cHistory.length - 1) {
+                cHistIdx++;
+                inp.value = cHistory[cHistIdx] != null ? cHistory[cHistIdx] : '';
+              } else {
+                cHistIdx = cHistory.length;
+                inp.value = '';
+              }
+              syncInpWidth();
+              inp.setSelectionRange(inp.value.length, inp.value.length);
+            }
+          });
+          sendBtn.addEventListener('click', submitTermInput);
+          outEl.appendChild(h('span', { class: 'term-input-wrap' }, inp, sendBtn));
+          outEl.scrollTop = outEl.scrollHeight;
+          if (runOpts && runOpts.focusTerm) inp.focus();
+        } else {
+          if (!res.ok) {
+            outEl.appendChild(h('div', {
+              class: 'term-exit-msg term-err',
+              text: '[Chyba' + (res.line ? ' na ř. ' + res.line : '') + '] ' + (res.error || 'Neznámá chyba')
+            }));
+          } else {
+            const exitCode = res.exitCode != null ? res.exitCode : 0;
+            outEl.appendChild(h('div', {
+              class: 'term-exit-msg',
+              text: segs.length
+                ? 'Program skončil s návratovým kódem ' + exitCode + '.'
+                : 'Program nevytiskl žádný výstup. Návratový kód: ' + exitCode + '.'
+            }));
+          }
+          outEl.scrollTop = outEl.scrollHeight;
+        }
       }
       return res;
     }
@@ -5528,7 +5788,7 @@ function renderPrgIde(q, opts) {
       liveToggleBtn.textContent = liveEnabled ? 'Živě: Zap' : 'Živě: Pozastaveno';
       if (liveEnabled) {
         liveRunDebounced.cancel();
-        runActiveProgram();
+        runActiveProgram({ keepSession: false, focusTerm: false });
         updateLiveDiagnostics();
       } else {
         liveRunDebounced.cancel();
@@ -5620,7 +5880,7 @@ function renderPrgIde(q, opts) {
     class: 'btn btn-primary', id: 'btn-ide-run', type: 'button',
     onclick: () => {
       liveRunDebounced.cancel();
-      runActiveProgram();
+      runActiveProgram({ keepSession: false, focusTerm: true });
       updateLiveDiagnostics();
     }
   }, 'Spustit / Náhled');
@@ -5710,7 +5970,7 @@ function renderPrgIde(q, opts) {
   paintFileTabs();
   paintRunnerPane();
   syncGutterAndHighlight();
-  runActiveProgram();
+  runActiveProgram({ keepSession: false, focusTerm: false });
   updateLiveDiagnostics();
 
   return section;
