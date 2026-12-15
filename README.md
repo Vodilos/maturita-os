@@ -1,6 +1,6 @@
-# Maturita IT (OS, AS a PRG) – příprava a zkouška nanečisto
+# Maturita IT (OS, AS a PRG) – příprava, živý editor kódu a zkouška nanečisto
 
-Offline webová aplikace pro přípravu na maturitní zkoušku oboru **18-20-M/01 Informační technologie** ze tří předmětů: **Operační systémy (OS, 20 okruhů)**, **Aplikační software (AS, 23 okruhů)** a praktické maturity z **Programování (PRG, 12 okruhů)**.
+Offline webová aplikace pro přípravu na maturitní zkoušku oboru **18-20-M/01 Informační technologie** ze tří předmětů: **Operační systémy (OS, 20 okruhů)**, **Aplikační software (AS, 23 okruhů)** a praktické maturity z **Programování (PRG, 12 okruhů)**, doplněná o samostatnou záložku **Editor (`#/editor`)** s volným pískovištěm (`C`, `HTML + JS`, `PHP + XHTML Web`), barevným zvýrazněním syntaxe, živým spouštěním při psaní a exportem celého projektu do `.zip`.
 
 ## Spuštění
 - **Online (GitHub Pages):** `https://vodilos.github.io/maturita-os/`
@@ -22,14 +22,16 @@ Offline webová aplikace pro přípravu na maturitní zkoušku oboru **18-20-M/0
 
 ## Funkce
 - **Přepínač předmětů OS / AS / PRG:** v horní liště okamžitě přepnete mezi předměty; pokrok, poznámky, rozpracovaný kód, kvíz i hlasové nahrávky se ukládají odděleně.
+- **Samostatná záložka Editor (`#/editor`) a volné pískoviště:** rychlé přepínání mezi **Volným pískovištěm** (*Jazyk C*, *HTML + JS*, *PHP + XHTML Web* s možností přidávat i mazat vlastní soubory) a **Maturitními úlohami PRG 1–12** s automatickým ukládáním do prohlížeče.
+- **Živý editor kódu jako ve VS Code / CodePenu:** barevné zvýraznění syntaxe pro `C`, `JS`, `HTML/XHTML`, `CSS` i `PHP` (světlý i tmavý motiv), chytré psaní (automatické uzavírání závorek, uvozovek i HTML/PHP tagů, chytrý `Enter`, `Tab`/`Shift+Tab`, přepínání komentářů `Ctrl+/`), automatické živé spouštění při psaní (~350 ms, lze pozastavit), průběžná diagnostika chyb s čísly řádků a skokem na chybu, přepínání rozložení (vedle sebe / pod sebou), režim celé obrazovky (`Esc` pro návrat) a export celého projektu do `.zip` (`maturita-prg-projekt.zip`).
+- **Kontrola zadání a režimy startu (PRG):** režimy *Prázdný soubor (od nuly)*, *Základní kostra* a *Načíst vzorové řešení*, klientský interpret jazyka C (`scanf`/`printf`/`do-while`/`switch`), živý sandbox náhled HTML+JS a offline simulátor PHP (`include`, `date('Y')`, `varianta-a.php` / `varianta-b.php` se zobrazením obrázků) včetně automatické kontroly splnění požadavků zadání.
 - **Podrobné osnovy a vizuální obrázky přímo v textu:** rozdělení do časových bloků, čtenářský náhled, obrázky rozhraní („Kde to v programu najít“) vložené přímo do jednotlivých bloků AS i PRG, kopírovatelné karty kódu v PRG, vlastní úpravy i poznámky a export do `.docx`, `.md` i `.zip`.
-- **Vestavěný živý editor kódu a kontrola zadání (PRG):** režimy *Prázdný soubor (od nuly)*, *Základní kostra* a *Načíst vzorové řešení*, klientský interpret jazyka C (`scanf`/`printf`/`do-while`/`switch`), živý sandbox náhled HTML+JS a offline simulátor PHP (`include`, `date('Y')`, `varianta-a.php` / `varianta-b.php` se zobrazením obrázků) včetně automatické kontroly splnění požadavků zadání.
 - **Zkouška nanečisto (ústní i praktická):** pro OS/AS losování otázky a časovač 15 min přípravy + 15 min projevu; pro PRG praktická zkouška u PC s volitelnou délkou (120 / 180 / 240 min či vlastní), checklistem požadavků, vestavěným editorem a následnou obhajobou.
 - **Kvíz a Leitnerovo opakování:** procvičování po okruzích, mix všech okruhů předmětu i opakování vlastních chyb (`ABCD`, `Pravda / Nepravda`, `Kartička`) s rozloženým opakováním a správou vlastních otázek.
-- **Pokrok a statistiky:** přehled nacvičení, úspěšnost v kvízu a export/import společné zálohy do JSON (zpětně kompatibilní se staršími zálohami OS i OS+AS).
+- **Pokrok a statistiky:** přehled nacvičení, úspěšnost v kvízu a export/import společné zálohy do JSON (zpětně kompatibilní se staršími zálohami OS i OS+AS; uchovává i soubory z Editoru).
 
 ## Soukromí a ukládání dat
-Aplikace nemá žádný server ani databázi. Všechny vaše úpravy osnov, poznámky, rozpracovaný kód, pokrok, výsledky zkoušek a kvízů (`localStorage`) i hlasové nahrávky (`IndexedDB`) zůstávají výhradně v prohlížeči na vašem zařízení.
+Aplikace nemá žádný server ani databázi. Všechny vaše úpravy osnov, poznámky, rozpracovaný kód i soubory z Editoru (pískoviště), pokrok, výsledky zkoušek a kvízů (`localStorage`) i hlasové nahrávky (`IndexedDB`) zůstávají výhradně v prohlížeči na vašem zařízení.
 
 ## Vrácení před Programování (Rollback)
 Pokud se potřebujete kdykoli vrátit ke stabilní verzi před přidáním předmětu **Programování (PRG)** (tj. pouze **OS + AS**):

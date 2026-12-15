@@ -39,6 +39,18 @@
   --code-bg: hsla(215 28% 36% / 0.085);
   --code-border: hsla(215 28% 36% / 0.16);
   --code-ink: hsl(214 48% 22%);
+  --tok-kw: hsl(338 74% 40%);
+  --tok-type: hsl(194 82% 30%);
+  --tok-str: hsl(146 65% 27%);
+  --tok-com: hsl(216 14% 44%);
+  --tok-num: hsl(26 84% 38%);
+  --tok-tag: hsl(146 62% 28%);
+  --tok-attr: hsl(206 82% 36%);
+  --tok-meta: hsl(28 80% 36%);
+  --tok-pun: hsl(220 14% 40%);
+  --ide-sel: hsla(206 78% 50% / 0.24);
+  --ide-line-active: hsla(206 68% 50% / 0.12);
+  --ide-line-err: hsla(6 72% 48% / 0.16);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -68,6 +80,18 @@
     --code-bg: hsla(198 46% 68% / 0.13);
     --code-border: hsla(198 46% 68% / 0.24);
     --code-ink: hsl(196 80% 82%);
+    --tok-kw: hsl(207 82% 66%);
+    --tok-type: hsl(170 62% 55%);
+    --tok-str: hsl(18 68% 64%);
+    --tok-com: hsl(105 32% 52%);
+    --tok-num: hsl(95 45% 68%);
+    --tok-tag: hsl(204 80% 65%);
+    --tok-attr: hsl(198 92% 76%);
+    --tok-meta: hsl(46 82% 68%);
+    --tok-pun: hsl(215 16% 74%);
+    --ide-sel: hsla(198 78% 55% / 0.30);
+    --ide-line-active: hsla(198 74% 52% / 0.16);
+    --ide-line-err: hsla(6 74% 58% / 0.22);
   }
 }
 
@@ -97,6 +121,18 @@
   --code-bg: hsla(198 46% 68% / 0.13);
   --code-border: hsla(198 46% 68% / 0.24);
   --code-ink: hsl(196 80% 82%);
+  --tok-kw: hsl(207 82% 66%);
+  --tok-type: hsl(170 62% 55%);
+  --tok-str: hsl(18 68% 64%);
+  --tok-com: hsl(105 32% 52%);
+  --tok-num: hsl(95 45% 68%);
+  --tok-tag: hsl(204 80% 65%);
+  --tok-attr: hsl(198 92% 76%);
+  --tok-meta: hsl(46 82% 68%);
+  --tok-pun: hsl(215 16% 74%);
+  --ide-sel: hsla(198 78% 55% / 0.30);
+  --ide-line-active: hsla(198 74% 52% / 0.16);
+  --ide-line-err: hsla(6 74% 58% / 0.22);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -114,6 +150,10 @@ body {
   min-height: 100vh;
 }
 [hidden] { display: none !important; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
 
 a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -179,7 +219,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .nav-link {
   text-decoration: none; font-size: 14px; font-weight: 600;
-  padding: 9px 13px; min-height: 44px;
+  padding: 9px 11px; min-height: 44px; white-space: nowrap;
   display: inline-flex; align-items: center;
   border-radius: var(--radius-sm); color: var(--ink-2);
   transition: background-color 140ms ease, color 140ms ease;
@@ -1083,8 +1123,35 @@ button.ui-pane-item.has-pin:hover { background: var(--bg-muted); border-color: v
 }
 .inline-code-pre code { font-family: inherit; font-size: inherit; white-space: pre; }
 
-/* ---------- Vestavěný editor kódu a kontrola zadání (PRG IDE) ---------- */
+/* ---------- Vestavěný editor kódu a kontrola zadání (PRG IDE + #/editor) ---------- */
 .prg-ide { margin-bottom: 18px; display: flex; flex-direction: column; gap: 14px; }
+.prg-ide.is-fullscreen {
+  position: fixed; inset: 0; z-index: 250; margin: 0;
+  border-radius: 0; border: none; background: var(--bg-elev);
+  overflow: auto; padding: 14px 18px 20px; box-shadow: none;
+}
+body.has-ide-fullscreen { overflow: hidden; }
+.ide-head-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ide-toolbar-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ide-live-btn[aria-pressed="true"] {
+  background: var(--ok-soft); border-color: var(--ok); color: var(--ok); font-weight: 700;
+}
+.ide-live-btn[aria-pressed="false"] {
+  background: var(--warn-soft); border-color: var(--warn); color: var(--warn); font-weight: 680;
+}
+.ide-toggle-btn[aria-pressed="true"] {
+  background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700;
+}
+
+.editor-project-panel { margin-bottom: 16px; display: flex; flex-direction: column; gap: 12px; }
+.editor-project-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.editor-prg-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; flex: 1 1 260px; min-width: 0; }
+.editor-prg-pick select { flex: 1 1 220px; min-width: 0; min-height: 40px; }
+.editor-topic-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding-top: 10px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--ink-2);
+}
+
 .ide-zadani {
   margin: 0; padding: 11px 13px; border-radius: var(--radius-sm);
   background: var(--bg); border: 1px solid var(--line);
@@ -1144,25 +1211,104 @@ button.ui-pane-item.has-pin:hover { background: var(--bg-muted); border-color: v
 }
 .ide-workbench.is-stacked { grid-template-columns: minmax(0, 1fr); }
 
+.ide-editor-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+
 .ide-editor-shell {
-  display: flex; min-height: 340px; max-height: 520px;
+  --ide-font-size: 13px;
+  --ide-line-height: 20px;
+  --ide-pad: 12px;
+  display: flex; align-items: stretch;
+  height: 400px; min-height: 340px; max-height: 540px;
   border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
   background: var(--bg); overflow: hidden;
 }
+.prg-ide.is-fullscreen .ide-editor-shell {
+  height: calc(100vh - 340px); min-height: 360px; max-height: none;
+}
+.prg-ide.is-fullscreen .ide-workbench.is-stacked .ide-editor-shell {
+  height: 360px;
+}
+
 .ide-gutter {
-  flex: 0 0 auto; min-width: 42px; padding: 12px 8px;
+  flex: 0 0 auto; min-width: 44px; padding: var(--ide-pad) 0 28px;
   background: var(--bg-muted); border-right: 1px solid var(--line);
-  font-family: var(--mono); font-size: 13px; line-height: 1.55;
+  font-family: var(--mono); font-size: var(--ide-font-size); line-height: var(--ide-line-height);
   color: var(--ink-3); text-align: right; user-select: none;
-  overflow: hidden; white-space: pre; font-variant-numeric: tabular-nums;
+  overflow: hidden; font-variant-numeric: tabular-nums;
+}
+.ide-gutter-line {
+  display: block; height: var(--ide-line-height); line-height: var(--ide-line-height);
+  padding: 0 8px; border-left: 2px solid transparent;
+}
+.ide-gutter-line.is-active {
+  background: var(--ide-line-active); color: var(--ink); font-weight: 700;
+  border-left-color: var(--accent);
+}
+.ide-gutter-line.is-err {
+  background: var(--ide-line-err); color: var(--danger); font-weight: 800;
+  border-left-color: var(--danger);
+}
+
+.ide-code-stage {
+  position: relative; flex: 1 1 auto; min-width: 0; overflow: hidden;
+  background: var(--bg);
+}
+.ide-highlight,
+.ide-textarea {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border: none;
+  font-family: var(--mono); font-size: var(--ide-font-size); line-height: var(--ide-line-height);
+  tab-size: 2; white-space: pre; overflow-wrap: normal; word-break: normal;
+  letter-spacing: normal; word-spacing: normal;
+  font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0;
+}
+.ide-highlight {
+  padding: var(--ide-pad) 28px 28px var(--ide-pad);
+  pointer-events: none; overflow: hidden; z-index: 1;
+  background: var(--bg); color: var(--ink);
+}
+.ide-highlight code {
+  display: block; font-family: inherit; font-size: inherit; line-height: inherit;
+  font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0;
 }
 .ide-textarea {
-  flex: 1 1 auto; min-width: 0; width: 100%; border: none; resize: none;
-  padding: 12px 12px; background: var(--bg); color: var(--ink);
-  font-family: var(--mono); font-size: 13px; line-height: 1.55; tab-size: 2;
-  overflow: auto; white-space: pre;
+  padding: var(--ide-pad); resize: none; overflow: auto; z-index: 2;
+  background: transparent; color: transparent; caret-color: var(--ink);
 }
+.ide-textarea::selection { background: var(--ide-sel); color: transparent; }
 .ide-textarea:focus { outline: none; box-shadow: inset 0 0 0 2px var(--accent); }
+
+.tok-kw { color: var(--tok-kw); font-weight: 600; }
+.tok-type { color: var(--tok-type); }
+.tok-str { color: var(--tok-str); }
+.tok-com { color: var(--tok-com); font-style: italic; }
+.tok-num { color: var(--tok-num); }
+.tok-tag { color: var(--tok-tag); font-weight: 600; }
+.tok-attr { color: var(--tok-attr); }
+.tok-meta { color: var(--tok-meta); font-weight: 600; }
+.tok-pun { color: var(--tok-pun); }
+
+.ide-diag-bar {
+  display: flex; align-items: center; gap: 8px; width: 100%;
+  padding: 7px 11px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line); background: var(--bg);
+  font-family: var(--mono); font-size: 12px; line-height: 1.4;
+  text-align: left; overflow-wrap: anywhere; cursor: default;
+}
+.ide-diag-bar.is-ok {
+  background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 45%, var(--line));
+  color: var(--ok); font-weight: 640;
+}
+.ide-diag-bar.is-err {
+  background: var(--danger-soft); border-color: var(--danger);
+  color: var(--danger); font-weight: 660;
+}
+.ide-diag-bar.is-clickable { cursor: pointer; }
+.ide-diag-bar.is-clickable:hover { filter: brightness(0.97); }
+.ide-diag-line-badge {
+  flex: 0 0 auto; padding: 1px 6px; border-radius: 4px;
+  background: var(--danger); color: hsl(0 0% 100%);
+  font-size: 11px; font-weight: 750;
+}
 
 .ide-runner-pane {
   display: flex; flex-direction: column; gap: 10px; min-width: 0;
@@ -1204,6 +1350,9 @@ button.ui-pane-item.has-pin:hover { background: var(--bg-muted); border-color: v
 }
 .ide-preview-frame {
   display: block; border: none; height: 320px; background: hsl(0 0% 100%);
+}
+.prg-ide.is-fullscreen .ide-preview-frame {
+  height: calc(100vh - 340px); min-height: 260px;
 }
 .ide-preview-frame.vp-fluid { width: 100%; }
 .ide-preview-frame.vp-fixed { width: 960px; }
@@ -1277,6 +1426,8 @@ button.ui-pane-item.has-pin:hover { background: var(--bg-muted); border-color: v
 .dialog-body { padding: 20px; }
 .dialog-title { margin: 0 0 8px; font-size: 1.15rem; }
 .dialog-text { margin: 0 0 18px; color: var(--ink-2); font-size: 14.5px; }
+.dialog-field { margin-bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
+.dialog-err { margin: 0; font-size: 13px; font-weight: 620; color: var(--danger); }
 .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 
 .toasts {
@@ -1306,8 +1457,8 @@ button.ui-pane-item.has-pin:hover { background: var(--bg-muted); border-color: v
   .subject-switch { padding: 2px; gap: 2px; margin-right: 0; }
   .subject-btn { min-height: 32px; min-width: 34px; padding: 0 7px; font-size: 12px; }
   .theme-toggle { min-height: 38px; padding: 0 9px; font-size: 12px; }
-  .nav { order: 3; width: 100%; justify-content: space-between; gap: 2px; }
-  .nav-link { padding: 8px 7px; font-size: 13px; }
+  .nav { order: 3; width: 100%; justify-content: flex-start; gap: 4px; }
+  .nav-link { padding: 7px 10px; font-size: 13px; min-height: 40px; }
   .main { padding: 16px 12px 56px; }
   .panel { padding: 14px; }
   .preview-block, .peek-block { padding: 11px; }
@@ -1320,12 +1471,22 @@ button.ui-pane-item.has-pin:hover { background: var(--bg-muted); border-color: v
   .ui-ws-lcr, .ui-ws-lc, .ui-ws-cr, .ui-ws-c { grid-template-columns: 1fr; }
   .ui-tab { padding: 5px 8px; font-size: 12.5px; }
   .ui-group { width: 100%; }
-  .ide-editor-shell { min-height: 260px; max-height: 380px; }
-  .ide-gutter { min-width: 34px; padding: 10px 6px; font-size: 12px; }
-  .ide-textarea { padding: 10px; font-size: 12px; }
+  .ide-editor-shell {
+    --ide-font-size: 12px;
+    --ide-line-height: 19px;
+    --ide-pad: 10px;
+    height: 300px; min-height: 260px; max-height: 380px;
+  }
+  .ide-gutter { min-width: 34px; }
+  .ide-gutter-line { padding: 0 6px; }
   .ide-preview-frame { height: 260px; }
+  .prg-ide.is-fullscreen { padding: 10px 10px 16px; }
 }
 
+
+@media (max-width: 700px) {
+  #btn-ide-layout { display: none; }
+}
 
 </style>
 </head>
@@ -1346,6 +1507,7 @@ button.ui-pane-item.has-pin:hover { background: var(--bg-muted); border-color: v
       <a class="nav-link" id="nav-prehled" href="#/" data-route="prehled">Přehled</a>
       <a class="nav-link" id="nav-zkouska" href="#/zkouska" data-route="zkouska">Zkouška</a>
       <a class="nav-link" id="nav-kviz" href="#/kviz" data-route="kviz">Kvíz</a>
+      <a class="nav-link" id="nav-editor" href="#/editor" data-route="editor">Editor</a>
       <a class="nav-link" id="nav-pokrok" href="#/pokrok" data-route="pokrok">Pokrok</a>
       <a class="nav-link" id="nav-nahravky" href="#/nahravky" data-route="nahravky">Nahrávky</a>
     </nav>
@@ -24048,7 +24210,7 @@ window.QUIZ.push({
 
 </script>
 <script data-src="src/app.js">
-/* Maturita IT (OS a AS) – aplikace (vanilla JS, offline). Části: utils, úložiště, předměty, IndexedDB, nahrávání, router, pohledy. */
+/* Maturita IT (OS, AS a PRG) – aplikace (vanilla JS, offline). Části: utils, úložiště, předměty, IndexedDB, nahrávání, router, IDE/editor, pohledy. */
 (function () {
 'use strict';
 
@@ -24296,12 +24458,380 @@ function confirmDialog(o) {
   });
 }
 
+function promptFilenameDialog(o) {
+  return new Promise((resolve) => {
+    if (typeof HTMLDialogElement === 'undefined') {
+      const val = window.prompt(o.title + (o.hint ? '\n' + o.hint : ''), o.initial || '');
+      if (val == null) { resolve(null); return; }
+      const err = o.validate ? o.validate(val.trim()) : '';
+      if (err) { toast(err, 'error'); resolve(null); return; }
+      resolve(val.trim());
+      return;
+    }
+    const input = h('input', {
+      class: 'input', id: 'ide-newfile-input', type: 'text',
+      value: o.initial || '', placeholder: o.placeholder || 'např. styl.css, stranka.php, app.js',
+      'aria-label': o.label || 'Název souboru'
+    });
+    const errEl = h('p', { class: 'dialog-err', id: 'ide-newfile-error', hidden: true });
+    let result = null;
+    const dlg = h('dialog', { class: 'dialog', id: 'ide-newfile-dialog', 'aria-labelledby': 'ide-newfile-title' },
+      h('form', {
+        class: 'dialog-body',
+        onsubmit: (ev) => {
+          ev.preventDefault();
+          const clean = input.value.trim();
+          const err = o.validate ? o.validate(clean) : '';
+          if (err) {
+            errEl.textContent = err;
+            errEl.hidden = false;
+            input.focus();
+            return;
+          }
+          result = clean;
+          dlg.close('ok');
+        }
+      },
+        h('h2', { id: 'ide-newfile-title', class: 'dialog-title', text: o.title || 'Nový soubor' }),
+        o.hint ? h('p', { class: 'dialog-text', text: o.hint }) : null,
+        h('div', { class: 'dialog-field' }, input, errEl),
+        h('div', { class: 'dialog-actions' },
+          h('button', {
+            class: 'btn', id: 'ide-newfile-cancel', type: 'button', text: 'Zrušit',
+            onclick: () => { result = null; dlg.close('cancel'); }
+          }),
+          h('button', { class: 'btn btn-primary', id: 'ide-newfile-ok', type: 'submit', text: o.ok || 'Vytvořit soubor' })
+        )
+      )
+    );
+    input.addEventListener('input', () => { errEl.hidden = true; });
+    dlg.addEventListener('close', () => { dlg.remove(); resolve(result); });
+    document.body.appendChild(dlg);
+    dlg.showModal();
+    input.focus();
+    input.select();
+  });
+}
+
 /* ======================================================================
-   Úložiště (localStorage) – úpravy, poznámky, pokrok, pokusy, kód (OS, AS, PRG)
+   Úložiště (localStorage) – úpravy, poznámky, pokrok, pokusy, kód (OS, AS, PRG) + Sandbox
    ====================================================================== */
 const LS_KEY = 'mos.data.v1';
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); return true; } catch (e) { return false; } }
+
+const SANDBOX_TEMPLATES = {
+  c: {
+    activeFile: 'main.c',
+    stdin: '1\n5\nn\n',
+    files: {
+      'main.c': [
+        '/* Volne piskoviste – Jazyk C',
+        ' * Ukazka konzoloveho programu s kontrolou vstupu a cyklem do-while */',
+        '#include <stdio.h>',
+        '#include <math.h>',
+        '',
+        'int main(void) {',
+        '    int volba = 0;',
+        '    double rozmer = 0.0;',
+        '    char pokracovat = \'n\';',
+        '',
+        '    do {',
+        '        printf("1 - Ctverec, 2 - Kruh\\nZadejte volbu: ");',
+        '        if (scanf("%d", &volba) != 1 || (volba != 1 && volba != 2)) {',
+        '            printf("Chyba: vyberte 1 nebo 2!\\n");',
+        '            break;',
+        '        }',
+        '        printf("Zadejte kladny rozmer: ");',
+        '        if (scanf("%lf", &rozmer) != 1 || rozmer <= 0.0) {',
+        '            printf("Chyba: rozmer musi byt kladne cislo!\\n");',
+        '            break;',
+        '        }',
+        '        if (volba == 1) {',
+        '            printf("Ctverec: O = %.2f, S = %.2f\\n", 4.0 * rozmer, rozmer * rozmer);',
+        '        } else {',
+        '            printf("Kruh: O = %.2f, S = %.2f\\n", 2.0 * M_PI * rozmer, M_PI * rozmer * rozmer);',
+        '        }',
+        '        printf("Opakovat vypocet? (a/n): ");',
+        '        if (scanf(" %c", &pokracovat) != 1) {',
+        '            pokracovat = \'n\';',
+        '        }',
+        '    } while (pokracovat == \'a\' || pokracovat == \'A\');',
+        '',
+        '    return 0;',
+        '}',
+        ''
+      ].join('\n')
+    }
+  },
+  js: {
+    activeFile: 'index.html',
+    files: {
+      'index.html': [
+        '<!doctype html>',
+        '<html lang="cs">',
+        '<head>',
+        '  <meta charset="utf-8">',
+        '  <title>Volné pískoviště – HTML + JS</title>',
+        '  <link rel="stylesheet" href="styl.css">',
+        '</head>',
+        '<body>',
+        '  <main class="karta">',
+        '    <h2>Geometrická kalkulačka (HTML + CSS + JS)</h2>',
+        '    <form id="calc-form" novalidate>',
+        '      <label for="tvar">Útvar:</label>',
+        '      <select id="tvar">',
+        '        <option value="ctverec">Čtverec (strana a)</option>',
+        '        <option value="kruh">Kruh (poloměr r)</option>',
+        '      </select>',
+        '      <p id="vzorec" class="vzorec"></p>',
+        '      <label for="hodnota">Rozměr:</label>',
+        '      <input id="hodnota" type="text" value="5" placeholder="Zadejte kladné číslo">',
+        '      <button type="submit">Vypočítat</button>',
+        '    </form>',
+        '    <div id="vystup" class="vystup"></div>',
+        '  </main>',
+        '  <script src="app.js"><' + '/script>',
+        '</body>',
+        '</html>',
+        ''
+      ].join('\n'),
+      'styl.css': [
+        '/* Styly pro pískoviště HTML + JS */',
+        'body {',
+        '  font-family: system-ui, sans-serif;',
+        '  background: #f1f5f9;',
+        '  color: #0f172a;',
+        '  margin: 0;',
+        '  padding: 20px;',
+        '}',
+        '.karta {',
+        '  max-width: 480px;',
+        '  margin: 0 auto;',
+        '  background: #ffffff;',
+        '  border: 1px solid #cbd5e1;',
+        '  border-radius: 10px;',
+        '  padding: 18px;',
+        '}',
+        'label { display: block; font-weight: 600; margin: 10px 0 4px; }',
+        'select, input { width: 100%; padding: 8px 10px; box-sizing: border-box; border: 1px solid #94a3b8; border-radius: 6px; }',
+        'button { margin-top: 12px; padding: 9px 16px; border: none; border-radius: 6px; background: #2563eb; color: #fff; font-weight: 600; cursor: pointer; }',
+        '.vzorec { background: #eff6ff; padding: 8px 10px; border-radius: 6px; font-family: monospace; }',
+        '.vystup { margin-top: 12px; padding: 10px; border-radius: 6px; background: #f0fdf4; border: 1px solid #bbf7d0; }',
+        ''
+      ].join('\n'),
+      'app.js': [
+        '// Živý JavaScript v pískovišti',
+        'const tvarEl = document.getElementById(\'tvar\');',
+        'const hodnotaEl = document.getElementById(\'hodnota\');',
+        'const vzorecEl = document.getElementById(\'vzorec\');',
+        'const vystupEl = document.getElementById(\'vystup\');',
+        'const formEl = document.getElementById(\'calc-form\');',
+        '',
+        'function aktualizujVzorec() {',
+        '  vzorecEl.textContent = tvarEl.value === \'ctverec\'',
+        '    ? \'Vzorec: O = 4 * a | S = a * a\'',
+        '    : \'Vzorec: O = 2 * π * r | S = π * r²\';',
+        '}',
+        '',
+        'function spocitej() {',
+        '  const num = Number(hodnotaEl.value.trim().replace(\',\', \'.\'));',
+        '  if (!hodnotaEl.value.trim() || isNaN(num) || num <= 0) {',
+        '    vystupEl.textContent = \'Chyba: zadejte kladné číslo.\';',
+        '    return;',
+        '  }',
+        '  if (tvarEl.value === \'ctverec\') {',
+        '    vystupEl.textContent = \'Čtverec: O = \' + (4 * num).toFixed(2) + \', S = \' + (num * num).toFixed(2);',
+        '  } else {',
+        '    vystupEl.textContent = \'Kruh: O = \' + (2 * Math.PI * num).toFixed(2) + \', S = \' + (Math.PI * num * num).toFixed(2);',
+        '  }',
+        '  console.log(\'Výpočet:\', vystupEl.textContent);',
+        '}',
+        '',
+        'tvarEl.addEventListener(\'change\', function () { aktualizujVzorec(); spocitej(); });',
+        'formEl.addEventListener(\'submit\', function (e) { e.preventDefault(); spocitej(); });',
+        'aktualizujVzorec();',
+        'spocitej();',
+        ''
+      ].join('\n')
+    }
+  },
+  web: {
+    activeFile: 'index.html',
+    files: {
+      'index.html': [
+        '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"',
+        '  "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">',
+        '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="cs" lang="cs">',
+        '<head>',
+        '  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />',
+        '  <title>Volné pískoviště – Rozcestník XHTML + PHP</title>',
+        '  <style type="text/css">',
+        '    body { margin: 0; padding: 24px; background: #e8eef5; color: #1e293b; font-family: Arial, sans-serif; }',
+        '    #stranka { max-width: 820px; margin: 0 auto; background: #fff; border: 1px solid #cbd5e1; padding: 22px; }',
+        '    .karty { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 16px; }',
+        '    .karta { flex: 1 1 240px; border: 1px solid #cbd5e1; padding: 14px; background: #f8fafc; }',
+        '    .karta img { display: block; width: 100%; height: auto; margin-bottom: 10px; }',
+        '    .odkaz { display: inline-block; padding: 8px 14px; background: #2563eb; color: #fff; text-decoration: none; font-weight: bold; }',
+        '  </style>',
+        '</head>',
+        '<body>',
+        '  <div id="stranka">',
+        '    <h1>Webové pískoviště (XHTML + CSS + PHP)</h1>',
+        '    <p>Vyberte si variantu rozložení se sdíleným PHP menu a patičkou:</p>',
+        '    <div class="karty">',
+        '      <div class="karta">',
+        '        <img src="obrazek1.svg" alt="Schéma pevné šířky" width="320" height="180" />',
+        '        <h2>Varianta A (960 px)</h2>',
+        '        <p><a class="odkaz" href="varianta-a.php">Otevřít Variantu A</a></p>',
+        '      </div>',
+        '      <div class="karta">',
+        '        <img src="obrazek2.svg" alt="Schéma fluidní šířky" width="320" height="180" />',
+        '        <h2>Varianta B (fluidní)</h2>',
+        '        <p><a class="odkaz" href="varianta-b.php">Otevřít Variantu B</a></p>',
+        '      </div>',
+        '    </div>',
+        '  </div>',
+        '</body>',
+        '</html>',
+        ''
+      ].join('\n'),
+      'menu.php': [
+        '<div id="menu">',
+        '  <ul>',
+        '    <li><a href="index.html">Rozcestník</a></li>',
+        '    <li><a href="varianta-a.php">Varianta A</a></li>',
+        '    <li><a href="varianta-b.php">Varianta B</a></li>',
+        '  </ul>',
+        '</div>',
+        ''
+      ].join('\n'),
+      'paticka.php': [
+        '<div id="paticka">',
+        '  <p>&copy; <?php echo date(\'Y\'); ?> Jan Novák &ndash; Volné pískoviště</p>',
+        '</div>',
+        ''
+      ].join('\n'),
+      'varianta-a.php': [
+        '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"',
+        '  "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">',
+        '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="cs" lang="cs">',
+        '<head>',
+        '  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />',
+        '  <title>Varianta A – pevná šířka</title>',
+        '  <link rel="stylesheet" type="text/css" href="styl-a.css" />',
+        '</head>',
+        '<body>',
+        '  <div id="stranka">',
+        '    <div id="hlavicka"><h1>Varianta A – pevný layout 960 px</h1></div>',
+        '    <?php include \'menu.php\'; ?>',
+        '    <div id="obsah">',
+        '      <h2>Ukázka obsahu</h2>',
+        '      <p>Tato stránka využívá pevnou šířku 960 px a vodorovné horní menu.</p>',
+        '    </div>',
+        '    <?php include \'paticka.php\'; ?>',
+        '  </div>',
+        '</body>',
+        '</html>',
+        ''
+      ].join('\n'),
+      'styl-a.css': [
+        '/* Varianta A: pevná šířka 960 px + vodorovné horní menu */',
+        'body { margin: 0; padding: 20px 0; background: #e8eef5; color: #1e293b; font-family: Arial, sans-serif; }',
+        '#stranka { width: 960px; margin: 0 auto; background: #fff; border: 1px solid #cbd5e1; }',
+        '#hlavicka { background: #1e3a5f; color: #fff; padding: 20px 26px; }',
+        '#hlavicka h1 { margin: 0; font-size: 24px; }',
+        '#menu { background: #2563eb; padding: 0 18px; }',
+        '#menu ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; }',
+        '#menu a { display: inline-block; padding: 10px 14px; color: #fff; text-decoration: none; font-weight: bold; }',
+        '#menu a:hover { background: #1d4ed8; }',
+        '#obsah { padding: 22px 26px; }',
+        '#paticka { background: #f1f5f9; border-top: 2px solid #2563eb; padding: 12px 26px; font-size: 13px; color: #475569; }',
+        ''
+      ].join('\n'),
+      'varianta-b.php': [
+        '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"',
+        '  "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">',
+        '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="cs" lang="cs">',
+        '<head>',
+        '  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />',
+        '  <title>Varianta B – fluidní šířka</title>',
+        '  <link rel="stylesheet" type="text/css" href="styl-b.css" />',
+        '</head>',
+        '<body>',
+        '  <div id="stranka">',
+        '    <div id="hlavicka"><h1>Varianta B – fluidní šířka okna</h1></div>',
+        '    <?php include \'menu.php\'; ?>',
+        '    <div id="obsah">',
+        '      <h2>Ukázka obsahu</h2>',
+        '      <p>Stejný obsah v šířce 100 % okna se svislým bočním menu.</p>',
+        '    </div>',
+        '    <?php include \'paticka.php\'; ?>',
+        '  </div>',
+        '</body>',
+        '</html>',
+        ''
+      ].join('\n'),
+      'styl-b.css': [
+        '/* Varianta B: fluidní šířka 100 % + svislé boční menu */',
+        'body { margin: 0; background: #1a1815; color: #f5efe6; font-family: Georgia, serif; }',
+        '#stranka { width: 100%; display: flex; flex-wrap: wrap; }',
+        '#hlavicka { width: 100%; box-sizing: border-box; background: #0f3d2e; color: #fef3c7; padding: 20px 26px; border-bottom: 3px solid #d97706; }',
+        '#hlavicka h1 { margin: 0; font-size: 24px; }',
+        '#menu { width: 210px; flex: 0 0 210px; background: #26211c; border-right: 3px solid #d97706; padding: 12px 0; }',
+        '#menu ul { list-style: none; margin: 0; padding: 0; }',
+        '#menu a { display: block; padding: 10px 18px; color: #fcd34d; text-decoration: none; font-weight: bold; }',
+        '#menu a:hover { background: #0f3d2e; color: #fff; }',
+        '#obsah { flex: 1; min-width: 0; padding: 22px 26px; background: #201c17; }',
+        '#paticka { width: 100%; box-sizing: border-box; background: #12100d; border-top: 2px solid #0f3d2e; padding: 12px 26px; font-size: 13px; color: #d6cfc2; }',
+        ''
+      ].join('\n')
+    }
+  }
+};
+
+function emptySandboxProject(kind) {
+  const def = SANDBOX_TEMPLATES[kind] || SANDBOX_TEMPLATES.web;
+  return clone(def);
+}
+function emptySandboxStore() {
+  return {
+    activeKind: 'web',
+    projects: {
+      c: emptySandboxProject('c'),
+      js: emptySandboxProject('js'),
+      web: emptySandboxProject('web')
+    }
+  };
+}
+function sanitizeSandboxProject(raw, kind) {
+  const def = emptySandboxProject(kind);
+  if (!raw || typeof raw !== 'object' || !raw.files || typeof raw.files !== 'object') return def;
+  const files = {};
+  Object.keys(raw.files).forEach((fn) => {
+    if (fn && raw.files[fn] != null) files[String(fn)] = String(raw.files[fn]);
+  });
+  const names = Object.keys(files);
+  if (!names.length) return def;
+  const activeFile = typeof raw.activeFile === 'string' && Object.prototype.hasOwnProperty.call(files, raw.activeFile)
+    ? raw.activeFile
+    : names[0];
+  const out = { activeFile: activeFile, files: files };
+  if (kind === 'c' || typeof raw.stdin === 'string') {
+    out.stdin = typeof raw.stdin === 'string' ? raw.stdin : (def.stdin || '');
+  }
+  return out;
+}
+function sanitizeSandboxStore(raw) {
+  const s = emptySandboxStore();
+  if (!raw || typeof raw !== 'object') return s;
+  s.activeKind = (raw.activeKind === 'c' || raw.activeKind === 'js' || raw.activeKind === 'web') ? raw.activeKind : 'web';
+  const projs = raw.projects && typeof raw.projects === 'object' ? raw.projects : {};
+  s.projects.c = sanitizeSandboxProject(projs.c, 'c');
+  s.projects.js = sanitizeSandboxProject(projs.js, 'js');
+  s.projects.web = sanitizeSandboxProject(projs.web, 'web');
+  return s;
+}
 
 function emptyQuizStore() {
   return { stats: {}, edits: {}, custom: {}, deleted: [], last: { len: 10, mode: 'mix' } };
@@ -24313,7 +24843,8 @@ function emptyStore() {
   return {
     v: 2,
     activeSubject: 'os',
-    subjects: { os: emptySubjectStore(), as: emptySubjectStore(), prg: emptySubjectStore() }
+    subjects: { os: emptySubjectStore(), as: emptySubjectStore(), prg: emptySubjectStore() },
+    sandbox: emptySandboxStore()
   };
 }
 function sanitizeQuizStat(st) {
@@ -24447,6 +24978,7 @@ function sanitizeStore(o) {
     // Zpětná kompatibilita: původní v1 úložiště/záloha patří předmětu OS
     s.subjects.os = sanitizeSubjectStore(o);
   }
+  s.sandbox = sanitizeSandboxStore(o.sandbox);
   return s;
 }
 let store;
@@ -25044,6 +25576,7 @@ function route() {
   try {
     if (r.name === 'otazka') viewDetail(parseInt(r.arg, 10));
     else if (r.name === 'zkouska') viewExam(r.arg ? parseInt(r.arg, 10) : null);
+    else if (r.name === 'editor') viewEditor(r.arg ? parseInt(r.arg, 10) : null);
     else if (r.name === 'kviz') {
       if (!r.arg) viewQuizLobby();
       else if (r.arg === 'mix' || r.arg === 'chyby') viewQuizPlay(r.arg);
@@ -25059,7 +25592,7 @@ function route() {
   }
   fitAll(main);
   requestAnimationFrame(() => fitAll(main));
-  if (prev !== r.name || r.name === 'otazka' || r.name === 'kviz') window.scrollTo(0, 0);
+  if (prev !== r.name || r.name === 'otazka' || r.name === 'kviz' || r.name === 'editor') window.scrollTo(0, 0);
   const t = $('h1', main);
   if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
 }
@@ -25753,7 +26286,7 @@ function renderBlockCodeCards(q, blockIdx) {
 /* ======================================================================
    Klientský interpret jazyka C (runCProgram)
    ====================================================================== */
-function runCProgram(code, stdinText) {
+function runCProgram(code, stdinText, opts) {
   const src = String(code == null ? '' : code);
   let stdin = String(stdinText == null ? '' : stdinText).replace(/\r\n?/g, '\n');
   if (stdin.length > 0 && !stdin.endsWith('\n')) stdin += '\n';
@@ -25775,28 +26308,43 @@ function runCProgram(code, stdinText) {
     return ch;
   }
 
-  function tokenizeRaw(input, expandMacros) {
+  function tokenizeRaw(input, expandMacros, fixedLine, includedSet) {
     const out = [];
     let i = 0;
+    let curLine = fixedLine || 1;
     const n = input.length;
+    const seenInc = includedSet || new Set();
     while (i < n) {
       const ch = input[i];
-      if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') { i++; continue; }
+      if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') {
+        if (ch === '\n' && !fixedLine) curLine++;
+        i++;
+        continue;
+      }
       if (ch === '/' && input[i + 1] === '/') {
         while (i < n && input[i] !== '\n') i++;
         continue;
       }
       if (ch === '/' && input[i + 1] === '*') {
         i += 2;
-        while (i < n && !(input[i] === '*' && input[i + 1] === '/')) i++;
-        i += 2;
+        while (i < n && !(input[i] === '*' && input[i + 1] === '/')) {
+          if (input[i] === '\n' && !fixedLine) curLine++;
+          i++;
+        }
+        if (i + 1 < n) i += 2; else i = n;
         continue;
       }
       if (ch === '#') {
+        const dirLine = curLine;
         let line = '';
         i++;
         while (i < n && input[i] !== '\n') {
-          if (input[i] === '\\' && input[i + 1] === '\n') { i += 2; line += ' '; continue; }
+          if (input[i] === '\\' && input[i + 1] === '\n') {
+            i += 2;
+            if (!fixedLine) curLine++;
+            line += ' ';
+            continue;
+          }
           line += input[i++];
         }
         const dm = /^\s*define\s+([A-Za-z_]\w*)(?:\s+(.*))?$/.exec(line);
@@ -25804,15 +26352,26 @@ function runCProgram(code, stdinText) {
           const name = dm[1];
           const body = (dm[2] || '').replace(/\/\/.*$/, '').replace(/\/\*[\s\S]*?\*\//g, '').trim();
           macros[name] = body || '1';
+        } else if (opts && opts.files) {
+          const inc = /^\s*include\s+"([^"]+)"/.exec(line);
+          if (inc && opts.files[inc[1]] != null && !seenInc.has(inc[1])) {
+            seenInc.add(inc[1]);
+            const sub = tokenizeRaw(String(opts.files[inc[1]]), true, dirLine, seenInc);
+            if (sub && sub.error) return sub;
+            sub.forEach((tk) => out.push(tk));
+          }
         }
         continue;
       }
       if (ch === '"') {
+        const tokLine = curLine;
         i++;
         let val = '';
         while (i < n && input[i] !== '"') {
+          if (input[i] === '\n' && !fixedLine) curLine++;
           if (input[i] === '\\' && i + 1 < n) {
             i++;
+            if (input[i] === '\n' && !fixedLine) curLine++;
             val += unescapeChar(input[i++]);
           } else {
             val += input[i++];
@@ -25822,29 +26381,33 @@ function runCProgram(code, stdinText) {
         if (out.length && out[out.length - 1].type === 'str') {
           out[out.length - 1].value += val;
         } else {
-          out.push({ type: 'str', value: val });
+          out.push({ type: 'str', value: val, line: tokLine });
         }
         continue;
       }
       if (ch === '\'') {
+        const tokLine = curLine;
         i++;
         let val = 0;
         if (input[i] === '\\' && i + 1 < n) {
           i++;
+          if (input[i] === '\n' && !fixedLine) curLine++;
           val = unescapeChar(input[i++]).charCodeAt(0);
         } else if (i < n) {
+          if (input[i] === '\n' && !fixedLine) curLine++;
           val = input[i++].charCodeAt(0);
         }
         if (input[i] === '\'') i++;
-        out.push({ type: 'num', value: val, isFloat: false, isChar: true });
+        out.push({ type: 'num', value: val, isFloat: false, isChar: true, line: tokLine });
         continue;
       }
       if ((ch >= '0' && ch <= '9') || (ch === '.' && input[i + 1] >= '0' && input[i + 1] <= '9')) {
+        const tokLine = curLine;
         const rest = input.slice(i);
         const hm = /^0[xX][0-9a-fA-F]+[uUlL]*/.exec(rest);
         if (hm) {
           i += hm[0].length;
-          out.push({ type: 'num', value: parseInt(hm[0], 16), isFloat: false });
+          out.push({ type: 'num', value: parseInt(hm[0], 16), isFloat: false, line: tokLine });
           continue;
         }
         const fm = /^(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?[fFlLuU]*/.exec(rest);
@@ -25853,40 +26416,42 @@ function runCProgram(code, stdinText) {
           i += raw.length;
           const clean = raw.replace(/[fFlLuU]+$/, '');
           const isFloat = /[.eE]/.test(clean) || /[fF]$/.test(raw);
-          out.push({ type: 'num', value: isFloat ? parseFloat(clean) : parseInt(clean, 10), isFloat: isFloat });
+          out.push({ type: 'num', value: isFloat ? parseFloat(clean) : parseInt(clean, 10), isFloat: isFloat, line: tokLine });
           continue;
         }
       }
       if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch === '_') {
+        const tokLine = curLine;
         let id = '';
         while (i < n && /[A-Za-z0-9_]/.test(input[i])) id += input[i++];
         if (expandMacros && Object.prototype.hasOwnProperty.call(macros, id)) {
-          const sub = tokenizeRaw(macros[id], false);
+          const sub = tokenizeRaw(macros[id], false, tokLine, seenInc);
+          if (sub && sub.error) return sub;
           sub.forEach((tk) => out.push(tk));
         } else {
-          out.push({ type: 'id', value: id });
+          out.push({ type: 'id', value: id, line: tokLine });
         }
         continue;
       }
       const two = input.slice(i, i + 2);
       if (['++', '--', '+=', '-=', '*=', '/=', '%=', '==', '!=', '<=', '>=', '&&', '||', '<<', '>>'].includes(two)) {
-        out.push({ type: 'op', value: two });
+        out.push({ type: 'op', value: two, line: curLine });
         i += 2;
         continue;
       }
       if ('+-*/%<>=!&|^~?:,;(){}[]'.includes(ch)) {
-        out.push({ type: 'op', value: ch });
+        out.push({ type: 'op', value: ch, line: curLine });
         i++;
         continue;
       }
-      return { error: 'Neznámý znak v C kódu: ' + ch };
+      return { error: 'Neznámý znak v C kódu (řádek ' + curLine + '): ' + ch, line: curLine };
     }
     return out;
   }
 
   const tokens = tokenizeRaw(src, true);
   if (tokens && tokens.error) {
-    return { ok: false, stdout: '', exitCode: 1, error: tokens.error };
+    return { ok: false, stdout: '', exitCode: 1, error: tokens.error, line: tokens.line || 1 };
   }
 
   let pos = 0;
@@ -25901,7 +26466,11 @@ function runCProgram(code, stdinText) {
   function eat(type, val) {
     if (!at(type, val)) {
       const t = peek(0);
-      throw new Error('Syntaktická chyba v C: očekáváno „' + (val || type) + '“, nalezeno „' + (t ? t.value : 'konec souboru') + '“');
+      const prev = pos > 0 ? tokens[pos - 1] : null;
+      const errLine = (val === ';' && prev && prev.line) ? prev.line : (t && t.line) || (prev && prev.line) || 1;
+      const err = new Error('Syntaktická chyba v C (řádek ' + errLine + '): očekáváno „' + (val || type) + '“, nalezeno „' + (t ? t.value : 'konec souboru') + '“');
+      err.line = errLine;
+      throw err;
     }
     return tokens[pos++];
   }
@@ -25953,7 +26522,8 @@ function runCProgram(code, stdinText) {
   }
 
   function parseStmt() {
-    if (at('op', ';')) { pos++; return { kind: 'Empty' }; }
+    const sLine = (peek(0) && peek(0).line) || 1;
+    if (at('op', ';')) { pos++; return { kind: 'Empty', line: sLine }; }
     if (at('op', '{')) return parseBlock();
     if (at('id', 'if')) {
       pos++;
@@ -25963,7 +26533,7 @@ function runCProgram(code, stdinText) {
       const cons = parseStmt();
       let alt = null;
       if (at('id', 'else')) { pos++; alt = parseStmt(); }
-      return { kind: 'If', test: test, cons: cons, alt: alt };
+      return { kind: 'If', test: test, cons: cons, alt: alt, line: sLine };
     }
     if (at('id', 'while')) {
       pos++;
@@ -25971,7 +26541,7 @@ function runCProgram(code, stdinText) {
       const test = parseExpr();
       eat('op', ')');
       const body = parseStmt();
-      return { kind: 'While', test: test, body: body };
+      return { kind: 'While', test: test, body: body, line: sLine };
     }
     if (at('id', 'do')) {
       pos++;
@@ -25981,7 +26551,7 @@ function runCProgram(code, stdinText) {
       const test = parseExpr();
       eat('op', ')');
       eat('op', ';');
-      return { kind: 'DoWhile', body: body, test: test };
+      return { kind: 'DoWhile', body: body, test: test, line: sLine };
     }
     if (at('id', 'for')) {
       pos++;
@@ -25999,7 +26569,7 @@ function runCProgram(code, stdinText) {
       if (!at('op', ')')) update = parseExpr();
       eat('op', ')');
       const body = parseStmt();
-      return { kind: 'For', init: init, test: test, update: update, body: body };
+      return { kind: 'For', init: init, test: test, update: update, body: body, line: sLine };
     }
     if (at('id', 'switch')) {
       pos++;
@@ -26027,26 +26597,27 @@ function runCProgram(code, stdinText) {
         }
       }
       eat('op', '}');
-      return { kind: 'Switch', disc: disc, clauses: clauses };
+      return { kind: 'Switch', disc: disc, clauses: clauses, line: sLine };
     }
-    if (at('id', 'break')) { pos++; eat('op', ';'); return { kind: 'Break' }; }
-    if (at('id', 'continue')) { pos++; eat('op', ';'); return { kind: 'Continue' }; }
+    if (at('id', 'break')) { pos++; eat('op', ';'); return { kind: 'Break', line: sLine }; }
+    if (at('id', 'continue')) { pos++; eat('op', ';'); return { kind: 'Continue', line: sLine }; }
     if (at('id', 'return')) {
       pos++;
       let arg = null;
       if (!at('op', ';')) arg = parseExpr();
       eat('op', ';');
-      return { kind: 'Return', arg: arg };
+      return { kind: 'Return', arg: arg, line: sLine };
     }
     if (isTypeStart(0)) {
       const ty = parseTypeName();
       const decl = parseDeclVars(ty);
+      decl.line = sLine;
       eat('op', ';');
       return decl;
     }
     const expr = parseExpr();
     eat('op', ';');
-    return { kind: 'ExprStmt', expr: expr };
+    return { kind: 'ExprStmt', expr: expr, line: sLine };
   }
 
   function parseBlock() {
@@ -26185,7 +26756,12 @@ function runCProgram(code, stdinText) {
   }
   function parsePrimary() {
     const t = peek(0);
-    if (!t) throw new Error('Neočekávaný konec C kódu');
+    if (!t) {
+      const prev = pos > 0 ? tokens[pos - 1] : null;
+      const err = new Error('Neočekávaný konec C kódu');
+      err.line = (prev && prev.line) || 1;
+      throw err;
+    }
     if (t.type === 'num') { pos++; return { kind: 'Num', value: t.value, isFloat: !!t.isFloat }; }
     if (t.type === 'str') { pos++; return { kind: 'Str', value: t.value }; }
     if (t.type === 'id') { pos++; return { kind: 'Id', name: t.value }; }
@@ -26195,11 +26771,14 @@ function runCProgram(code, stdinText) {
       eat('op', ')');
       return e;
     }
-    throw new Error('Neočekávaný token v C výrazu: „' + t.value + '“');
+    const err = new Error('Neočekávaný token v C výrazu (řádek ' + (t.line || 1) + '): „' + t.value + '“');
+    err.line = t.line || 1;
+    throw err;
   }
 
   const funcs = {};
   const globals = [];
+  let lastExecLine = 1;
   try {
     while (pos < tokens.length) {
       if (at('op', ';')) { pos++; continue; }
@@ -26246,11 +26825,14 @@ function runCProgram(code, stdinText) {
       }
     }
   } catch (parseErr) {
-    return { ok: false, stdout: '', exitCode: 1, error: parseErr.message || String(parseErr) };
+    return { ok: false, stdout: '', exitCode: 1, error: parseErr.message || String(parseErr), line: parseErr.line || 1 };
   }
 
   if (!funcs.main) {
-    return { ok: false, stdout: '', exitCode: 1, error: 'Chybí funkce main().' };
+    return { ok: false, stdout: '', exitCode: 1, error: 'Chybí funkce main().', line: 1 };
+  }
+  if (opts && opts.parseOnly) {
+    return { ok: true, stdout: '', exitCode: 0, error: '', line: null };
   }
 
   let stdout = '';
@@ -26647,6 +27229,7 @@ function runCProgram(code, stdinText) {
 
   function execStmt(stmt, scope) {
     if (!stmt || stmt.kind === 'Empty') return null;
+    if (stmt.line) lastExecLine = stmt.line;
     switch (stmt.kind) {
       case 'VarDecl':
         stmt.decls.forEach((d) => {
@@ -26775,25 +27358,25 @@ function runCProgram(code, stdinText) {
     globals.forEach((g) => execStmt(g, globalScope));
     const res = callUserFunc(funcs.main, []);
     const codeVal = res && typeof res.val === 'number' ? Math.trunc(res.val) : 0;
-    return { ok: true, stdout: stdout, exitCode: codeVal, error: '' };
+    return { ok: true, stdout: stdout, exitCode: codeVal, error: '', line: null };
   } catch (rtErr) {
     if (rtErr instanceof Signal && rtErr.kind === 'exit') {
-      return { ok: true, stdout: stdout, exitCode: rtErr.value, error: '' };
+      return { ok: true, stdout: stdout, exitCode: rtErr.value, error: '', line: null };
     }
-    return { ok: false, stdout: stdout, exitCode: 1, error: rtErr.message || String(rtErr) };
+    return { ok: false, stdout: stdout, exitCode: 1, error: rtErr.message || String(rtErr), line: rtErr.line || lastExecLine || 1 };
   }
 }
 
 /* ======================================================================
    Offline simulátor PHP + XHTML + CSS + JS a ukázkové SVG obrázky
    ====================================================================== */
-function makeSampleSvgDataUri(src, alt) {
+function makeSampleSvgString(src, alt) {
   const name = String(src || 'obrazek.svg').split('/').pop() || 'obrazek.svg';
   const label = (alt && alt.trim()) ? alt.trim().slice(0, 36) : name;
   let hue = 205;
   if (/2|b|graf|web/i.test(name)) hue = 160;
   if (/logo|icon/i.test(name)) hue = 32;
-  const svg =
+  return (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180">' +
     '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
     '<stop offset="0%" stop-color="hsl(' + hue + ',70%,92%)"/>' +
@@ -26805,8 +27388,11 @@ function makeSampleSvgDataUri(src, alt) {
     '<rect x="16" y="148" width="288" height="22" rx="5" fill="rgba(255,255,255,0.88)"/>' +
     '<text x="160" y="163" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">' +
     label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') +
-    '</text></svg>';
-  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    '</text></svg>'
+  );
+}
+function makeSampleSvgDataUri(src, alt) {
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(makeSampleSvgString(src, alt));
 }
 
 function renderPhpWebFile(files, targetName, opts) {
@@ -27001,16 +27587,16 @@ function renderPhpWebFile(files, targetName, opts) {
     const runId = String(opts.runId || '');
     const pageNames = Object.keys(fileMap).filter((k) => /\.(x?html?|php)$/i.test(k));
     const bridge =
-      '<script>(function(){var R=' + JSON.stringify(runId) + ';var P=' + JSON.stringify(pageNames) + ';' +
+      '<script data-prg-bridge="1">(function(){var R=' + JSON.stringify(runId) + ';var P=' + JSON.stringify(pageNames) + ';' +
       'function send(m){try{window.parent.postMessage(Object.assign({runId:R},m),"*");}catch(e){}}' +
       'function fmt(a){return Array.prototype.slice.call(a).map(function(x){try{return typeof x==="object"?JSON.stringify(x):String(x);}catch(e){return String(x);}}).join(" ");}' +
       'var ol=console.log,ow=console.warn,oe=console.error;' +
       'console.log=function(){send({type:"prg-console",level:"log",text:fmt(arguments)});if(ol)ol.apply(console,arguments);};' +
       'console.warn=function(){send({type:"prg-console",level:"warn",text:fmt(arguments)});if(ow)ow.apply(console,arguments);};' +
       'console.error=function(){send({type:"prg-console",level:"error",text:fmt(arguments)});if(oe)oe.apply(console,arguments);};' +
-      'window.addEventListener("error",function(ev){send({type:"prg-console",level:"error",text:(ev.message||"Chyba JS")+(ev.lineno?" (ř. "+ev.lineno+")":"")});});' +
+      'window.addEventListener("error",function(ev){ev.preventDefault();send({type:"prg-console",level:"error",text:(ev.message||"Chyba JS")+(ev.lineno?" (ř. "+ev.lineno+")":"")});});' +
       'document.addEventListener("click",function(ev){var a=ev.target&&ev.target.closest?ev.target.closest("a[href]"):null;if(!a)return;var href=a.getAttribute("href")||"";if(href.charAt(0)==="#")return;var clean=href.replace(/^\\.\\//,"").split(/[?#]/)[0];if(P.indexOf(clean)!==-1||/\\.(x?html?|php)$/i.test(clean)){ev.preventDefault();send({type:"prg-nav",page:clean});}});' +
-      '})();<\/script>';
+      '})();<' + '/script>';
     if (/<\/head>/i.test(outHtml)) outHtml = outHtml.replace(/<\/head>/i, bridge + '</head>');
     else if (/<body\b[^>]*>/i.test(outHtml)) outHtml = outHtml.replace(/<body\b[^>]*>/i, (m) => m + bridge);
     else outHtml = bridge + outHtml;
@@ -27335,86 +27921,1289 @@ async function gradePrgProject(q, state) {
 }
 
 /* ======================================================================
-   Vestavěný editor kódu, živý runner a kontrola zadání (PRG IDE)
+   Zvýraznění syntaxe, živá diagnostika, chytré psaní a PRG IDE / #/editor
    ====================================================================== */
-function renderPrgIde(q, opts) {
-  if (!q || !q.ide || !Array.isArray(q.ide.soubory) || !q.ide.soubory.length) return null;
-  const ide = q.ide;
-  const soubory = ide.soubory;
-  const engine = ide.engine || 'c';
+function inferFileLang(filename) {
+  const fn = String(filename || '').toLowerCase();
+  if (/\.(c|h)$/.test(fn)) return 'c';
+  if (/\.m?js$/.test(fn)) return 'js';
+  if (/\.css$/.test(fn)) return 'css';
+  if (/\.php$/.test(fn)) return 'php';
+  if (/\.xhtml$/.test(fn)) return 'xhtml';
+  if (/\.html?$/.test(fn)) return 'html';
+  return 'txt';
+}
 
-  const codeRoot = subjStore().code || (subjStore().code = {});
-  let st = codeRoot[q.id];
-  if (!st || !st.files) {
-    const initFiles = {};
-    soubory.forEach((f) => {
-      initFiles[f.nazev] = f.kostra != null ? f.kostra : (f.prazdny || '');
-    });
-    st = codeRoot[q.id] = {
-      mode: 'skeleton',
-      activeFile: soubory[0].nazev,
-      stdin: ide.defaultStdin || '',
-      files: initFiles
-    };
-    saveSoon();
-  } else {
-    soubory.forEach((f) => {
-      if (st.files[f.nazev] == null) st.files[f.nazev] = f.kostra != null ? f.kostra : (f.prazdny || '');
-    });
-    if (!st.activeFile || !soubory.some((f) => f.nazev === st.activeFile)) {
-      st.activeFile = soubory[0].nazev;
+function validateSandboxFilename(name, existingNames) {
+  const clean = String(name || '').trim();
+  if (!clean) return 'Zadejte název souboru.';
+  if (clean.includes('/') || clean.includes('\\') || clean.includes('..')) {
+    return 'Název nesmí obsahovat lomítka ani „..“.';
+  }
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,47}\.(?:c|h|js|html?|xhtml|css|php|svg|txt)$/i.test(clean)) {
+    return 'Použijte bezpečný název s příponou .c, .h, .js, .html, .xhtml, .css, .php, .svg nebo .txt.';
+  }
+  const low = clean.toLowerCase();
+  if (Array.isArray(existingNames) && existingNames.some((n) => String(n).toLowerCase() === low)) {
+    return 'Soubor s tímto názvem už v projektu existuje.';
+  }
+  return '';
+}
+
+function starterContentForNewFile(filename) {
+  const lang = inferFileLang(filename);
+  if (lang === 'c') return '/* ' + filename + ' */\n#include <stdio.h>\n\n';
+  if (lang === 'js') return '// ' + filename + '\n\'use strict\';\n\n';
+  if (lang === 'css') return '/* ' + filename + ' */\n';
+  if (lang === 'php') {
+    return '<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN"\n  "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">\n<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="cs" lang="cs">\n<head>\n  <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />\n  <title>' + filename + '</title>\n</head>\n<body>\n  <?php echo "<p>Nová PHP stránka</p>"; ?>\n</body>\n</html>\n';
+  }
+  if (lang === 'xhtml' || lang === 'html') {
+    return '<!doctype html>\n<html lang="cs">\n<head>\n  <meta charset="utf-8">\n  <title>' + filename + '</title>\n</head>\n<body>\n  <h1>' + filename + '</h1>\n</body>\n</html>\n';
+  }
+  return '';
+}
+
+function escHtmlStr(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function tokWrap(cls, text) {
+  if (!text) return '';
+  const safe = escHtmlStr(text);
+  return cls ? '<span class="' + cls + '">' + safe + '</span>' : safe;
+}
+
+const HL_C_KW = new Set(['if', 'else', 'switch', 'case', 'default', 'break', 'continue', 'for', 'while', 'do', 'return', 'sizeof', 'struct', 'typedef', 'enum', 'union', 'goto']);
+const HL_C_TYPES = new Set(['void', 'int', 'float', 'double', 'char', 'long', 'short', 'unsigned', 'signed', 'const', 'static', 'volatile', 'extern', 'inline', 'bool', '_Bool', 'size_t']);
+const HL_C_BUILTINS = new Set(['printf', 'scanf', 'getchar', 'putchar', 'puts', 'fgets', 'sqrt', 'pow', 'fabs', 'abs', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'atan2', 'ceil', 'floor', 'round', 'log', 'log10', 'exp', 'M_PI', 'M_E', 'EOF', 'NULL', 'stdin', 'stdout', 'true', 'false']);
+
+const HL_JS_KW = new Set(['if', 'else', 'for', 'while', 'do', 'switch', 'case', 'default', 'break', 'continue', 'return', 'function', 'const', 'let', 'var', 'new', 'try', 'catch', 'finally', 'throw', 'typeof', 'instanceof', 'in', 'of', 'class', 'extends', 'import', 'export', 'true', 'false', 'null', 'undefined', 'this', 'async', 'await', 'void', 'delete']);
+const HL_JS_TYPES = new Set(['document', 'window', 'console', 'Math', 'Number', 'String', 'Boolean', 'Array', 'Object', 'JSON', 'Date', 'RegExp', 'Error', 'Promise', 'isNaN', 'isFinite', 'parseInt', 'parseFloat', 'alert', 'confirm', 'setTimeout', 'setInterval']);
+
+const HL_PHP_KW = new Set(['include', 'include_once', 'require', 'require_once', 'echo', 'print', 'if', 'else', 'elseif', 'while', 'for', 'foreach', 'as', 'switch', 'case', 'default', 'break', 'continue', 'return', 'function', 'class', 'new', 'true', 'false', 'null', 'array', 'isset', 'empty', 'unset', 'public', 'private', 'protected']);
+const HL_PHP_TYPES = new Set(['date', 'basename', 'htmlspecialchars', 'strlen', 'count', 'trim', 'explode', 'implode', 'sprintf', 'str_replace', 'int', 'float', 'string', 'bool']);
+
+const HL_CSS_VAL_KW = new Set(['auto', 'none', 'block', 'flex', 'inline-block', 'inline', 'inline-flex', 'grid', 'table', 'solid', 'dashed', 'dotted', 'bold', 'italic', 'normal', 'center', 'left', 'right', 'inherit', 'initial', 'transparent', 'nowrap', 'wrap', 'pointer', 'hidden', 'visible', 'border-box', 'content-box', 'sans-serif', 'serif', 'monospace', 'relative', 'absolute', 'fixed', 'sticky', 'stretch']);
+
+function highlightC(src) {
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  let lineStart = true;
+  while (i < n) {
+    const ch = src[i];
+    if (ch === '\n') { out += '\n'; i++; lineStart = true; continue; }
+    if (ch === ' ' || ch === '\t') {
+      let j = i;
+      while (j < n && (src[j] === ' ' || src[j] === '\t')) j++;
+      out += escHtmlStr(src.slice(i, j));
+      i = j;
+      continue;
     }
-    if (st.stdin == null) st.stdin = ide.defaultStdin || '';
+    if (ch === '/' && src[i + 1] === '/') {
+      let j = i;
+      while (j < n && src[j] !== '\n') j++;
+      out += tokWrap('tok-com', src.slice(i, j));
+      i = j;
+      lineStart = false;
+      continue;
+    }
+    if (ch === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2);
+      const j = end === -1 ? n : end + 2;
+      out += tokWrap('tok-com', src.slice(i, j));
+      i = j;
+      lineStart = false;
+      continue;
+    }
+    if (lineStart && ch === '#') {
+      let j = i + 1;
+      while (j < n && (src[j] === ' ' || src[j] === '\t')) j++;
+      while (j < n && /[A-Za-z0-9_]/.test(src[j])) j++;
+      out += tokWrap('tok-meta', src.slice(i, j));
+      i = j;
+      lineStart = false;
+      const wsStart = i;
+      while (i < n && (src[i] === ' ' || src[i] === '\t')) i++;
+      if (i > wsStart) out += escHtmlStr(src.slice(wsStart, i));
+      if (src[i] === '<') {
+        const gt = src.indexOf('>', i + 1);
+        const nl = src.indexOf('\n', i + 1);
+        if (gt !== -1 && (nl === -1 || gt < nl)) {
+          out += tokWrap('tok-str', src.slice(i, gt + 1));
+          i = gt + 1;
+        }
+      }
+      continue;
+    }
+    lineStart = false;
+    if (ch === '"' || ch === '\'') {
+      let j = i + 1;
+      while (j < n && src[j] !== ch && src[j] !== '\n') {
+        if (src[j] === '\\' && j + 1 < n) j += 2;
+        else j++;
+      }
+      if (j < n && src[j] === ch) j++;
+      out += tokWrap('tok-str', src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if ((ch >= '0' && ch <= '9') || (ch === '.' && src[i + 1] >= '0' && src[i + 1] <= '9')) {
+      const rest = src.slice(i);
+      const m = /^(?:0[xX][0-9a-fA-F]+[uUlL]*|(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?[fFlLuU]*)/.exec(rest);
+      if (m) {
+        out += tokWrap('tok-num', m[0]);
+        i += m[0].length;
+        continue;
+      }
+    }
+    if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch === '_') {
+      let j = i;
+      while (j < n && /[A-Za-z0-9_]/.test(src[j])) j++;
+      const word = src.slice(i, j);
+      const cls = HL_C_KW.has(word) ? 'tok-kw' : HL_C_TYPES.has(word) ? 'tok-type' : HL_C_BUILTINS.has(word) ? 'tok-attr' : '';
+      out += tokWrap(cls, word);
+      i = j;
+      continue;
+    }
+    if ('+-*/%<>=!&|^~?:,;(){}[]'.includes(ch)) {
+      out += tokWrap('tok-pun', ch);
+      i++;
+      continue;
+    }
+    out += escHtmlStr(ch);
+    i++;
+  }
+  return out;
+}
+
+function highlightJS(src) {
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  let prevTok = '';
+  let afterDot = false;
+  while (i < n) {
+    const ch = src[i];
+    if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') {
+      let j = i;
+      while (j < n && (src[j] === ' ' || src[j] === '\t' || src[j] === '\r' || src[j] === '\n')) j++;
+      out += escHtmlStr(src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (ch === '/' && src[i + 1] === '/') {
+      let j = i;
+      while (j < n && src[j] !== '\n') j++;
+      out += tokWrap('tok-com', src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (ch === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2);
+      const j = end === -1 ? n : end + 2;
+      out += tokWrap('tok-com', src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (ch === '/' && (!prevTok || '=([,:!&|?;{}return'.includes(prevTok))) {
+      let j = i + 1;
+      let inClass = false;
+      let closed = false;
+      while (j < n && src[j] !== '\n') {
+        if (src[j] === '\\' && j + 1 < n) { j += 2; continue; }
+        if (src[j] === '[') inClass = true;
+        else if (src[j] === ']' && inClass) inClass = false;
+        else if (src[j] === '/' && !inClass) { j++; closed = true; break; }
+        j++;
+      }
+      if (closed) {
+        while (j < n && /[a-z]/i.test(src[j])) j++;
+        out += tokWrap('tok-str', src.slice(i, j));
+        i = j;
+        prevTok = 'r';
+        afterDot = false;
+        continue;
+      }
+    }
+    if (ch === '"' || ch === '\'' || ch === '`') {
+      let j = i + 1;
+      while (j < n && src[j] !== ch) {
+        if (src[j] === '\n' && ch !== '`') break;
+        if (src[j] === '\\' && j + 1 < n) j += 2;
+        else j++;
+      }
+      if (j < n && src[j] === ch) j++;
+      out += tokWrap('tok-str', src.slice(i, j));
+      i = j;
+      prevTok = 's';
+      afterDot = false;
+      continue;
+    }
+    if ((ch >= '0' && ch <= '9') || (ch === '.' && src[i + 1] >= '0' && src[i + 1] <= '9')) {
+      const rest = src.slice(i);
+      const m = /^(?:0[xX][0-9a-fA-F]+|(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?)/.exec(rest);
+      if (m) {
+        out += tokWrap('tok-num', m[0]);
+        i += m[0].length;
+        prevTok = '0';
+        afterDot = false;
+        continue;
+      }
+    }
+    if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch === '_' || ch === '$') {
+      let j = i;
+      while (j < n && /[A-Za-z0-9_$]/.test(src[j])) j++;
+      const word = src.slice(i, j);
+      let cls = '';
+      if (afterDot) cls = 'tok-attr';
+      else if (HL_JS_KW.has(word)) cls = 'tok-kw';
+      else if (HL_JS_TYPES.has(word)) cls = 'tok-type';
+      out += tokWrap(cls, word);
+      i = j;
+      prevTok = word === 'return' || word === 'case' ? 'return' : 'x';
+      afterDot = false;
+      continue;
+    }
+    afterDot = ch === '.';
+    if ('+-*/%<>=!&|^~?:,;(){}[]'.includes(ch)) {
+      out += tokWrap('tok-pun', ch);
+      prevTok = ch;
+      i++;
+      continue;
+    }
+    out += escHtmlStr(ch);
+    prevTok = ch;
+    i++;
+  }
+  return out;
+}
+
+function highlightCSS(src) {
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  let braceDepth = 0;
+  let expectProp = true;
+  while (i < n) {
+    const ch = src[i];
+    if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') {
+      let j = i;
+      while (j < n && (src[j] === ' ' || src[j] === '\t' || src[j] === '\r' || src[j] === '\n')) j++;
+      out += escHtmlStr(src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (ch === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2);
+      const j = end === -1 ? n : end + 2;
+      out += tokWrap('tok-com', src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (ch === '"' || ch === '\'') {
+      let j = i + 1;
+      while (j < n && src[j] !== ch && src[j] !== '\n') {
+        if (src[j] === '\\' && j + 1 < n) j += 2;
+        else j++;
+      }
+      if (j < n && src[j] === ch) j++;
+      out += tokWrap('tok-str', src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (ch === '@') {
+      let j = i + 1;
+      while (j < n && /[A-Za-z0-9_-]/.test(src[j])) j++;
+      out += tokWrap('tok-meta', src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (ch === '!' && /^!important\b/i.test(src.slice(i))) {
+      out += tokWrap('tok-meta', src.slice(i, i + 10));
+      i += 10;
+      continue;
+    }
+    if (ch === '{') { braceDepth++; expectProp = true; out += tokWrap('tok-pun', '{'); i++; continue; }
+    if (ch === '}') { braceDepth = Math.max(0, braceDepth - 1); expectProp = true; out += tokWrap('tok-pun', '}'); i++; continue; }
+    if (ch === ':') {
+      if (braceDepth > 0 && expectProp) {
+        expectProp = false;
+        out += tokWrap('tok-pun', ':');
+        i++;
+      } else {
+        let j = i + 1;
+        while (j < n && /[A-Za-z0-9_-]/.test(src[j])) j++;
+        out += j > i + 1 ? tokWrap('tok-kw', src.slice(i, j)) : tokWrap('tok-pun', ':');
+        i = j;
+      }
+      continue;
+    }
+    if (ch === ';') { expectProp = true; out += tokWrap('tok-pun', ';'); i++; continue; }
+    if (ch === '#' && braceDepth > 0) {
+      const hm = /^#[0-9a-fA-F]{3,8}/.exec(src.slice(i));
+      if (hm) { out += tokWrap('tok-num', hm[0]); i += hm[0].length; continue; }
+    }
+    if (braceDepth === 0 && (ch === '#' || ch === '.')) {
+      let j = i + 1;
+      while (j < n && /[A-Za-z0-9_-]/.test(src[j])) j++;
+      out += tokWrap('tok-attr', src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if ((ch >= '0' && ch <= '9') || (ch === '-' && src[i + 1] >= '0' && src[i + 1] <= '9') || (ch === '.' && src[i + 1] >= '0' && src[i + 1] <= '9')) {
+      const nm = /^-?(?:\d+\.\d*|\.\d+|\d+)(?:%|px|em|rem|vh|vw|s|ms|deg|fr|pt|cm)?/i.exec(src.slice(i));
+      if (nm) {
+        out += tokWrap('tok-num', nm[0]);
+        i += nm[0].length;
+        continue;
+      }
+    }
+    if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch === '-' || ch === '_') {
+      let j = i;
+      while (j < n && /[A-Za-z0-9_-]/.test(src[j])) j++;
+      const word = src.slice(i, j);
+      let cls = '';
+      if (braceDepth === 0) cls = 'tok-tag';
+      else if (expectProp) cls = 'tok-attr';
+      else if (HL_CSS_VAL_KW.has(word.toLowerCase())) cls = 'tok-kw';
+      else cls = 'tok-type';
+      out += tokWrap(cls, word);
+      i = j;
+      continue;
+    }
+    if (',()>+~*'.includes(ch)) {
+      out += tokWrap('tok-pun', ch);
+      i++;
+      continue;
+    }
+    out += escHtmlStr(ch);
+    i++;
+  }
+  return out;
+}
+
+function highlightPHPCode(src) {
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    const ch = src[i];
+    if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') {
+      let j = i;
+      while (j < n && (src[j] === ' ' || src[j] === '\t' || src[j] === '\r' || src[j] === '\n')) j++;
+      out += escHtmlStr(src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if ((ch === '/' && src[i + 1] === '/') || ch === '#') {
+      let j = i;
+      while (j < n && src[j] !== '\n') j++;
+      out += tokWrap('tok-com', src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (ch === '/' && src[i + 1] === '*') {
+      const end = src.indexOf('*/', i + 2);
+      const j = end === -1 ? n : end + 2;
+      out += tokWrap('tok-com', src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (ch === '"' || ch === '\'') {
+      let j = i + 1;
+      while (j < n && src[j] !== ch) {
+        if (src[j] === '\\' && j + 1 < n) j += 2;
+        else j++;
+      }
+      if (j < n && src[j] === ch) j++;
+      out += tokWrap('tok-str', src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (ch === '$') {
+      let j = i + 1;
+      while (j < n && /[A-Za-z0-9_]/.test(src[j])) j++;
+      out += tokWrap('tok-attr', src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (ch >= '0' && ch <= '9') {
+      const m = /^(?:\d+\.\d*|\d+)/.exec(src.slice(i));
+      if (m) { out += tokWrap('tok-num', m[0]); i += m[0].length; continue; }
+    }
+    if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch === '_') {
+      let j = i;
+      while (j < n && /[A-Za-z0-9_]/.test(src[j])) j++;
+      const word = src.slice(i, j);
+      const low = word.toLowerCase();
+      const cls = HL_PHP_KW.has(low) ? 'tok-kw' : HL_PHP_TYPES.has(low) ? 'tok-type' : '';
+      out += tokWrap(cls, word);
+      i = j;
+      continue;
+    }
+    if ('+-*/%<>=!&|^~?:.,;(){}[]'.includes(ch)) {
+      out += tokWrap('tok-pun', ch);
+      i++;
+      continue;
+    }
+    out += escHtmlStr(ch);
+    i++;
+  }
+  return out;
+}
+
+function highlightHTML(src) {
+  let out = '';
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    if (src.slice(i, i + 5).toLowerCase() === '\x3c?php' || src.slice(i, i + 3) === '\x3c?=') {
+      const openLen = src.slice(i, i + 3) === '\x3c?=' ? 3 : 5;
+      out += tokWrap('tok-meta', src.slice(i, i + openLen));
+      i += openLen;
+      const closeIdx = src.indexOf('?>', i);
+      if (closeIdx === -1) {
+        out += highlightPHPCode(src.slice(i));
+        i = n;
+      } else {
+        out += highlightPHPCode(src.slice(i, closeIdx)) + tokWrap('tok-meta', '?>');
+        i = closeIdx + 2;
+      }
+      continue;
+    }
+    if (src.slice(i, i + 4) === '\x3c!--') {
+      const end = src.indexOf('--\x3e', i + 4);
+      const j = end === -1 ? n : end + 3;
+      out += tokWrap('tok-com', src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (src.slice(i, i + 9) === '\x3c![CDATA[') {
+      const end = src.indexOf(']]\x3e', i + 9);
+      if (end === -1) {
+        out += tokWrap('tok-meta', '\x3c![CDATA[') + escHtmlStr(src.slice(i + 9));
+        i = n;
+      } else {
+        out += tokWrap('tok-meta', '\x3c![CDATA[') + escHtmlStr(src.slice(i + 9, end)) + tokWrap('tok-meta', ']]\x3e');
+        i = end + 3;
+      }
+      continue;
+    }
+    if (src.slice(i, i + 2) === '<!' && /[A-Za-z]/.test(src[i + 2] || '')) {
+      const end = src.indexOf('>', i + 2);
+      const j = end === -1 ? n : end + 1;
+      out += tokWrap('tok-meta', src.slice(i, j));
+      i = j;
+      continue;
+    }
+    if (src[i] === '<' && (src[i + 1] === '/' || /[A-Za-z]/.test(src[i + 1] || ''))) {
+      const isClosing = src[i + 1] === '/';
+      out += tokWrap('tok-pun', isClosing ? '</' : '<');
+      i += isClosing ? 2 : 1;
+      let tj = i;
+      while (tj < n && /[A-Za-z0-9_:-]/.test(src[tj])) tj++;
+      const tagName = src.slice(i, tj);
+      const tagLow = tagName.toLowerCase();
+      out += tokWrap('tok-tag', tagName);
+      i = tj;
+      let selfClosed = false;
+      while (i < n) {
+        if (src.slice(i, i + 5).toLowerCase() === '\x3c?php' || src.slice(i, i + 3) === '\x3c?=') {
+          const openLen = src.slice(i, i + 3) === '\x3c?=' ? 3 : 5;
+          out += tokWrap('tok-meta', src.slice(i, i + openLen));
+          i += openLen;
+          const ci = src.indexOf('?>', i);
+          if (ci === -1) { out += highlightPHPCode(src.slice(i)); i = n; break; }
+          out += highlightPHPCode(src.slice(i, ci)) + tokWrap('tok-meta', '?>');
+          i = ci + 2;
+          continue;
+        }
+        const c = src[i];
+        if (c === '/' && src[i + 1] === '>') {
+          selfClosed = true;
+          out += tokWrap('tok-pun', '/>');
+          i += 2;
+          break;
+        }
+        if (c === '>') {
+          out += tokWrap('tok-pun', '>');
+          i++;
+          break;
+        }
+        if (c === '"' || c === '\'') {
+          let j = i + 1;
+          while (j < n && src[j] !== c) j++;
+          if (j < n && src[j] === c) j++;
+          out += tokWrap('tok-str', src.slice(i, j));
+          i = j;
+          continue;
+        }
+        if (c === '=') {
+          out += tokWrap('tok-pun', '=');
+          i++;
+          continue;
+        }
+        if (/[A-Za-z_:-]/.test(c)) {
+          let j = i;
+          while (j < n && /[A-Za-z0-9_:-]/.test(src[j])) j++;
+          out += tokWrap('tok-attr', src.slice(i, j));
+          i = j;
+          continue;
+        }
+        out += escHtmlStr(c);
+        i++;
+      }
+      if (!isClosing && !selfClosed && (tagLow === 'style' || tagLow === 'script')) {
+        const endMarker = tagLow === 'style' ? '\x3c/style' : '\x3c/script';
+        const closeTagPos = src.toLowerCase().indexOf(endMarker, i);
+        const bodyEnd = closeTagPos === -1 ? n : closeTagPos;
+        const innerBody = src.slice(i, bodyEnd);
+        out += tagLow === 'style' ? highlightCSS(innerBody) : highlightJS(innerBody);
+        i = bodyEnd;
+      }
+      continue;
+    }
+    if (src[i] === '&') {
+      const em = /^&(?:[A-Za-z][A-Za-z0-9]*|#\d+|#x[0-9a-fA-F]+);/.exec(src.slice(i));
+      if (em) {
+        out += tokWrap('tok-meta', em[0]);
+        i += em[0].length;
+        continue;
+      }
+    }
+    let j = i + 1;
+    while (j < n && src[j] !== '<' && src[j] !== '&') j++;
+    out += escHtmlStr(src.slice(i, j));
+    i = j;
+  }
+  return out;
+}
+
+function highlightCode(code, lang) {
+  const norm = String(code == null ? '' : code).replace(/\r\n?/g, '\n');
+  const l = String(lang || '').toLowerCase();
+  let html = '';
+  if (l === 'c' || l === 'h') html = highlightC(norm);
+  else if (l === 'js' || l === 'javascript') html = highlightJS(norm);
+  else if (l === 'css') html = highlightCSS(norm);
+  else if (l === 'html' || l === 'xhtml' || l === 'php') html = highlightHTML(norm);
+  else html = escHtmlStr(norm);
+  if (norm.endsWith('\n')) html += ' ';
+  return html;
+}
+
+/* ======================================================================
+   Živá diagnostika chyb s čísly řádků (runLiveDiagnostics)
+   ====================================================================== */
+function runLiveDiagnostics(lang, code, runnerRes) {
+  const src = String(code == null ? '' : code).replace(/\r\n?/g, '\n');
+  const l = String(lang || '').toLowerCase();
+
+  function scanBalance(text, opt) {
+    const stack = [];
+    const n = text.length;
+    let i = 0;
+    let line = 1;
+    let lineStart = true;
+    let prevTok = '';
+    const lineOff = (opt && opt.lineOffset) || 0;
+    const pairs = { '(': ')', '{': '}', '[': ']' };
+    const closers = { ')': '(', '}': '{', ']': '[' };
+
+    while (i < n) {
+      const ch = text[i];
+      if (ch === '\n') { line++; i++; lineStart = true; continue; }
+      if (ch === ' ' || ch === '\t' || ch === '\r') { i++; continue; }
+
+      if (opt.hashDirective && lineStart && ch === '#') {
+        while (i < n && text[i] !== '\n') {
+          if (text[i] === '\\' && text[i + 1] === '\n') { i += 2; line++; continue; }
+          if (opt.blockComments && text[i] === '/' && text[i + 1] === '*') {
+            const cLine = line + lineOff;
+            i += 2;
+            while (i < n && !(text[i] === '*' && text[i + 1] === '/')) {
+              if (text[i] === '\n') line++;
+              i++;
+            }
+            if (i >= n) return { ok: false, line: cLine, msg: 'Neuzavřený blokový komentář /* ... */' };
+            i += 2;
+            continue;
+          }
+          i++;
+        }
+        continue;
+      }
+      lineStart = false;
+
+      if (opt.lineComments && ((ch === '/' && text[i + 1] === '/') || (opt.hashComments && ch === '#'))) {
+        while (i < n && text[i] !== '\n') i++;
+        continue;
+      }
+      if (opt.blockComments && ch === '/' && text[i + 1] === '*') {
+        const cLine = line + lineOff;
+        i += 2;
+        while (i < n && !(text[i] === '*' && text[i + 1] === '/')) {
+          if (text[i] === '\n') line++;
+          i++;
+        }
+        if (i >= n) return { ok: false, line: cLine, msg: 'Neuzavřený blokový komentář /* ... */' };
+        i += 2;
+        continue;
+      }
+      if (opt.regex && ch === '/' && (!prevTok || '=([,:!&|?;{}return'.includes(prevTok))) {
+        let j = i + 1;
+        let inCls = false;
+        let closed = false;
+        while (j < n && text[j] !== '\n') {
+          if (text[j] === '\\' && j + 1 < n) { j += 2; continue; }
+          if (text[j] === '[') inCls = true;
+          else if (text[j] === ']' && inCls) inCls = false;
+          else if (text[j] === '/' && !inCls) { j++; closed = true; break; }
+          j++;
+        }
+        if (closed) {
+          i = j;
+          while (i < n && /[a-z]/i.test(text[i])) i++;
+          prevTok = 'r';
+          continue;
+        }
+      }
+      if (ch === '"' || ch === '\'' || (opt.backtick && ch === '`')) {
+        const qLine = line + lineOff;
+        const quote = ch;
+        i++;
+        let closed = false;
+        while (i < n) {
+          if (text[i] === '\n') {
+            if (quote !== '`') break;
+            line++;
+            i++;
+            continue;
+          }
+          if (text[i] === '\\' && i + 1 < n) {
+            if (text[i + 1] === '\n') line++;
+            i += 2;
+            continue;
+          }
+          if (text[i] === quote) { closed = true; i++; break; }
+          i++;
+        }
+        if (!closed) return { ok: false, line: qLine, msg: 'Neuzavřený řetězec (' + quote + ')' };
+        prevTok = 's';
+        continue;
+      }
+      if (pairs[ch]) {
+        stack.push({ ch: ch, line: line + lineOff });
+        prevTok = ch;
+        i++;
+        continue;
+      }
+      if (closers[ch]) {
+        const top = stack.pop();
+        if (!top || top.ch !== closers[ch]) {
+          return { ok: false, line: line + lineOff, msg: 'Neočekávaná závorka „' + ch + '“' };
+        }
+        prevTok = ch;
+        i++;
+        continue;
+      }
+      if (/[A-Za-z0-9_$]/.test(ch)) {
+        let j = i;
+        while (j < n && /[A-Za-z0-9_$]/.test(text[j])) j++;
+        const w = text.slice(i, j);
+        prevTok = (w === 'return' || w === 'case') ? 'return' : 'x';
+        i = j;
+        continue;
+      }
+      prevTok = ch;
+      i++;
+    }
+    if (stack.length) {
+      const top = stack[stack.length - 1];
+      return { ok: false, line: top.line, msg: 'Neuzavřená závorka „' + top.ch + '“ (očekáváno „' + pairs[top.ch] + '“)' };
+    }
+    return { ok: true, line: null, msg: 'Bez syntaktických chyb' };
+  }
+
+  function diagJS(jsText, lineOff, res) {
+    const bal = scanBalance(jsText, {
+      lineComments: true, blockComments: true, singleQuote: true, doubleQuote: true, backtick: true, regex: true, lineOffset: lineOff
+    });
+    if (!bal.ok) return bal;
+    try {
+      new Function(jsText);
+    } catch (synErr) {
+      let errLine = null;
+      if (typeof synErr.lineNumber === 'number' && synErr.lineNumber > 0) {
+        errLine = Math.max(1, synErr.lineNumber - 2) + lineOff;
+      } else if (synErr.stack) {
+        const sm = /<anonymous>:(\d+)/.exec(String(synErr.stack));
+        if (sm) errLine = Math.max(1, Number(sm[1]) - 2) + lineOff;
+      }
+      if (errLine == null) {
+        const lines = jsText.split('\n');
+        if (lines.length <= 250) {
+          for (let li = 0; li < lines.length; li++) {
+            const probe = lines.map((ln, idx) => (idx === li ? '' : ln)).join('\n');
+            try {
+              new Function(probe);
+              errLine = li + 1 + lineOff;
+              break;
+            } catch (e2) { /* continue */ }
+          }
+        }
+      }
+      return { ok: false, line: errLine || (1 + lineOff), msg: 'Chyba JS: ' + (synErr.message || String(synErr)) };
+    }
+    if (res && res.jsError) {
+      return { ok: false, line: res.jsErrorLine || null, msg: 'Chyba běhu JS: ' + res.jsError };
+    }
+    return { ok: true, line: null, msg: 'Bez syntaktických chyb' };
+  }
+
+  function diagCSS(cssText, lineOff) {
+    return scanBalance(cssText, {
+      lineComments: false, blockComments: true, singleQuote: true, doubleQuote: true, backtick: false, regex: false, lineOffset: lineOff
+    });
+  }
+
+  const HTML_VOIDS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+  function diagHTML(htmlText, strictXhtml) {
+    const stack = [];
+    const n = htmlText.length;
+    let i = 0;
+    let line = 1;
+    function countLinesTo(endIdx) {
+      let cur = line;
+      for (let k = i; k < endIdx; k++) if (htmlText[k] === '\n') cur++;
+      return cur;
+    }
+    while (i < n) {
+      if (htmlText[i] === '\n') { line++; i++; continue; }
+      if (htmlText.slice(i, i + 4) === '\x3c!--') {
+        const end = htmlText.indexOf('--\x3e', i + 4);
+        if (end === -1) return { ok: false, line: line, msg: 'Neuzavřený HTML komentář' };
+        line = countLinesTo(end + 3);
+        i = end + 3;
+        continue;
+      }
+      if (htmlText.slice(i, i + 9) === '\x3c![CDATA[') {
+        const end = htmlText.indexOf(']]\x3e', i + 9);
+        if (end === -1) return { ok: false, line: line, msg: 'Neuzavřená sekce CDATA' };
+        line = countLinesTo(end + 3);
+        i = end + 3;
+        continue;
+      }
+      if (htmlText.slice(i, i + 2) === '<!') {
+        const end = htmlText.indexOf('>', i + 2);
+        if (end === -1) return { ok: false, line: line, msg: 'Neuzavřená deklarace <!DOCTYPE>' };
+        line = countLinesTo(end + 1);
+        i = end + 1;
+        continue;
+      }
+      if (htmlText[i] === '<' && (htmlText[i + 1] === '/' || /[A-Za-z]/.test(htmlText[i + 1] || ''))) {
+        const tagLine = line;
+        const isClosing = htmlText[i + 1] === '/';
+        let j = i + (isClosing ? 2 : 1);
+        let nameEnd = j;
+        while (nameEnd < n && /[A-Za-z0-9_:-]/.test(htmlText[nameEnd])) nameEnd++;
+        const tagName = htmlText.slice(j, nameEnd);
+        const tagLow = tagName.toLowerCase();
+        j = nameEnd;
+        let q = null;
+        let closedTag = false;
+        let selfClosed = false;
+        while (j < n) {
+          const ch = htmlText[j];
+          if (ch === '\n') line++;
+          if (q) {
+            if (ch === q) q = null;
+            j++;
+            continue;
+          }
+          if (ch === '"' || ch === '\'') { q = ch; j++; continue; }
+          if (ch === '/' && htmlText[j + 1] === '>') { selfClosed = true; closedTag = true; j += 2; break; }
+          if (ch === '>') { closedTag = true; j++; break; }
+          j++;
+        }
+        if (!closedTag) return { ok: false, line: tagLine, msg: 'Neuzavřená značka <' + tagName + ' (chybí >)' };
+        i = j;
+
+        if (!isClosing && !selfClosed && (tagLow === 'style' || tagLow === 'script')) {
+          const endMarker = tagLow === 'style' ? '\x3c/style' : '\x3c/script';
+          const closeIdx = htmlText.toLowerCase().indexOf(endMarker, i);
+          if (closeIdx === -1) return { ok: false, line: tagLine, msg: 'Neuzavřený tag <' + tagName + '>' };
+          const inner = htmlText.slice(i, closeIdx);
+          if (tagLow === 'style') {
+            const cr = diagCSS(inner, line - 1);
+            if (!cr.ok) return cr;
+          } else {
+            const cleanedJs = inner
+              .replace(/\/\/\s*\x3c!\[CDATA\[/g, '')
+              .replace(/\x3c!\[CDATA\[/g, '')
+              .replace(/\/\/\s*\]\]>/g, '')
+              .replace(/\]\]>/g, '');
+            const jr = diagJS(cleanedJs, line - 1, null);
+            if (!jr.ok) return jr;
+          }
+          line = countLinesTo(closeIdx);
+          const closeGt = htmlText.indexOf('>', closeIdx);
+          if (closeGt === -1) return { ok: false, line: line, msg: 'Neuzavřený koncový tag </' + tagName + '>' };
+          line = countLinesTo(closeGt + 1);
+          i = closeGt + 1;
+          continue;
+        }
+
+        if (isClosing) {
+          if (!stack.length) return { ok: false, line: tagLine, msg: 'Neočekávaný uzavírací tag </' + tagName + '>' };
+          const top = stack.pop();
+          if (top.name !== tagLow) {
+            return { ok: false, line: tagLine, msg: 'Nesoulad tagů: očekáváno </' + top.name + '> (otevřeno na ř. ' + top.line + '), nalezeno </' + tagName + '>' };
+          }
+        } else if (!selfClosed) {
+          if (HTML_VOIDS.has(tagLow)) {
+            if (strictXhtml) {
+              return { ok: false, line: tagLine, msg: 'V XHTML musí být prázdný tag <' + tagName + ' /> uzavřen lomítkem' };
+            }
+          } else {
+            stack.push({ name: tagLow, line: tagLine });
+          }
+        }
+        continue;
+      }
+      i++;
+    }
+    if (stack.length) {
+      const top = stack[stack.length - 1];
+      return { ok: false, line: top.line, msg: 'Neuzavřený tag <' + top.name + '>' };
+    }
+    return { ok: true, line: null, msg: 'Bez syntaktických chyb' };
+  }
+
+  if (l === 'c' || l === 'h') {
+    const bal = scanBalance(src, {
+      lineComments: true, blockComments: true, singleQuote: true, doubleQuote: true, backtick: false, hashDirective: true, lineOffset: 0
+    });
+    if (!bal.ok) return bal;
+    const parseRes = (runnerRes && !runnerRes.ok) ? runnerRes : runCProgram(src, '', { parseOnly: true });
+    if (parseRes && !parseRes.ok && parseRes.error) {
+      if (/Chybí funkce main\(\)/.test(parseRes.error) && runnerRes && runnerRes.skipMainCheck) {
+        return { ok: true, line: null, msg: 'Bez syntaktických chyb' };
+      }
+      return { ok: false, line: parseRes.line || 1, msg: parseRes.error };
+    }
+    return { ok: true, line: null, msg: 'Bez syntaktických chyb' };
+  }
+
+  if (l === 'js' || l === 'javascript') {
+    return diagJS(src, 0, runnerRes);
+  }
+
+  if (l === 'css') {
+    return diagCSS(src, 0);
+  }
+
+  if (l === 'html' || l === 'xhtml') {
+    const isXhtml = l === 'xhtml' || /<!DOCTYPE\s+html[^>]*XHTML/i.test(src);
+    const hr = diagHTML(src, isXhtml);
+    if (!hr.ok) return hr;
+    if (runnerRes && runnerRes.jsError) {
+      return { ok: false, line: runnerRes.jsErrorLine || null, msg: 'Chyba běhu JS: ' + runnerRes.jsError };
+    }
+    return hr;
+  }
+
+  if (l === 'php') {
+    let maskedHtml = '';
+    let i = 0;
+    let line = 1;
+    const n = src.length;
+    while (i < n) {
+      if (src.slice(i, i + 5).toLowerCase() === '\x3c?php' || src.slice(i, i + 3) === '\x3c?=') {
+        const openLine = line;
+        const openLen = src.slice(i, i + 3) === '\x3c?=' ? 3 : 5;
+        let j = i + openLen;
+        let phpBody = '';
+        let q = null;
+        let closed = false;
+        while (j < n) {
+          const c = src[j];
+          if (!q && c === '/' && src[j + 1] === '/') {
+            while (j < n && src[j] !== '\n' && !(src[j] === '?' && src[j + 1] === '>')) { phpBody += src[j]; j++; }
+            continue;
+          }
+          if (!q && c === '#') {
+            while (j < n && src[j] !== '\n' && !(src[j] === '?' && src[j + 1] === '>')) { phpBody += src[j]; j++; }
+            continue;
+          }
+          if (!q && c === '/' && src[j + 1] === '*') {
+            const cLine = line;
+            phpBody += '/*';
+            j += 2;
+            while (j < n && !(src[j] === '*' && src[j + 1] === '/')) {
+              if (src[j] === '\n') line++;
+              phpBody += src[j];
+              j++;
+            }
+            if (j >= n) return { ok: false, line: cLine, msg: 'Neuzavřený blokový komentář v PHP /* ... */' };
+            phpBody += '*/';
+            j += 2;
+            continue;
+          }
+          if (q) {
+            if (c === '\n') line++;
+            phpBody += c;
+            if (c === '\\' && j + 1 < n) {
+              j++;
+              if (src[j] === '\n') line++;
+              phpBody += src[j];
+            } else if (c === q) {
+              q = null;
+            }
+            j++;
+            continue;
+          }
+          if (c === '"' || c === '\'') { q = c; phpBody += c; j++; continue; }
+          if (c === '?' && src[j + 1] === '>') { closed = true; j += 2; break; }
+          if (src.slice(j, j + 5).toLowerCase() === '\x3c?php' || src.slice(j, j + 3) === '\x3c?=') {
+            return { ok: false, line: openLine, msg: 'Neuzavřený blok <?php (chybí ?> před dalším <?php)' };
+          }
+          if (c === '\n') line++;
+          phpBody += c;
+          j++;
+        }
+        if (!closed) {
+          return { ok: false, line: openLine, msg: 'Neuzavřený PHP blok <?php (chybí ?>)' };
+        }
+        const phpBal = scanBalance(phpBody, {
+          lineComments: true, hashComments: true, blockComments: true, singleQuote: true, doubleQuote: true, lineOffset: openLine - 1
+        });
+        if (!phpBal.ok) return phpBal;
+        const newlines = src.slice(i, j).replace(/[^\n]/g, '');
+        maskedHtml += newlines;
+        i = j;
+        continue;
+      }
+      if (src[i] === '\n') line++;
+      maskedHtml += src[i];
+      i++;
+    }
+    const isXhtml = /<!DOCTYPE\s+html[^>]*XHTML/i.test(src);
+    const hr = diagHTML(maskedHtml, isXhtml);
+    if (!hr.ok) return hr;
+    if (runnerRes && runnerRes.jsError) {
+      return { ok: false, line: runnerRes.jsErrorLine || null, msg: 'Chyba běhu JS: ' + runnerRes.jsError };
+    }
+    return hr;
+  }
+
+  return { ok: true, line: null, msg: 'Bez syntaktických chyb' };
+}
+
+function toggleCodeComment(code, selStart, selEnd, lang) {
+  const val = String(code == null ? '' : code);
+  const l = String(lang || '').toLowerCase();
+  let useSlash = l === 'c' || l === 'h' || l === 'js' || l === 'javascript';
+  const useCss = l === 'css';
+  if (l === 'php') {
+    const before = val.slice(0, selStart);
+    const lastOpen = Math.max(before.lastIndexOf('\x3c?php'), before.lastIndexOf('\x3c?='));
+    const lastClose = before.lastIndexOf('?>');
+    if (lastOpen > lastClose) useSlash = true;
+  }
+
+  const lineStart = val.lastIndexOf('\n', Math.max(0, selStart - 1)) + 1;
+  let lineEnd = val.indexOf('\n', selEnd);
+  if (lineEnd === -1) lineEnd = val.length;
+  if (selEnd > selStart && val[selEnd - 1] === '\n') {
+    lineEnd = selEnd - 1;
+  }
+
+  const block = val.slice(lineStart, lineEnd);
+  const lines = block.split('\n');
+  let newLines;
+
+  if (useSlash) {
+    const nonEmpty = lines.filter((ln) => ln.trim().length > 0);
+    const allCommented = nonEmpty.length > 0 && nonEmpty.every((ln) => /^\s*\/\//.test(ln));
+    if (allCommented) {
+      newLines = lines.map((ln) => ln.replace(/^(\s*)\/\/\s?/, '$1'));
+    } else {
+      let minIndent = Infinity;
+      nonEmpty.forEach((ln) => {
+        const m = /^\s*/.exec(ln)[0].length;
+        if (m < minIndent) minIndent = m;
+      });
+      if (!isFinite(minIndent)) minIndent = 0;
+      newLines = lines.map((ln) => {
+        if (!ln.trim() && lines.length > 1) return ln;
+        return ln.slice(0, minIndent) + '// ' + ln.slice(minIndent);
+      });
+    }
+  } else {
+    const open = useCss ? '/*' : '\x3c!--';
+    const close = useCss ? '*/' : '--\x3e';
+    const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const wrappedRe = new RegExp('^(\\s*)' + escRe(open) + '\\s?([\\s\\S]*?)\\s?' + escRe(close) + '(\\s*)$');
+    const nonEmpty = lines.filter((ln) => ln.trim().length > 0);
+    const allCommented = nonEmpty.length > 0 && nonEmpty.every((ln) => wrappedRe.test(ln));
+    if (allCommented) {
+      newLines = lines.map((ln) => ln.replace(wrappedRe, '$1$2$3'));
+    } else {
+      newLines = lines.map((ln) => {
+        if (!ln.trim() && lines.length > 1) return ln;
+        const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(ln);
+        return (m ? m[1] : '') + open + ' ' + (m ? m[2] : ln) + ' ' + close + (m ? m[3] : '');
+      });
+    }
+  }
+
+  const replaced = newLines.join('\n');
+  const nextVal = val.slice(0, lineStart) + replaced + val.slice(lineEnd);
+  const delta = replaced.length - block.length;
+  const nextStart = selStart === selEnd ? Math.max(lineStart, selStart + delta) : lineStart;
+  const nextEnd = selStart === selEnd ? nextStart : Math.max(lineStart, lineStart + replaced.length);
+  return { value: nextVal, selStart: nextStart, selEnd: nextEnd };
+}
+
+function renderPrgIde(q, opts) {
+  const isSandbox = !!(opts && opts.isSandbox);
+  if (!isSandbox && (!q || !q.ide || !Array.isArray(q.ide.soubory) || !q.ide.soubory.length)) return null;
+
+  const ide = (q && q.ide) || {};
+  const starterSoubory = Array.isArray(ide.soubory) ? ide.soubory : [];
+  const sandboxKind = (opts && opts.sandboxKind) || 'web';
+  const engine = isSandbox ? sandboxKind : (ide.engine || 'c');
+
+  let st;
+  if (isSandbox) {
+    st = (opts && opts.codeEntry) || store.sandbox.projects[sandboxKind];
+    if (!st || !st.files || !Object.keys(st.files).length) {
+      st = store.sandbox.projects[sandboxKind] = emptySandboxProject(sandboxKind);
+      saveSoon();
+    }
+  } else {
+    if (!store.subjects.prg) store.subjects.prg = emptySubjectStore();
+    const codeRoot = store.subjects.prg.code || (store.subjects.prg.code = {});
+    st = codeRoot[q.id];
+    if (!st || !st.files) {
+      const initFiles = {};
+      starterSoubory.forEach((f) => {
+        initFiles[f.nazev] = f.kostra != null ? f.kostra : (f.prazdny || '');
+      });
+      st = codeRoot[q.id] = {
+        mode: 'skeleton',
+        activeFile: starterSoubory[0].nazev,
+        stdin: ide.defaultStdin || '',
+        files: initFiles
+      };
+      saveSoon();
+    } else {
+      starterSoubory.forEach((f) => {
+        if (st.files[f.nazev] == null) st.files[f.nazev] = f.kostra != null ? f.kostra : (f.prazdny || '');
+      });
+      if (!st.activeFile || st.files[st.activeFile] == null) {
+        st.activeFile = starterSoubory[0].nazev;
+      }
+      if (st.stdin == null) st.stdin = ide.defaultStdin || '';
+    }
+  }
+
+  function getFileList() {
+    const names = [];
+    starterSoubory.forEach((f) => {
+      if (Object.prototype.hasOwnProperty.call(st.files, f.nazev)) names.push(f.nazev);
+    });
+    Object.keys(st.files).forEach((fn) => {
+      if (!names.includes(fn)) names.push(fn);
+    });
+    return names.map((fn) => {
+      const starter = starterSoubory.find((f) => f.nazev === fn);
+      return { nazev: fn, jazyk: (starter && starter.jazyk) || inferFileLang(fn) };
+    });
+  }
+
+  function getWebPages() {
+    const list = getFileList();
+    const pages = list.filter((f) => /\.(x?html?|php)$/i.test(f.nazev) && !/^(menu|paticka|hlavicka)\.php$/i.test(f.nazev));
+    return pages.length ? pages : list.filter((f) => /\.(x?html?|php)$/i.test(f.nazev));
+  }
+
+  function activeLang() {
+    const cur = getFileList().find((f) => f.nazev === st.activeFile);
+    return (cur && cur.jazyk) || inferFileLang(st.activeFile);
   }
 
   function isUserModified() {
-    const matchesPreset = (key) => soubory.every((f) => (st.files[f.nazev] || '') === (f[key] || ''));
+    if (isSandbox) return false;
+    const matchesPreset = (key) => starterSoubory.every((f) => (st.files[f.nazev] || '') === (f[key] || ''));
     return !matchesPreset('prazdny') && !matchesPreset('kostra') && !matchesPreset('vzor');
   }
 
   function currentPreset() {
-    if (soubory.every((f) => (st.files[f.nazev] || '') === (f.prazdny || ''))) return 'blank';
-    if (soubory.every((f) => (st.files[f.nazev] || '') === (f.kostra || ''))) return 'skeleton';
-    if (soubory.every((f) => (st.files[f.nazev] || '') === (f.vzor || ''))) return 'solution';
+    if (isSandbox) return 'custom';
+    if (starterSoubory.every((f) => (st.files[f.nazev] || '') === (f.prazdny || ''))) return 'blank';
+    if (starterSoubory.every((f) => (st.files[f.nazev] || '') === (f.kostra || ''))) return 'skeleton';
+    if (starterSoubory.every((f) => (st.files[f.nazev] || '') === (f.vzor || ''))) return 'solution';
     return 'custom';
   }
 
   let runnerMode = engine === 'c' ? 'c' : engine === 'c_js' ? (/\.c$/i.test(st.activeFile) ? 'c' : 'web') : 'web';
-  const webPages = soubory.filter((f) => /\.(x?html?|php)$/i.test(f.nazev) && !/^(menu|paticka|hlavicka)\.php$/i.test(f.nazev));
-  let activeWebPage = (webPages.find((f) => f.nazev === 'index.html') || webPages[0] || soubory[0]).nazev;
+  const initPages = getWebPages();
+  let activeWebPage = ((initPages.find((f) => f.nazev === 'index.html') || initPages[0] || getFileList()[0]) || { nazev: 'index.html' }).nazev;
   let webViewport = 'fluid';
+  let liveEnabled = true;
+  let isStacked = false;
+  let isFullscreen = false;
+  let lastDiag = { ok: true, line: null, msg: 'Bez syntaktických chyb' };
+  let lastRunnerRes = null;
   const runId = uid('ide_');
 
-  const section = h('section', { class: 'panel prg-ide', id: 'prg-ide', 'aria-labelledby': 'prg-ide-heading' });
-  const modeBlankBtn = h('button', { class: 'ide-mode-btn', id: 'ide-mode-blank', type: 'button', text: 'Prázdný soubor (od nuly)' });
-  const modeSkelBtn = h('button', { class: 'ide-mode-btn', id: 'ide-mode-skeleton', type: 'button', text: 'Základní kostra' });
-  const modeSolBtn = h('button', { class: 'ide-mode-btn', id: 'ide-mode-solution', type: 'button', text: 'Načíst vzorové řešení' });
+  const regCleanup = (opts && opts.registerCleanup) || onLeave;
 
-  const fileTabsEl = h('div', { class: 'ide-file-tabs', id: 'ide-file-tabs', role: 'tablist', 'aria-label': 'Soubory úlohy' });
+  const section = h('section', { class: 'panel prg-ide', id: 'prg-ide', 'aria-labelledby': 'prg-ide-heading' });
+  const modeBlankBtn = !isSandbox ? h('button', { class: 'ide-mode-btn', id: 'ide-mode-blank', type: 'button', text: 'Prázdný soubor (od nuly)' }) : null;
+  const modeSkelBtn = !isSandbox ? h('button', { class: 'ide-mode-btn', id: 'ide-mode-skeleton', type: 'button', text: 'Základní kostra' }) : null;
+  const modeSolBtn = !isSandbox ? h('button', { class: 'ide-mode-btn', id: 'ide-mode-solution', type: 'button', text: 'Načíst vzorové řešení' }) : null;
+  const resetSbBtn = isSandbox ? h('button', { class: 'ide-mode-btn', id: 'btn-ide-reset-sandbox', type: 'button', text: 'Obnovit výchozí projekt' }) : null;
+
+  const fileTabsEl = h('div', { class: 'ide-file-tabs', id: 'ide-file-tabs', role: 'tablist', 'aria-label': 'Soubory projektu' });
   const gutterEl = h('div', { class: 'ide-gutter', id: 'ide-line-gutter', 'aria-hidden': 'true' });
+  const highlightCodeEl = h('code', { id: 'ide-highlight-code' });
+  const highlightPreEl = h('pre', { class: 'ide-highlight', id: 'ide-highlight-pre', 'aria-hidden': 'true' }, highlightCodeEl);
   const codeTa = h('textarea', {
     class: 'ide-textarea', id: 'ide-code-input',
     spellcheck: 'false', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off',
     'aria-label': 'Editor kódu'
   });
+  const codeStageEl = h('div', { class: 'ide-code-stage' }, highlightPreEl, codeTa);
+  const diagBarEl = h('button', { class: 'ide-diag-bar is-ok', id: 'ide-diag-bar', type: 'button', text: '✓ Bez syntaktických chyb' });
 
   const runnerPane = h('div', { class: 'ide-runner-pane', id: 'ide-runner-pane' });
-  const checkResultsEl = h('div', { class: 'ide-check-results', id: 'ide-check-results', hidden: true });
+  const checkResultsEl = !isSandbox ? h('div', { class: 'ide-check-results', id: 'ide-check-results', hidden: true }) : null;
   const workbenchEl = h('div', { class: 'ide-workbench' },
-    h('div', { class: 'ide-editor-shell' }, gutterEl, codeTa),
+    h('div', { class: 'ide-editor-col' },
+      h('div', { class: 'ide-editor-shell' }, gutterEl, codeStageEl),
+      diagBarEl
+    ),
     runnerPane
   );
 
-  function syncGutter() {
+  const addFileBtn = isSandbox ? h('button', {
+    class: 'btn btn-quiet btn-xs', id: 'btn-ide-add-file', type: 'button', text: '+ Nový soubor'
+  }) : null;
+  const delFileBtn = isSandbox ? h('button', {
+    class: 'btn btn-quiet btn-xs', id: 'btn-ide-del-file', type: 'button', text: 'Smazat soubor'
+  }) : null;
+
+  let curLineCount = 0;
+  let curErrLine = null;
+  let curActiveLine = 1;
+
+  function getCaretLine() {
+    const pos = codeTa.selectionStart || 0;
+    const before = (codeTa.value || '').slice(0, pos);
+    let cnt = 1;
+    for (let i = 0; i < before.length; i++) if (before[i] === '\n') cnt++;
+    return cnt;
+  }
+
+  function paintGutterMarkers() {
+    const activeLine = getCaretLine();
+    const errLine = lastDiag && !lastDiag.ok && lastDiag.line ? lastDiag.line : null;
+    if (curActiveLine !== activeLine) {
+      const oldA = gutterEl.children[curActiveLine - 1];
+      if (oldA) oldA.classList.remove('is-active');
+      const newA = gutterEl.children[activeLine - 1];
+      if (newA) newA.classList.add('is-active');
+      curActiveLine = activeLine;
+    } else {
+      const elA = gutterEl.children[activeLine - 1];
+      if (elA) elA.classList.add('is-active');
+    }
+    if (curErrLine !== errLine) {
+      if (curErrLine != null && gutterEl.children[curErrLine - 1]) {
+        gutterEl.children[curErrLine - 1].classList.remove('is-err');
+      }
+      if (errLine != null && gutterEl.children[errLine - 1]) {
+        gutterEl.children[errLine - 1].classList.add('is-err');
+      }
+      curErrLine = errLine;
+    } else if (errLine != null && gutterEl.children[errLine - 1]) {
+      gutterEl.children[errLine - 1].classList.add('is-err');
+    }
+  }
+
+  function syncGutterAndHighlight() {
     const val = codeTa.value || '';
     const lineCount = Math.max(1, val.split('\n').length);
-    let txt = '';
-    for (let i = 1; i <= lineCount; i++) txt += (i > 1 ? '\n' : '') + i;
-    gutterEl.textContent = txt;
+    if (lineCount !== curLineCount) {
+      const frag = document.createDocumentFragment();
+      for (let i = 1; i <= lineCount; i++) {
+        frag.appendChild(h('span', { class: 'ide-gutter-line', text: String(i) }));
+      }
+      clear(gutterEl);
+      gutterEl.appendChild(frag);
+      curLineCount = lineCount;
+      curErrLine = null;
+      curActiveLine = -1;
+    }
+    highlightCodeEl.innerHTML = highlightCode(val, activeLang());
+    highlightPreEl.scrollTop = codeTa.scrollTop;
+    highlightPreEl.scrollLeft = codeTa.scrollLeft;
+    gutterEl.scrollTop = codeTa.scrollTop;
+    paintGutterMarkers();
+  }
+
+  function syncScroll() {
+    highlightPreEl.scrollTop = codeTa.scrollTop;
+    highlightPreEl.scrollLeft = codeTa.scrollLeft;
     gutterEl.scrollTop = codeTa.scrollTop;
   }
 
+  function updateLiveDiagnostics(runnerRes) {
+    if (runnerRes !== undefined) lastRunnerRes = runnerRes;
+    const lang = activeLang();
+    const resObj = Object.assign({}, lastRunnerRes || {});
+    if ((lang === 'c' || lang === 'h') && !/\bmain\s*\(/.test(codeTa.value || '') && Object.keys(st.files).some((k) => k !== st.activeFile && /\bmain\s*\(/.test(st.files[k] || ''))) {
+      resObj.skipMainCheck = true;
+    }
+    lastDiag = runLiveDiagnostics(lang, codeTa.value || '', resObj);
+    clear(diagBarEl);
+    if (lastDiag.ok) {
+      diagBarEl.className = 'ide-diag-bar is-ok';
+      diagBarEl.textContent = '✓ ' + lastDiag.msg;
+      diagBarEl.removeAttribute('title');
+    } else {
+      diagBarEl.className = 'ide-diag-bar is-err' + (lastDiag.line ? ' is-clickable' : '');
+      if (lastDiag.line) {
+        diagBarEl.appendChild(h('span', { class: 'ide-diag-line-badge', text: 'ř. ' + lastDiag.line }));
+        diagBarEl.title = 'Kliknutím skočíte na řádek ' + lastDiag.line;
+      } else {
+        diagBarEl.removeAttribute('title');
+      }
+      diagBarEl.appendChild(h('span', { text: '✗ ' + lastDiag.msg }));
+    }
+    paintGutterMarkers();
+  }
+
+  diagBarEl.addEventListener('click', () => {
+    if (!lastDiag || lastDiag.ok || !lastDiag.line) return;
+    const lines = (codeTa.value || '').split('\n');
+    const targetLine = Math.max(1, Math.min(lines.length, lastDiag.line));
+    let offset = 0;
+    for (let i = 0; i < targetLine - 1; i++) offset += lines[i].length + 1;
+    codeTa.focus();
+    codeTa.setSelectionRange(offset, offset);
+    const lh = parseFloat(getComputedStyle(codeTa).lineHeight) || 20;
+    codeTa.scrollTop = Math.max(0, (targetLine - 1) * lh - codeTa.clientHeight / 3);
+    syncScroll();
+    paintGutterMarkers();
+  });
+
   function paintModeButtons() {
+    if (isSandbox) return;
     const preset = currentPreset();
     modeBlankBtn.classList.toggle('active', preset === 'blank');
     modeSkelBtn.classList.toggle('active', preset === 'skeleton');
@@ -27422,8 +29211,9 @@ function renderPrgIde(q, opts) {
   }
 
   function paintFileTabs() {
+    const fileList = getFileList();
     clear(fileTabsEl);
-    soubory.forEach((f, fi) => {
+    fileList.forEach((f, fi) => {
       const active = f.nazev === st.activeFile;
       fileTabsEl.appendChild(h('button', {
         class: 'ide-file-tab',
@@ -27440,16 +29230,20 @@ function renderPrgIde(q, opts) {
             if (runnerMode === 'web') runActiveProgram();
           } else if (engine === 'web' && /\.(x?html?|php)$/i.test(f.nazev) && !/^(menu|paticka|hlavicka)\.php$/i.test(f.nazev)) {
             activeWebPage = f.nazev;
+            paintRunnerPane();
+            if (liveEnabled) runActiveProgram();
           }
           codeTa.value = st.files[st.activeFile] || '';
-          syncGutter();
+          syncGutterAndHighlight();
           paintFileTabs();
+          updateLiveDiagnostics(null);
         }
       },
         h('span', { text: f.nazev }),
         f.jazyk ? h('span', { class: 'ide-file-ext', text: f.jazyk }) : null
       ));
     });
+    if (delFileBtn) delFileBtn.disabled = fileList.length <= 1;
   }
 
   async function applyStarterMode(targetKey, label) {
@@ -27462,46 +29256,288 @@ function renderPrgIde(q, opts) {
       });
       if (!ok) return;
     }
-    soubory.forEach((f) => {
+    starterSoubory.forEach((f) => {
       st.files[f.nazev] = f[targetKey] != null ? f[targetKey] : '';
     });
     st.mode = targetKey === 'vzor' ? 'solution' : targetKey === 'prazdny' ? 'blank' : 'skeleton';
     saveNow();
     codeTa.value = st.files[st.activeFile] || '';
-    syncGutter();
+    syncGutterAndHighlight();
     paintModeButtons();
-    checkResultsEl.hidden = true;
+    if (checkResultsEl) checkResultsEl.hidden = true;
     runActiveProgram();
+    updateLiveDiagnostics();
   }
 
-  modeBlankBtn.addEventListener('click', () => applyStarterMode('prazdny', 'Vyprázdnit soubory (od nuly)'));
-  modeSkelBtn.addEventListener('click', () => applyStarterMode('kostra', 'Načíst základní kostru'));
-  modeSolBtn.addEventListener('click', () => applyStarterMode('vzor', 'Načíst vzorové řešení'));
+  if (!isSandbox) {
+    modeBlankBtn.addEventListener('click', () => applyStarterMode('prazdny', 'Vyprázdnit soubory (od nuly)'));
+    modeSkelBtn.addEventListener('click', () => applyStarterMode('kostra', 'Načíst základní kostru'));
+    modeSolBtn.addEventListener('click', () => applyStarterMode('vzor', 'Načíst vzorové řešení'));
+  } else if (resetSbBtn) {
+    resetSbBtn.addEventListener('click', async () => {
+      const ok = await confirmDialog({
+        title: 'Obnovit výchozí soubory pískoviště?',
+        text: 'Všechny změny i přidané soubory v tomto pískovišti budou nahrazeny výchozí šablonou.',
+        ok: 'Obnovit',
+        danger: true
+      });
+      if (!ok) return;
+      const fresh = emptySandboxProject(sandboxKind);
+      st.files = fresh.files;
+      st.activeFile = fresh.activeFile;
+      if (fresh.stdin !== undefined) st.stdin = fresh.stdin;
+      saveNow();
+      const pages = getWebPages();
+      activeWebPage = ((pages.find((f) => f.nazev === 'index.html') || pages[0] || getFileList()[0]) || { nazev: 'index.html' }).nazev;
+      codeTa.value = st.files[st.activeFile] || '';
+      syncGutterAndHighlight();
+      paintFileTabs();
+      paintRunnerPane();
+      runActiveProgram();
+      updateLiveDiagnostics();
+      toast('Výchozí šablona pískoviště byla obnovena.');
+    });
+  }
 
-  codeTa.addEventListener('input', () => {
+  if (addFileBtn) {
+    addFileBtn.addEventListener('click', async () => {
+      const existing = Object.keys(st.files);
+      const hint = sandboxKind === 'c'
+        ? 'Např. pomocny.c nebo vypocty.h'
+        : sandboxKind === 'js'
+          ? 'Např. styl.css, app.js nebo stranka.html'
+          : 'Např. styl-c.css, stranka.php nebo script.js';
+      const newName = await promptFilenameDialog({
+        title: 'Přidat nový soubor',
+        hint: hint,
+        placeholder: sandboxKind === 'c' ? 'pomocny.c' : sandboxKind === 'js' ? 'script.js' : 'stranka.php',
+        validate: (v) => validateSandboxFilename(v, existing)
+      });
+      if (!newName) return;
+      st.files[newName] = starterContentForNewFile(newName);
+      st.activeFile = newName;
+      if (engine === 'web' && /\.(x?html?|php)$/i.test(newName) && !/^(menu|paticka|hlavicka)\.php$/i.test(newName)) {
+        activeWebPage = newName;
+      }
+      saveNow();
+      codeTa.value = st.files[st.activeFile] || '';
+      syncGutterAndHighlight();
+      paintFileTabs();
+      paintRunnerPane();
+      if (liveEnabled) runActiveProgram();
+      updateLiveDiagnostics();
+      toast('Soubor ' + newName + ' byl vytvořen.');
+      codeTa.focus();
+    });
+  }
+
+  if (delFileBtn) {
+    delFileBtn.addEventListener('click', async () => {
+      const names = Object.keys(st.files);
+      if (names.length <= 1) return;
+      const target = st.activeFile;
+      const ok = await confirmDialog({
+        title: 'Smazat soubor „' + target + '“?',
+        text: 'Soubor bude trvale odstraněn z tohoto pískoviště.',
+        ok: 'Smazat',
+        danger: true
+      });
+      if (!ok) return;
+      delete st.files[target];
+      const nextNames = Object.keys(st.files);
+      st.activeFile = nextNames[0];
+      if (activeWebPage === target) {
+        const pages = getWebPages();
+        activeWebPage = ((pages.find((f) => f.nazev === 'index.html') || pages[0] || getFileList()[0]) || { nazev: st.activeFile }).nazev;
+      }
+      saveNow();
+      codeTa.value = st.files[st.activeFile] || '';
+      syncGutterAndHighlight();
+      paintFileTabs();
+      paintRunnerPane();
+      if (liveEnabled) runActiveProgram();
+      updateLiveDiagnostics();
+      toast('Soubor ' + target + ' byl smazán.');
+    });
+  }
+
+  const liveRunDebounced = debounce(() => {
+    if (!liveEnabled) return;
+    runActiveProgram();
+    updateLiveDiagnostics();
+  }, 350);
+  regCleanup(() => liveRunDebounced.cancel());
+
+  function onEditorMutated() {
     st.files[st.activeFile] = codeTa.value;
-    st.mode = 'custom';
+    if (!isSandbox) st.mode = 'custom';
     saveSoon();
-    syncGutter();
+    syncGutterAndHighlight();
     paintModeButtons();
-  });
-  codeTa.addEventListener('scroll', () => { gutterEl.scrollTop = codeTa.scrollTop; });
+    if (liveEnabled) {
+      liveRunDebounced();
+    } else {
+      updateLiveDiagnostics(null);
+    }
+  }
+
+  function applyTextEdit(newVal, nextStart, nextEnd) {
+    codeTa.value = newVal;
+    codeTa.selectionStart = nextStart;
+    codeTa.selectionEnd = nextEnd;
+    onEditorMutated();
+  }
+
+  codeTa.addEventListener('input', onEditorMutated);
+  codeTa.addEventListener('scroll', syncScroll);
+  codeTa.addEventListener('keyup', paintGutterMarkers);
+  codeTa.addEventListener('click', paintGutterMarkers);
+  codeTa.addEventListener('focus', paintGutterMarkers);
+
+  function triggerCommentToggle() {
+    const res = toggleCodeComment(codeTa.value || '', codeTa.selectionStart || 0, codeTa.selectionEnd || 0, activeLang());
+    applyTextEdit(res.value, res.selStart, res.selEnd);
+    codeTa.focus();
+  }
+
+  const VOID_TAGS_RE = /^(?:br|hr|img|input|meta|link|area|base|col|embed|param|source|track|wbr)$/i;
+  const PAIR_MAP = { '(': ')', '{': '}', '[': ']', '"': '"', '\'': '\'' };
+  const CLOSE_SET = new Set([')', '}', ']', '"', '\'']);
+
   codeTa.addEventListener('keydown', (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+      ev.preventDefault();
+      liveRunDebounced.cancel();
+      runActiveProgram();
+      updateLiveDiagnostics();
+      return;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && (ev.key === '/' || ev.code === 'Slash')) {
+      ev.preventDefault();
+      triggerCommentToggle();
+      return;
+    }
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+
+    const val = codeTa.value || '';
+    const start = codeTa.selectionStart || 0;
+    const end = codeTa.selectionEnd || 0;
+
     if (ev.key === 'Tab') {
       ev.preventDefault();
-      const start = codeTa.selectionStart;
-      const end = codeTa.selectionEnd;
-      const val = codeTa.value;
-      codeTa.value = val.slice(0, start) + '  ' + val.slice(end);
-      codeTa.selectionStart = codeTa.selectionEnd = start + 2;
-      st.files[st.activeFile] = codeTa.value;
-      st.mode = 'custom';
-      saveSoon();
-      syncGutter();
-      paintModeButtons();
-    } else if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+      if (!ev.shiftKey && start === end) {
+        applyTextEdit(val.slice(0, start) + '  ' + val.slice(end), start + 2, start + 2);
+        return;
+      }
+      const lineStart = val.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+      let lineEnd = val.indexOf('\n', end);
+      if (lineEnd === -1) lineEnd = val.length;
+      if (end > start && val[end - 1] === '\n') lineEnd = end - 1;
+      const block = val.slice(lineStart, lineEnd);
+      const lines = block.split('\n');
+      let firstDelta = 0;
+      let totalDelta = 0;
+      const nextLines = lines.map((ln, li) => {
+        if (ev.shiftKey) {
+          let rm = 0;
+          if (ln.startsWith('  ')) rm = 2;
+          else if (ln.startsWith(' ') || ln.startsWith('\t')) rm = 1;
+          if (li === 0) firstDelta = -rm;
+          totalDelta -= rm;
+          return ln.slice(rm);
+        }
+        if (li === 0) firstDelta = 2;
+        totalDelta += 2;
+        return '  ' + ln;
+      });
+      const nextVal = val.slice(0, lineStart) + nextLines.join('\n') + val.slice(lineEnd);
+      const nextStart = start === end ? Math.max(lineStart, start + firstDelta) : Math.max(lineStart, start + firstDelta);
+      const nextEnd = start === end ? nextStart : Math.max(nextStart, end + totalDelta);
+      applyTextEdit(nextVal, nextStart, nextEnd);
+      return;
+    }
+
+    if (ev.key === 'Enter' && !ev.shiftKey) {
       ev.preventDefault();
-      runActiveProgram();
+      const lineStart = val.lastIndexOf('\n', Math.max(0, start - 1)) + 1;
+      const curLineBefore = val.slice(lineStart, start);
+      const indentMatch = /^\s*/.exec(curLineBefore);
+      const indent = indentMatch ? indentMatch[0] : '';
+      const trimmedBefore = curLineBefore.trimEnd();
+      const after = val.slice(end);
+      const trimmedAfter = after.replace(/^[ \t]*/, '');
+
+      if (trimmedBefore.endsWith('{') && trimmedAfter.startsWith('}')) {
+        const midIndent = indent + '  ';
+        const ins = '\n' + midIndent + '\n' + indent;
+        const spaceLead = after.length - trimmedAfter.length;
+        const nextVal = val.slice(0, start) + ins + after.slice(spaceLead);
+        const caret = start + 1 + midIndent.length;
+        applyTextEdit(nextVal, caret, caret);
+        return;
+      }
+      const tagPairMatch = /<([A-Za-z][A-Za-z0-9:-]*)(?:\s[^<>]*)?>$/.exec(trimmedBefore);
+      if (tagPairMatch && after.startsWith('</' + tagPairMatch[1] + '>')) {
+        const midIndent = indent + '  ';
+        const ins = '\n' + midIndent + '\n' + indent;
+        const nextVal = val.slice(0, start) + ins + after;
+        const caret = start + 1 + midIndent.length;
+        applyTextEdit(nextVal, caret, caret);
+        return;
+      }
+      const nextIndent = trimmedBefore.endsWith('{') ? indent + '  ' : indent;
+      applyTextEdit(val.slice(0, start) + '\n' + nextIndent + val.slice(end), start + 1 + nextIndent.length, start + 1 + nextIndent.length);
+      return;
+    }
+
+    if (start === end && CLOSE_SET.has(ev.key) && val[start] === ev.key) {
+      ev.preventDefault();
+      codeTa.selectionStart = codeTa.selectionEnd = start + 1;
+      paintGutterMarkers();
+      return;
+    }
+
+    if (PAIR_MAP[ev.key]) {
+      const openCh = ev.key;
+      const closeCh = PAIR_MAP[openCh];
+      if (start !== end) {
+        ev.preventDefault();
+        const selected = val.slice(start, end);
+        applyTextEdit(val.slice(0, start) + openCh + selected + closeCh + val.slice(end), start + 1, end + 1);
+        return;
+      }
+      const prevCh = start > 0 ? val[start - 1] : '';
+      const nextCh = val[start] || '';
+      const isQuote = openCh === '"' || openCh === '\'';
+      const canPair = isQuote
+        ? (prevCh !== '\\' && (!nextCh || /[\s)\]}\>,;:]/.test(nextCh)) && !/[A-Za-z0-9_$]/.test(prevCh))
+        : (!nextCh || !/[A-Za-z0-9_$]/.test(nextCh));
+      if (canPair) {
+        ev.preventDefault();
+        applyTextEdit(val.slice(0, start) + openCh + closeCh + val.slice(end), start + 1, start + 1);
+        return;
+      }
+    }
+
+    if (ev.key === '>' && start === end) {
+      const lang = activeLang();
+      if (lang === 'html' || lang === 'xhtml' || lang === 'php') {
+        const before = val.slice(0, start);
+        if (lang === 'php') {
+          const lastOpen = Math.max(before.lastIndexOf('\x3c?php'), before.lastIndexOf('\x3c?='));
+          const lastClose = before.lastIndexOf('?>');
+          if (lastOpen > lastClose) return;
+        }
+        const m = /<([A-Za-z][A-Za-z0-9:-]*)(?:\s[^<>]*)?$/.exec(before);
+        if (m && !before.endsWith('/') && !VOID_TAGS_RE.test(m[1])) {
+          const closing = '</' + m[1] + '>';
+          if (!val.slice(start).startsWith(closing)) {
+            ev.preventDefault();
+            applyTextEdit(val.slice(0, start) + '>' + closing + val.slice(end), start + 1, start + 1);
+            return;
+          }
+        }
+      }
     }
   });
 
@@ -27514,11 +29550,11 @@ function renderPrgIde(q, opts) {
         h('div', { class: 'ide-runner-switch' },
           h('button', {
             class: 'btn btn-xs' + (runnerMode === 'c' ? ' btn-primary' : ''), id: 'ide-switch-c', type: 'button',
-            onclick: () => { runnerMode = 'c'; paintRunnerPane(); runActiveProgram(); }
+            onclick: () => { runnerMode = 'c'; paintRunnerPane(); runActiveProgram(); updateLiveDiagnostics(); }
           }, 'C Konzole'),
           h('button', {
             class: 'btn btn-xs' + (runnerMode === 'web' ? ' btn-primary' : ''), id: 'ide-switch-js', type: 'button',
-            onclick: () => { runnerMode = 'web'; paintRunnerPane(); runActiveProgram(); }
+            onclick: () => { runnerMode = 'web'; paintRunnerPane(); runActiveProgram(); updateLiveDiagnostics(); }
           }, 'HTML + JS Náhled')
         )
       ));
@@ -27534,7 +29570,11 @@ function renderPrgIde(q, opts) {
         value: st.stdin || '',
         placeholder: 'Vstup pro scanf (každé zadání na nový řádek, např. 1\\n5\\nn)…',
         'aria-label': 'Vstupní data (stdin)',
-        oninput: (ev) => { st.stdin = ev.target.value; saveSoon(); }
+        oninput: (ev) => {
+          st.stdin = ev.target.value;
+          saveSoon();
+          if (liveEnabled) liveRunDebounced();
+        }
       });
       const stdoutPre = h('pre', { class: 'ide-stdout', id: 'ide-c-stdout', text: 'Klikni na „Spustit“ (Ctrl+Enter) pro spuštění programu.' });
       runnerPane.appendChild(h('div', { class: 'ide-stdin-wrap' },
@@ -27547,6 +29587,10 @@ function renderPrgIde(q, opts) {
       ));
     } else {
       if (engine === 'web') {
+        const webPages = getWebPages();
+        if (!webPages.some((wp) => wp.nazev === activeWebPage) && webPages.length) {
+          activeWebPage = webPages[0].nazev;
+        }
         const pageBtns = webPages.map((wp, wi) => h('button', {
           class: 'btn btn-xs' + (wp.nazev === activeWebPage ? ' btn-primary' : ''),
           id: 'ide-web-page-' + wi, type: 'button',
@@ -27582,10 +29626,17 @@ function renderPrgIde(q, opts) {
 
   function runActiveProgram() {
     if (runnerMode === 'c') {
-      const cKey = /\.c$/i.test(st.activeFile) ? st.activeFile : (soubory.find((f) => /\.c$/i.test(f.nazev)) || soubory[0]).nazev;
+      const fileList = getFileList();
+      const activeIsC = /\.c$/i.test(st.activeFile) && /\bmain\s*\(/.test(st.files[st.activeFile] || '');
+      const mainC = fileList.find((f) => f.nazev === 'main.c');
+      const anyMainC = fileList.find((f) => /\.c$/i.test(f.nazev) && /\bmain\s*\(/.test(st.files[f.nazev] || ''));
+      const cKey = activeIsC
+        ? st.activeFile
+        : (anyMainC ? anyMainC.nazev : (mainC ? mainC.nazev : (fileList.find((f) => /\.c$/i.test(f.nazev)) || fileList[0]).nazev));
       const cCode = st.files[cKey] || '';
       const stdinVal = ($('#ide-c-stdin', runnerPane) ? $('#ide-c-stdin', runnerPane).value : st.stdin) || '';
-      const res = runCProgram(cCode, stdinVal);
+      const res = runCProgram(cCode, stdinVal, { files: st.files });
+      lastRunnerRes = res;
       const outEl = $('#ide-c-stdout', runnerPane);
       if (outEl) {
         outEl.classList.toggle('is-error', !res.ok);
@@ -27594,26 +29645,59 @@ function renderPrgIde(q, opts) {
         if (!text) text = '(Program nevytiskl žádný výstup. Návratový kód: ' + res.exitCode + ')';
         outEl.textContent = text;
       }
-    } else {
-      const targetPage = engine === 'web'
-        ? activeWebPage
-        : (soubory.find((f) => /\.x?html?$/i.test(f.nazev)) || soubory[0]).nazev;
-      let html = renderPhpWebFile(st.files, targetPage, { injectBridge: true, runId: runId });
-      if (engine !== 'web') {
-        const jsKeys = Object.keys(st.files).filter((k) => /\.js$/i.test(k));
-        jsKeys.forEach((jk) => {
-          if (!html.includes('data-file="' + jk + '"') && st.files[jk].trim()) {
-            html += '<script>\n' + st.files[jk] + '\n<\/script>';
-          }
-        });
-      }
-      const frame = $('#ide-preview-frame', runnerPane);
-      const jsCon = $('#ide-js-console', runnerPane);
-      if (jsCon) jsCon.textContent = 'Konzole JS: připraveno.';
-      if (frame) frame.srcdoc = html;
-      const urlEl = $('#ide-web-url', runnerPane);
-      if (urlEl) urlEl.textContent = 'http://localhost/' + targetPage;
+      return res;
     }
+
+    const fileList = getFileList();
+    const targetPage = engine === 'web'
+      ? activeWebPage
+      : ((fileList.find((f) => /\.x?html?$/i.test(f.nazev)) || fileList[0]) || { nazev: st.activeFile }).nazev;
+    let html = renderPhpWebFile(st.files, targetPage, { injectBridge: true, runId: runId });
+    if (engine !== 'web') {
+      const cssKeys = Object.keys(st.files).filter((k) => /\.css$/i.test(k));
+      cssKeys.forEach((ck) => {
+        if (!html.includes('data-file="' + ck + '"') && st.files[ck].trim()) {
+          html += '<style data-file="' + ck + '">\n' + st.files[ck] + '\n</style>';
+        }
+      });
+      const jsKeys = Object.keys(st.files).filter((k) => /\.js$/i.test(k));
+      jsKeys.forEach((jk) => {
+        if (!html.includes('data-file="' + jk + '"') && st.files[jk].trim()) {
+          html += '<script>\n' + st.files[jk] + '\n<' + '/script>';
+        }
+      });
+    }
+    const jsSynErrors = [];
+    const scriptTagRe = new RegExp('<script\\b([^>]*)>([\\s\\S]*?)<\\/' + 'script>', 'gi');
+    html = html.replace(scriptTagRe, (full, attrs, body) => {
+      if (/data-prg-bridge/i.test(attrs)) return full;
+      const cleaned = String(body || '')
+        .replace(/\/\/\s*\x3c!\[CDATA\[/g, '')
+        .replace(/\x3c!\[CDATA\[/g, '')
+        .replace(/\/\/\s*\]\]>/g, '')
+        .replace(/\]\]>/g, '');
+      if (!cleaned.trim()) return full;
+      try {
+        new Function(cleaned);
+        return full;
+      } catch (synErr) {
+        const diag = runLiveDiagnostics('js', cleaned, null);
+        jsSynErrors.push((diag.line ? 'Řádek ' + diag.line + ': ' : '') + (diag.msg || synErr.message || 'Syntaktická chyba JS'));
+        return '';
+      }
+    });
+    lastRunnerRes = { ok: jsSynErrors.length === 0, jsError: null, jsErrorLine: null };
+    const frame = $('#ide-preview-frame', runnerPane);
+    const jsCon = $('#ide-js-console', runnerPane);
+    if (jsCon) {
+      jsCon.textContent = jsSynErrors.length
+        ? jsSynErrors.map((msg) => '[Chyba] ' + msg).join('\n')
+        : 'Konzole JS: připraveno.';
+    }
+    if (frame) frame.srcdoc = html;
+    const urlEl = $('#ide-web-url', runnerPane);
+    if (urlEl) urlEl.textContent = 'http://localhost/' + targetPage;
+    return lastRunnerRes;
   }
 
   function onBridgeMsg(ev) {
@@ -27629,8 +29713,13 @@ function renderPrgIde(q, opts) {
           jsCon.textContent += '\n' + prefix + d.text;
         }
       }
+      if (d.level === 'error') {
+        const lm = /\(ř\.\s*(\d+)\)/.exec(String(d.text || ''));
+        lastRunnerRes = { ok: false, jsError: String(d.text || 'Chyba JS'), jsErrorLine: lm ? Number(lm[1]) : null };
+        updateLiveDiagnostics(lastRunnerRes);
+      }
     } else if (d.type === 'prg-nav' && d.page) {
-      const match = soubory.find((f) => f.nazev.toLowerCase() === String(d.page).toLowerCase());
+      const match = getFileList().find((f) => f.nazev.toLowerCase() === String(d.page).toLowerCase());
       if (match) {
         activeWebPage = match.nazev;
         paintRunnerPane();
@@ -27639,14 +29728,116 @@ function renderPrgIde(q, opts) {
     }
   }
   window.addEventListener('message', onBridgeMsg);
-  onLeave(() => window.removeEventListener('message', onBridgeMsg));
+  regCleanup(() => window.removeEventListener('message', onBridgeMsg));
+
+  const liveToggleBtn = h('button', {
+    class: 'btn btn-xs ide-live-btn', id: 'btn-ide-live-toggle', type: 'button',
+    'aria-pressed': 'true',
+    title: 'Automatické spouštění při psaní (~350 ms)',
+    onclick: () => {
+      liveEnabled = !liveEnabled;
+      liveToggleBtn.setAttribute('aria-pressed', liveEnabled ? 'true' : 'false');
+      liveToggleBtn.textContent = liveEnabled ? 'Živě: Zap' : 'Živě: Pozastaveno';
+      if (liveEnabled) {
+        liveRunDebounced.cancel();
+        runActiveProgram();
+        updateLiveDiagnostics();
+      } else {
+        liveRunDebounced.cancel();
+      }
+    }
+  }, 'Živě: Zap');
+
+  const commentBtn = h('button', {
+    class: 'btn btn-quiet btn-xs', id: 'btn-ide-comment', type: 'button',
+    title: 'Zakomentovat / odkomentovat řádky (Ctrl+/)',
+    onclick: triggerCommentToggle
+  }, 'Komentář (Ctrl+/)');
+
+  const layoutBtn = h('button', {
+    class: 'btn btn-quiet btn-xs ide-toggle-btn', id: 'btn-ide-layout', type: 'button',
+    'aria-pressed': 'false',
+    title: 'Přepnout rozložení vedle sebe / pod sebou',
+    onclick: () => {
+      isStacked = !isStacked;
+      workbenchEl.classList.toggle('is-stacked', isStacked);
+      layoutBtn.setAttribute('aria-pressed', isStacked ? 'true' : 'false');
+      layoutBtn.textContent = isStacked ? 'Rozložení: Pod sebou' : 'Rozložení';
+    }
+  }, 'Rozložení');
+
+  function setFullscreen(on) {
+    isFullscreen = !!on;
+    section.classList.toggle('is-fullscreen', isFullscreen);
+    document.body.classList.toggle('has-ide-fullscreen', isFullscreen);
+    fullscreenBtn.setAttribute('aria-pressed', isFullscreen ? 'true' : 'false');
+    fullscreenBtn.textContent = isFullscreen ? 'Ukončit celou obrazovku' : 'Celá obrazovka';
+  }
+  const fullscreenBtn = h('button', {
+    class: 'btn btn-quiet btn-xs ide-toggle-btn', id: 'btn-ide-fullscreen', type: 'button',
+    'aria-pressed': 'false',
+    title: 'Rozbalit editor přes celou obrazovku (Esc pro ukončení)',
+    onclick: () => setFullscreen(!isFullscreen)
+  }, 'Celá obrazovka');
+
+  function onEscFullscreen(ev) {
+    if (ev.key === 'Escape' && isFullscreen && !document.querySelector('dialog[open]')) {
+      ev.preventDefault();
+      setFullscreen(false);
+    }
+  }
+  document.addEventListener('keydown', onEscFullscreen);
+  regCleanup(() => {
+    document.removeEventListener('keydown', onEscFullscreen);
+    document.body.classList.remove('has-ide-fullscreen');
+    section.classList.remove('is-fullscreen');
+  });
+
+  const zipBtn = h('button', {
+    class: 'btn btn-quiet btn-xs', id: 'btn-ide-zip', type: 'button',
+    onclick: async () => {
+      if (typeof window.JSZip === 'undefined') {
+        toast('Knihovna JSZip není dostupná.', 'error');
+        return;
+      }
+      zipBtn.disabled = true;
+      const orig = zipBtn.textContent;
+      zipBtn.textContent = 'Balím ZIP…';
+      try {
+        const zip = new window.JSZip();
+        Object.keys(st.files).forEach((fn) => {
+          zip.file(fn, st.files[fn] || '');
+        });
+        if (engine === 'web') {
+          if (st.files['obrazek1.svg'] == null) {
+            zip.file('obrazek1.svg', makeSampleSvgString('obrazek1.svg', 'Ukázka 1'));
+          }
+          if (st.files['obrazek2.svg'] == null) {
+            zip.file('obrazek2.svg', makeSampleSvgString('obrazek2.svg', 'Ukázka 2'));
+          }
+        }
+        const blob = await zip.generateAsync({ type: 'blob' });
+        download(blob, 'maturita-prg-projekt.zip');
+        toast('Projekt byl stažen jako maturita-prg-projekt.zip.');
+      } catch (err) {
+        toast('Export ZIP selhal: ' + (err && err.message || err), 'error');
+      } finally {
+        zipBtn.disabled = false;
+        zipBtn.textContent = orig;
+      }
+    }
+  }, 'Stáhnout projekt (.zip)');
 
   const runBtn = h('button', {
     class: 'btn btn-primary', id: 'btn-ide-run', type: 'button',
-    onclick: runActiveProgram
+    onclick: () => {
+      liveRunDebounced.cancel();
+      runActiveProgram();
+      updateLiveDiagnostics();
+    }
   }, 'Spustit / Náhled');
 
-  const checkBtn = h('button', {
+  const checkBtn = !isSandbox ? h('button', {
     class: 'btn', id: 'btn-ide-check', type: 'button',
     onclick: async () => {
       checkBtn.disabled = true;
@@ -27674,11 +29865,20 @@ function renderPrgIde(q, opts) {
         checkBtn.textContent = orig;
       }
     }
-  }, 'Zkontrolovat zadání');
+  }, 'Zkontrolovat zadání') : null;
 
+  const engineLabel = engine === 'c' ? 'Jazyk C' : engine === 'js' ? 'HTML + JS' : engine === 'c_js' ? 'C + JS' : 'XHTML + CSS + PHP';
   section.appendChild(h('div', { class: 'panel-head' },
-    h('h2', { id: 'prg-ide-heading', text: (opts && opts.inExam ? 'Pracovní prostředí (IDE) – praktická část' : 'Živý editor kódu a testování řešení') }),
-    h('span', { class: 'tag tag-group', text: engine === 'c' ? 'Jazyk C' : engine === 'js' ? 'HTML + JS' : engine === 'c_js' ? 'C + JS' : 'XHTML + CSS + PHP' })
+    h('h2', {
+      id: 'prg-ide-heading',
+      text: isSandbox
+        ? 'Volné pískoviště – ' + engineLabel
+        : (opts && opts.inExam ? 'Pracovní prostředí (IDE) – praktická část' : 'Živý editor kódu a testování řešení')
+    }),
+    h('div', { class: 'ide-head-right' },
+      h('span', { class: 'tag tag-group', text: engineLabel }),
+      h('div', { class: 'ide-toolbar-actions' }, liveToggleBtn, commentBtn, layoutBtn, fullscreenBtn, zipBtn)
+    )
   ));
   if (ide.zadani) {
     section.appendChild(h('p', { class: 'ide-zadani', text: ide.zadani }));
@@ -27689,12 +29889,14 @@ function renderPrgIde(q, opts) {
       ide.vzorce.map((v) => h('code', { class: 'ide-formula-pill', text: String(v).replace(/`([^`]+)`/g, '$1') }))
     ));
   }
-  section.appendChild(h('div', { class: 'ide-modes', role: 'group', 'aria-label': 'Startovní šablona editoru' },
-    modeBlankBtn, modeSkelBtn, modeSolBtn
+  section.appendChild(h('div', { class: 'ide-modes', role: 'group', 'aria-label': isSandbox ? 'Správa šablony pískoviště' : 'Startovní šablona editoru' },
+    isSandbox ? resetSbBtn : [modeBlankBtn, modeSkelBtn, modeSolBtn]
   ));
   section.appendChild(h('div', { class: 'ide-tabs-bar' },
     fileTabsEl,
     h('div', { class: 'ide-file-actions' },
+      addFileBtn,
+      delFileBtn,
       h('button', {
         class: 'btn btn-quiet btn-xs', id: 'btn-ide-copy', type: 'button',
         onclick: (ev) => copyTextToClipboard(st.files[st.activeFile] || '', ev.currentTarget)
@@ -27711,21 +29913,169 @@ function renderPrgIde(q, opts) {
   section.appendChild(workbenchEl);
   section.appendChild(h('div', { class: 'ide-actions-row' },
     h('div', { class: 'ide-run-btns' }, runBtn, checkBtn),
-    h('span', { class: 'ide-kbd-hint', text: 'Zkratka spuštění: Ctrl+Enter · Tab vloží 2 mezery · automaticky se ukládá' })
+    h('span', { class: 'ide-kbd-hint', text: 'Živě (~350 ms) · Ctrl+Enter spustit · Ctrl+/ komentář · Tab / Shift+Tab odsazení' })
   ));
-  section.appendChild(checkResultsEl);
+  if (checkResultsEl) section.appendChild(checkResultsEl);
 
   codeTa.value = st.files[st.activeFile] || '';
-  syncGutter();
   paintModeButtons();
   paintFileTabs();
   paintRunnerPane();
-  if (runnerMode === 'web') runActiveProgram();
+  syncGutterAndHighlight();
+  runActiveProgram();
+  updateLiveDiagnostics();
 
   return section;
 }
 
-window.MaturitaPrg = { runCProgram: runCProgram, renderPhpWebFile: renderPhpWebFile };
+/* ======================================================================
+   Samostatný pohled Editor (#/editor a #/editor/<qid>)
+   ====================================================================== */
+function viewEditor(presetQid) {
+  setTitle('Editor kódu');
+  const prgQuestions = SUBJECTS.prg ? SUBJECTS.prg.questions : [];
+  let activeMode = 'sandbox';
+  let selectedKind = store.sandbox ? store.sandbox.activeKind : 'web';
+  let selectedQid = null;
+
+  if (presetQid && prgQuestions.some((q) => q.id === presetQid)) {
+    activeMode = 'prg';
+    selectedQid = presetQid;
+  }
+
+  let localCleanups = [];
+  function runLocalCleanups() {
+    localCleanups.forEach((fn) => { try { fn(); } catch (e) { /* ignore */ } });
+    localCleanups = [];
+  }
+  onLeave(runLocalCleanups);
+
+  const ideMount = h('div', { id: 'editor-ide-mount' });
+  const topicBar = h('div', { class: 'editor-topic-bar', id: 'editor-topic-bar', hidden: true });
+  const prgSelect = h('select', {
+    class: 'input', id: 'editor-prg-select', 'aria-label': 'Vybrat maturitní úlohu PRG 1–12'
+  },
+    [h('option', { value: '', text: '— Maturitní úloha PRG (1–12) —' })].concat(
+      prgQuestions.map((pq) => h('option', { value: String(pq.id), text: pad2(pq.id) + '. ' + pq.nazev }))
+    )
+  );
+
+  const sbButtons = [
+    { kind: 'c', id: 'editor-sb-c', label: 'Volné pískoviště – Jazyk C' },
+    { kind: 'js', id: 'editor-sb-js', label: 'Volné pískoviště – HTML + JS' },
+    { kind: 'web', id: 'editor-sb-web', label: 'Volné pískoviště – PHP + XHTML Web' }
+  ];
+
+  const sbWrap = h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Volná pískoviště' },
+    sbButtons.map((b) => h('button', {
+      class: 'chip', id: b.id, type: 'button',
+      onclick: () => {
+        activeMode = 'sandbox';
+        selectedKind = b.kind;
+        selectedQid = null;
+        store.sandbox.activeKind = b.kind;
+        saveSoon();
+        prgSelect.value = '';
+        paintEditorStage();
+      }
+    }, b.label))
+  );
+
+  prgSelect.addEventListener('change', () => {
+    const val = parseInt(prgSelect.value, 10);
+    if (!val || !prgQuestions.some((q) => q.id === val)) {
+      activeMode = 'sandbox';
+      selectedQid = null;
+    } else {
+      activeMode = 'prg';
+      selectedQid = val;
+    }
+    paintEditorStage();
+  });
+
+  function paintEditorStage() {
+    runLocalCleanups();
+    clear(ideMount);
+
+    sbButtons.forEach((b) => {
+      const btn = $('#' + b.id, sbWrap);
+      if (btn) {
+        const on = activeMode === 'sandbox' && selectedKind === b.kind;
+        btn.classList.toggle('active', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    });
+    prgSelect.value = activeMode === 'prg' && selectedQid ? String(selectedQid) : '';
+
+    if (activeMode === 'prg' && selectedQid) {
+      const pq = prgQuestions.find((q) => q.id === selectedQid);
+      if (pq) {
+        clear(topicBar);
+        topicBar.hidden = false;
+        topicBar.appendChild(h('span', null,
+          h('strong', { text: 'Maturitní úloha ' + pad2(pq.id) + ': ' }),
+          pq.nazev
+        ));
+        topicBar.appendChild(h('button', {
+          class: 'btn btn-quiet btn-xs', id: 'editor-open-topic', type: 'button',
+          onclick: () => {
+            if (activeSubjectKey() !== 'prg') {
+              store.activeSubject = 'prg';
+              saveNow();
+              paintSubjectUI();
+            }
+            location.hash = '#/otazka/' + pq.id;
+          }
+        }, 'Otevřít osnovu a poznámky úlohy →'));
+
+        const ideEl = renderPrgIde(pq, {
+          inEditor: true,
+          registerCleanup: (fn) => localCleanups.push(fn)
+        });
+        if (ideEl) ideMount.appendChild(ideEl);
+        return;
+      }
+    }
+
+    topicBar.hidden = true;
+    const ideEl = renderPrgIde(null, {
+      inEditor: true,
+      isSandbox: true,
+      sandboxKind: selectedKind,
+      codeEntry: store.sandbox.projects[selectedKind],
+      registerCleanup: (fn) => localCleanups.push(fn)
+    });
+    if (ideEl) ideMount.appendChild(ideEl);
+  }
+
+  main.appendChild(h('section', { class: 'page-head' },
+    h('div', { class: 'page-head-copy' },
+      h('p', { class: 'eyebrow', text: 'Offline editor kódu · C · HTML + JS · XHTML + CSS + PHP' }),
+      h('h1', { text: 'Živý editor kódu' })
+    )
+  ));
+
+  main.appendChild(h('section', { class: 'panel editor-project-panel', id: 'editor-project-bar', 'aria-label': 'Výběr projektu v editoru' },
+    h('div', { class: 'editor-project-bar' },
+      sbWrap,
+      h('div', { class: 'editor-prg-pick' },
+        h('label', { class: 'sr-only', for: 'editor-prg-select', text: 'Maturitní úloha PRG 1–12' }),
+        prgSelect
+      )
+    ),
+    topicBar
+  ));
+
+  main.appendChild(ideMount);
+  paintEditorStage();
+}
+
+window.MaturitaPrg = {
+  runCProgram: runCProgram,
+  renderPhpWebFile: renderPhpWebFile,
+  highlightCode: highlightCode,
+  runLiveDiagnostics: runLiveDiagnostics
+};
 
 /* ======================================================================
    Detail otázky (editable osnova + časová osa + poznámky + export)
@@ -28257,7 +30607,15 @@ function viewExam(presetQid) {
     exam.qid = presetQid;
   }
 
+  let phaseCleanups = [];
+  function runPhaseCleanups() {
+    phaseCleanups.forEach((fn) => { try { fn(); } catch (e) { /* ignore */ } });
+    phaseCleanups = [];
+  }
+  onLeave(runPhaseCleanups);
+
   function paint() {
+    runPhaseCleanups();
     clear(main);
     examStopLoops();
     if (exam.phase === 'setup') paintSetup();
@@ -28812,7 +31170,7 @@ function viewExam(presetQid) {
       }))
     ) : null;
 
-    const ideEl = renderPrgIde(q, { inExam: true });
+    const ideEl = renderPrgIde(q, { inExam: true, registerCleanup: (fn) => phaseCleanups.push(fn) });
 
     const blockCards = bloky.map((b, i) => {
       const r = ranges[i];
@@ -29118,6 +31476,7 @@ function viewExam(presetQid) {
 function isValidBackupObject(o) {
   if (!o || typeof o !== 'object') return false;
   if (o.subjects && typeof o.subjects === 'object' && (o.subjects.os || o.subjects.as || o.subjects.prg)) return true;
+  if (o.sandbox && typeof o.sandbox === 'object') return true;
   if (o.progress || o.attempts || o.edits || o.notes || o.quiz || o.code) return true;
   return false;
 }
@@ -29138,7 +31497,7 @@ function viewProgress() {
         }
         const ok = await confirmDialog({
           title: 'Obnovit data ze zálohy?',
-          text: 'Aktuální úpravy osnov, poznámky, uložený kód, stavy, historie pokusů a výsledky kvízů (OS, AS i PRG) budou nahrazeny daty ze souboru „' + file.name + '“. Zvukové nahrávky zůstanou nedotčené.',
+          text: 'Aktuální úpravy osnov, poznámky, uložený kód i soubory pískoviště, stavy, historie pokusů a výsledky kvízů (OS, AS i PRG) budou nahrazeny daty ze souboru „' + file.name + '“. Zvukové nahrávky zůstanou nedotčené.',
           ok: 'Importovat',
           danger: true
         });
@@ -29191,7 +31550,7 @@ function viewProgress() {
     main.appendChild(h('section', { class: 'panel backup-panel', id: 'backup-panel' },
       h('div', { class: 'backup-copy' },
         h('h2', { text: 'Záloha a přenos dat (JSON)' }),
-        h('p', { class: 'muted-hint', text: 'Exportuje všechny vlastní úpravy osnov, poznámky, rozpracovaný kód, stavy otázek, historii pokusů a pokrok v kvízu pro všechny předměty (OS, AS i PRG). Hlasové nahrávky se do JSON neukládají.' })
+        h('p', { class: 'muted-hint', text: 'Exportuje všechny vlastní úpravy osnov, poznámky, rozpracovaný kód i soubory z Editoru (pískoviště), stavy otázek, historii pokusů a pokrok v kvízu pro všechny předměty (OS, AS i PRG). Hlasové nahrávky se do JSON neukládají.' })
       ),
       h('div', { class: 'backup-actions' },
         h('button', {
@@ -29213,7 +31572,7 @@ function viewProgress() {
           onclick: async () => {
             const ok = await confirmDialog({
               title: 'Vymazat všechna uložená data?',
-              text: 'Smaže úpravy osnov, poznámky, uložený kód, stavy, historii pokusů a výsledky kvízů u všech předmětů (OS, AS i PRG). Hlasové nahrávky zůstávají v záložce Nahrávky.',
+              text: 'Smaže úpravy osnov, poznámky, uložený kód i soubory pískoviště, stavy, historii pokusů a výsledky kvízů u všech předmětů (OS, AS i PRG). Hlasové nahrávky zůstávají v záložce Nahrávky.',
               ok: 'Vymazat vše',
               danger: true
             });
