@@ -1,4 +1,4 @@
-/* Maturita IT (OS, AS a PRG) – aplikace (vanilla JS, offline). Části: utils, úložiště, předměty, IndexedDB, nahrávání, router, IDE/editor, pohledy. */
+/* Maturita (OS, AS, PRG a ČJ) – aplikace (vanilla JS, offline). Části: utils, úložiště, předměty, IndexedDB, nahrávání, router, IDE/editor, pohledy. */
 (function () {
 'use strict';
 
@@ -39,6 +39,14 @@ function append(el, kid) {
   else el.appendChild(document.createTextNode(String(kid)));
 }
 function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 function isInsideClosedBacktick(str, targetIdx) {
   let i = 0;
@@ -627,12 +635,71 @@ function emptyQuizStore() {
 function emptySubjectStore() {
   return { edits: {}, notes: {}, progress: {}, attempts: [], quiz: emptyQuizStore(), code: {} };
 }
+function emptyCjSeznam() {
+  return Array.from({ length: 20 }, (_, i) => ({ row: i + 1, workId: null, custom: null }));
+}
+function emptyCjStore() {
+  return {
+    rulesMode: 'auto',
+    maturitaRok: '2026/2027',
+    jmeno: '',
+    trida: '',
+    odevzdano: false,
+    seznam: emptyCjSeznam(),
+    vynatky: {}
+  };
+}
+function sanitizeCjCustom(c) {
+  if (!c || typeof c !== 'object') return null;
+  const autor = String(c.autor == null ? '' : c.autor).trim();
+  const nazev = String(c.nazev == null ? '' : c.nazev).trim();
+  if (!autor && !nazev) return null;
+  const lzRaw = String(c.lz == null ? '' : c.lz).trim().toUpperCase();
+  const kRaw = String(c.k == null ? '' : c.k).trim().toUpperCase();
+  return {
+    autor: autor,
+    nazev: nazev,
+    lz: (lzRaw === 'PO' || lzRaw === 'PR' || lzRaw === 'DR') ? lzRaw : '',
+    k: (kRaw === 'A' || kRaw === 'B' || kRaw === 'C' || kRaw === 'D') ? kRaw : ''
+  };
+}
+function sanitizeCjStore(raw) {
+  const s = emptyCjStore();
+  if (!raw || typeof raw !== 'object') return s;
+  s.rulesMode = (raw.rulesMode === 'old' || raw.rulesMode === 'new' || raw.rulesMode === 'auto') ? raw.rulesMode : 'auto';
+  if (typeof raw.maturitaRok === 'string' && raw.maturitaRok.trim()) s.maturitaRok = raw.maturitaRok.trim();
+  if (typeof raw.jmeno === 'string') s.jmeno = raw.jmeno;
+  if (typeof raw.trida === 'string') s.trida = raw.trida;
+  s.odevzdano = Boolean(raw.odevzdano);
+  if (Array.isArray(raw.seznam)) {
+    const seznam = emptyCjSeznam();
+    for (let i = 0; i < 20; i++) {
+      const entry = raw.seznam[i];
+      if (!entry || typeof entry !== 'object') continue;
+      const wId = entry.workId != null && isFinite(Number(entry.workId)) && Number(entry.workId) >= 1
+        ? Math.floor(Number(entry.workId))
+        : null;
+      const custom = wId ? null : sanitizeCjCustom(entry.custom);
+      seznam[i] = { row: i + 1, workId: wId, custom: custom };
+    }
+    s.seznam = seznam;
+  }
+  if (raw.vynatky && typeof raw.vynatky === 'object') {
+    Object.keys(raw.vynatky).forEach((k) => {
+      const v = raw.vynatky[k];
+      if (!v || typeof v !== 'object') return;
+      s.vynatky[String(k)] = clone(v);
+    });
+  }
+  return s;
+}
 function emptyStore() {
   return {
     v: 2,
     activeSubject: 'os',
-    subjects: { os: emptySubjectStore(), as: emptySubjectStore(), prg: emptySubjectStore() },
-    sandbox: emptySandboxStore()
+    subjects: { os: emptySubjectStore(), as: emptySubjectStore(), prg: emptySubjectStore(), cj: emptySubjectStore() },
+    sandbox: emptySandboxStore(),
+    cj: emptyCjStore()
   };
 }
 function sanitizeQuizStat(st) {
@@ -645,7 +712,8 @@ function sanitizeQuizStat(st) {
 }
 function sanitizeQuizItem(it, fallbackQid) {
   if (!it || typeof it !== 'object') return null;
-  const typ = it.typ === 'abcd' || it.typ === 'pn' || it.typ === 'karta' ? it.typ : null;
+  const rawTyp = (it.typ === 'kartička' || it.typ === 'karticka') ? 'karta' : it.typ;
+  const typ = rawTyp === 'abcd' || rawTyp === 'pn' || rawTyp === 'karta' ? rawTyp : null;
   if (!typ || it.id == null) return null;
   const qid = Number(it.qid != null ? it.qid : fallbackQid);
   if (!isFinite(qid) || qid <= 0) return null;
@@ -757,16 +825,18 @@ function sanitizeSubjectStore(o) {
 function sanitizeStore(o) {
   const s = emptyStore();
   if (!o || typeof o !== 'object') return s;
-  s.activeSubject = (o.activeSubject === 'as' || o.activeSubject === 'prg') ? o.activeSubject : 'os';
+  s.activeSubject = (o.activeSubject === 'as' || o.activeSubject === 'prg' || o.activeSubject === 'cj') ? o.activeSubject : 'os';
   if (o.subjects && typeof o.subjects === 'object') {
     s.subjects.os = sanitizeSubjectStore(o.subjects.os);
     s.subjects.as = sanitizeSubjectStore(o.subjects.as);
     s.subjects.prg = sanitizeSubjectStore(o.subjects.prg);
+    s.subjects.cj = sanitizeSubjectStore(o.subjects.cj);
   } else if (o.edits || o.notes || o.progress || o.attempts || o.quiz) {
     // Zpětná kompatibilita: původní v1 úložiště/záloha patří předmětu OS
     s.subjects.os = sanitizeSubjectStore(o);
   }
   s.sandbox = sanitizeSandboxStore(o.sandbox);
+  s.cj = sanitizeCjStore(o.cj);
   return s;
 }
 let store;
@@ -818,11 +888,24 @@ function normIde(ide) {
     }))
   };
 }
+function normDilo(d, fallbackId) {
+  if (!d || typeof d !== 'object') return null;
+  return {
+    id: Number(d.id != null ? d.id : fallbackId),
+    autor: String(d.autor || ''),
+    nazev: String(d.nazev || ''),
+    preklad: String(d.preklad || ''),
+    rv: String(d.rv || ''),
+    lz: String(d.lz || ''),
+    k: String(d.k || '')
+  };
+}
 function buildQuestions(raw) {
   return (Array.isArray(raw) ? raw : []).filter((q) => q && q.id != null).map((q) => ({
     id: Number(q.id),
     skupina: q.skupina || 'Obecné',
     nazev: String(q.nazev || ''),
+    dilo: normDilo(q.dilo, q.id),
     bloky: (Array.isArray(q.bloky) ? q.bloky : []).map(normBlock),
     ukazky: Array.isArray(q.ukazky) ? q.ukazky.filter(Boolean).map((u) => ({
       blok: u.blok != null && isFinite(Number(u.blok)) ? Math.floor(Number(u.blok)) : 0,
@@ -853,6 +936,15 @@ function buildQuizMap(raw) {
   });
   return map;
 }
+
+const CJ_DILO_BY_ID = {};
+(Array.isArray(window.CJ_DILA) ? window.CJ_DILA : []).forEach((d) => {
+  if (d && d.id != null) CJ_DILO_BY_ID[Number(d.id)] = normDilo(d, d.id);
+});
+const CJ_QUESTIONS_NORM = buildQuestions(window.CJ_QUESTIONS).map((q) => {
+  if (!q.dilo && CJ_DILO_BY_ID[q.id]) q.dilo = clone(CJ_DILO_BY_ID[q.id]);
+  return q;
+});
 
 const SUBJECTS = {
   os: {
@@ -887,6 +979,19 @@ const SUBJECTS = {
     questions: buildQuestions(window.PRG_QUESTIONS),
     quiz: Array.isArray(window.PRG_QUIZ) ? window.PRG_QUIZ : [],
     quizMap: buildQuizMap(window.PRG_QUIZ)
+  },
+  cj: {
+    key: 'cj',
+    code: 'ČJ',
+    name: 'Český jazyk a literatura',
+    isPractical: false,
+    isLiterature: true,
+    defaultExamMin: 15,
+    prepMin: 20,
+    groups: ['A – do konce 18. st.', 'B – 19. st.', 'C – světová 20./21. st.', 'D – česká 20./21. st.', 'Teorie'],
+    questions: CJ_QUESTIONS_NORM,
+    quiz: Array.isArray(window.CJ_QUIZ) ? window.CJ_QUIZ : [],
+    quizMap: buildQuizMap(window.CJ_QUIZ)
   }
 };
 
@@ -904,13 +1009,14 @@ const PRG_GUIDE_BY_QID = indexGuides(window.PRG_GUIDES);
 
 function activeSubjectKey() {
   const k = store && store.activeSubject;
-  return (k === 'as' || k === 'prg') ? k : 'os';
+  return (k === 'as' || k === 'prg' || k === 'cj') ? k : 'os';
 }
 function curSubj() { return SUBJECTS[activeSubjectKey()]; }
-function subjStore() {
-  const k = activeSubjectKey();
-  if (!store.subjects) store.subjects = { os: emptySubjectStore(), as: emptySubjectStore(), prg: emptySubjectStore() };
+function subjStore(optKey) {
+  const k = (optKey === 'os' || optKey === 'as' || optKey === 'prg' || optKey === 'cj') ? optKey : activeSubjectKey();
+  if (!store.subjects) store.subjects = { os: emptySubjectStore(), as: emptySubjectStore(), prg: emptySubjectStore(), cj: emptySubjectStore() };
   if (!store.subjects[k]) store.subjects[k] = emptySubjectStore();
+  if (!store.cj) store.cj = emptyCjStore();
   return store.subjects[k];
 }
 function BASE() { return curSubj().questions; }
@@ -923,13 +1029,16 @@ function guideFor(qid) {
   return null;
 }
 
-function baseQ(id) { return BASE().find((q) => q.id === id); }
+function baseQ(id, optKey) {
+  const s = (optKey && SUBJECTS[optKey]) ? SUBJECTS[optKey] : curSubj();
+  return s.questions.find((q) => q.id === id);
+}
 function isEdited(id) { return !!subjStore().edits[id]; }
 /** Efektivní otázka (s úpravami uživatele). clean=true odstraní prázdné řádky (pro export, zkoušku). */
-function eff(id, clean) {
-  const b = baseQ(id);
+function eff(id, clean, optKey) {
+  const b = baseQ(id, optKey);
   if (!b) return null;
-  const st = subjStore();
+  const st = subjStore(optKey);
   const e = st.edits[id] || {};
   let bloky = Array.isArray(e.bloky) ? e.bloky.map(normBlock) : clone(b.bloky);
   let dopl = Array.isArray(e.doplnujici) ? e.doplnujici.map(String) : clone(b.doplnujici);
@@ -942,6 +1051,7 @@ function eff(id, clean) {
     id: b.id,
     skupina: b.skupina,
     nazev: b.nazev,
+    dilo: b.dilo ? clone(b.dilo) : null,
     bloky: bloky,
     ukazky: clone(b.ukazky || []),
     ide: b.ide ? clone(b.ide) : null,
@@ -954,7 +1064,33 @@ function exportQ(id) {
   const q = eff(id, true);
   if (!q) return null;
   const s = curSubj();
-  return Object.assign({}, q, { kod: s.code, predmet: s.name });
+  const predmet = s.key === 'cj' ? 'Český jazyk a literatura – ústní zkouška' : s.name;
+  return Object.assign({}, q, { kod: s.code, predmet: predmet });
+}
+function cjLzLabel(lz) {
+  if (lz === 'PO') return 'Poezie';
+  if (lz === 'PR') return 'Próza';
+  if (lz === 'DR') return 'Drama';
+  return lz || '';
+}
+function getCjMyWorkIdSet() {
+  if (!store.cj) store.cj = emptyCjStore();
+  if (typeof window.cjMyWorkIds === 'function') {
+    return new Set((window.cjMyWorkIds(store.cj) || []).map(Number).filter((n) => isFinite(n) && n > 0));
+  }
+  const set = new Set();
+  (Array.isArray(store.cj.seznam) ? store.cj.seznam : []).forEach((row) => {
+    if (row && row.workId != null && isFinite(Number(row.workId))) set.add(Number(row.workId));
+  });
+  return set;
+}
+function cjGradeFromPoints(pts) {
+  const p = Math.max(0, Math.min(28, Math.round(Number(pts) || 0)));
+  if (p >= 25) return { points: p, grade: 1, label: 'výborný', full: '1 (výborný)', rating: 5, selfKey: 'vyborne', selfLabel: 'Výborné' };
+  if (p >= 21) return { points: p, grade: 2, label: 'chvalitebný', full: '2 (chvalitebný)', rating: 4, selfKey: 'dobre', selfLabel: 'Dobré' };
+  if (p >= 17) return { points: p, grade: 3, label: 'dobrý', full: '3 (dobrý)', rating: 3, selfKey: 'dobre', selfLabel: 'Dobré' };
+  if (p >= 13) return { points: p, grade: 4, label: 'dostatečný', full: '4 (dostatečný)', rating: 2, selfKey: 'slabe', selfLabel: 'Slabé' };
+  return { points: p, grade: 5, label: 'nedostatečný', full: '5 (nedostatečný)', rating: 1, selfKey: 'slabe', selfLabel: 'Slabé' };
 }
 function statusOf(id) { const p = subjStore().progress[id]; return p && p.status ? p.status : 'nenacviceno'; }
 function setStatus(id, s) { subjStore().progress[id] = Object.assign({}, subjStore().progress[id], { status: s }); saveSoon(); }
@@ -1290,12 +1426,17 @@ function setTitle(t) {
 
 function paintSubjectUI() {
   const s = curSubj();
+  const isCj = s.key === 'cj';
   const mark = $('#brand-mark');
   const subname = $('#brand-subname');
   const link = $('#brand-link');
+  const navEditor = $('#nav-editor');
+  const navCetba = $('#nav-cetba');
   if (mark) mark.textContent = s.code;
   if (subname) subname.textContent = s.name;
   if (link) link.setAttribute('aria-label', 'Maturita ' + s.code + ' – přehled otázek');
+  if (navEditor) navEditor.hidden = isCj;
+  if (navCetba) navCetba.hidden = !isCj;
   document.querySelectorAll('#subject-switch .subject-btn').forEach((btn) => {
     const active = btn.dataset.subj === s.key;
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
@@ -1303,7 +1444,7 @@ function paintSubjectUI() {
 }
 
 async function switchSubject(nextKey) {
-  if (nextKey !== 'os' && nextKey !== 'as' && nextKey !== 'prg') return;
+  if (nextKey !== 'os' && nextKey !== 'as' && nextKey !== 'prg' && nextKey !== 'cj') return;
   if (nextKey === activeSubjectKey()) return;
   if (exam && (exam.phase === 'prep' || exam.phase === 'speech' || exam.phase === 'practical')) {
     const ok = await confirmDialog({
@@ -1321,7 +1462,12 @@ async function switchSubject(nextKey) {
   lastDrawnId = null;
 
   filterState.group = 'all';
+  filterState.status = 'all';
   filterState.q = '';
+  filterState.cjScope = 'all';
+  filterState.cjLz = 'all';
+  quizFilterState.scope = 'all';
+  quizFilterState.q = '';
   store.activeSubject = nextKey;
   saveNow();
   paintSubjectUI();
@@ -1339,6 +1485,14 @@ async function switchSubject(nextKey) {
     location.hash = '#/zkouska';
     return;
   }
+  if ((r.name === 'cetba' || r.name === 'trener') && nextKey !== 'cj') {
+    location.hash = '#/';
+    return;
+  }
+  if (r.name === 'editor' && nextKey === 'cj') {
+    location.hash = '#/';
+    return;
+  }
   route();
 }
 
@@ -1353,9 +1507,15 @@ function route() {
   cleanups = [];
   const r = parseRoute();
   if (prev === 'zkouska' && r.name !== 'zkouska') examLeave();
+  if ((r.name === 'cetba' || r.name === 'trener') && activeSubjectKey() !== 'cj') {
+    store.activeSubject = 'cj';
+    saveSoon();
+    paintSubjectUI();
+  }
   routeName = r.name;
+  const activeNavKey = r.name === 'otazka' ? 'prehled' : r.name === 'trener' ? 'cetba' : r.name;
   document.querySelectorAll('.nav-link').forEach((a) => {
-    const on = a.dataset.route === (r.name === 'otazka' ? 'prehled' : r.name);
+    const on = a.dataset.route === activeNavKey;
     a.classList.toggle('active', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -1365,9 +1525,40 @@ function route() {
     if (r.name === 'otazka') viewDetail(parseInt(r.arg, 10));
     else if (r.name === 'zkouska') viewExam(r.arg ? parseInt(r.arg, 10) : null);
     else if (r.name === 'editor') viewEditor(r.arg ? parseInt(r.arg, 10) : null);
+    else if (r.name === 'cetba') {
+      if (typeof window.viewCetba === 'function') {
+        window.viewCetba(main);
+      } else if (document.readyState === 'loading') {
+        setTitle('Četba');
+        main.appendChild(h('section', { class: 'panel empty' }, h('h1', { text: 'Načítání formuláře četby…' })));
+      } else {
+        setTitle('Četba');
+        main.appendChild(h('section', { class: 'panel empty' },
+          h('h1', { text: 'Modul Četba není načten' }),
+          h('p', { text: 'Zkontroluj soubor src/cetba.js a přestav aplikaci pomocí python3 build.py.' }),
+          h('a', { class: 'btn btn-primary', href: '#/', text: 'Zpět na přehled' })
+        ));
+      }
+    }
+    else if (r.name === 'trener') {
+      const tid = r.arg ? parseInt(r.arg, 10) : null;
+      if (typeof window.viewTrener === 'function') {
+        window.viewTrener(main, isFinite(tid) && tid > 0 ? tid : null);
+      } else if (document.readyState === 'loading') {
+        setTitle('Trenér rozboru výňatku');
+        main.appendChild(h('section', { class: 'panel empty' }, h('h1', { text: 'Načítání trenéra výňatků…' })));
+      } else {
+        setTitle('Trenér rozboru výňatku');
+        main.appendChild(h('section', { class: 'panel empty' },
+          h('h1', { text: 'Modul Trenér výňatků není načten' }),
+          h('p', { text: 'Zkontroluj soubor src/cetba.js a přestav aplikaci pomocí python3 build.py.' }),
+          h('a', { class: 'btn btn-primary', href: '#/', text: 'Zpět na přehled' })
+        ));
+      }
+    }
     else if (r.name === 'kviz') {
       if (!r.arg) viewQuizLobby();
-      else if (r.arg === 'mix' || r.arg === 'chyby') viewQuizPlay(r.arg);
+      else if (r.arg === 'mix' || r.arg === 'chyby' || r.arg === 'seznam' || r.arg === 'teorie') viewQuizPlay(r.arg);
       else if (r.sub === 'sprava') viewQuizManage(parseInt(r.arg, 10));
       else viewQuizPlay(parseInt(r.arg, 10));
     }
@@ -1380,7 +1571,7 @@ function route() {
   }
   fitAll(main);
   requestAnimationFrame(() => fitAll(main));
-  if (prev !== r.name || r.name === 'otazka' || r.name === 'kviz' || r.name === 'editor') window.scrollTo(0, 0);
+  if (prev !== r.name || r.name === 'otazka' || r.name === 'kviz' || r.name === 'editor' || r.name === 'cetba' || r.name === 'trener') window.scrollTo(0, 0);
   const t = $('h1', main);
   if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
 }
@@ -1389,7 +1580,8 @@ window.addEventListener('hashchange', route);
 /* ======================================================================
    Přehled otázek aktivního předmětu
    ====================================================================== */
-const filterState = { group: 'all', status: 'all', q: '' };
+const filterState = { group: 'all', status: 'all', q: '', cjScope: 'all', cjLz: 'all' };
+const quizFilterState = { scope: 'all', q: '' };
 
 function asciiSlug(s) {
   return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -1404,6 +1596,7 @@ function summaryCounts() {
 function viewOverview() {
   setTitle('');
   const s = curSubj();
+  const isLit = !!s.isLiterature;
   const questions = BASE();
   const counts = summaryCounts();
   const total = questions.length;
@@ -1418,9 +1611,14 @@ function viewOverview() {
         ? 'Stáhnout 1 otázku (ZIP)'
         : 'Stáhnout vše (ZIP)';
 
+  const worksList = isLit ? questions.filter((q) => q.dilo || q.id <= 117) : [];
+  const theoryList = isLit ? questions.filter((q) => q.skupina === 'Teorie' || q.id >= 201) : [];
+
   const eyebrowText = s.isPractical
     ? 'Přehled ' + total + (total === 1 ? ' otázky' : ' otázek') + ' · Praktická příprava · volitelný čas u PC (výchozí ' + (s.defaultExamMin || 240) + ' min)'
-    : 'Přehled ' + total + (total === 1 ? ' otázky' : ' otázek') + ' · 15 min příprava + 15 min projev';
+    : isLit
+      ? 'Přehled ' + worksList.length + ' literárních děl a ' + theoryList.length + ' okruhů teorie · 20 min příprava + 15 min ústní zkouška'
+      : 'Přehled ' + total + (total === 1 ? ' otázky' : ' otázek') + ' · 15 min příprava + 15 min projev';
 
   const header = h('section', { class: 'page-head' },
     h('div', { class: 'page-head-copy' },
@@ -1454,6 +1652,42 @@ function viewOverview() {
     )
   );
 
+  let cjBanner = null;
+  const myWorkIds = isLit ? getCjMyWorkIdSet() : new Set();
+  if (isLit) {
+    const cjState = store.cj || emptyCjStore();
+    const val = typeof window.cjValidateSeznam === 'function' ? window.cjValidateSeznam(cjState) : null;
+    const seznamArr = Array.isArray(cjState.seznam) ? cjState.seznam : [];
+    const filledCnt = val && val.filled != null
+      ? val.filled
+      : seznamArr.filter((r) => r && (r.workId || (r.custom && (r.custom.autor || r.custom.nazev)))).length;
+    const isOk = !!(val && val.ok);
+    const valText = val
+      ? (isOk
+        ? 'Seznam splňuje maturitní pravidla (' + (val.mode === 'new' ? 'nová pravidla' : 'stávající pravidla') + ').'
+        : (val.errors && val.errors.length ? val.errors[0] + (val.errors.length > 1 ? ' (+' + (val.errors.length - 1) + ' další)' : '') : 'Seznam ještě nesplňuje všechna pravidla.'))
+      : (filledCnt === 20 ? 'Vybráno všech 20 děl.' : 'Vyber 20 děl ve formuláři Četba.');
+
+    cjBanner = h('section', { class: 'panel cj-overview-banner', id: 'cj-overview-banner', 'aria-label': 'Stav seznamu četby' },
+      h('div', { class: 'cj-banner-copy' },
+        h('div', { class: 'cj-banner-title-row' },
+          h('h2', { id: 'cj-overview-list-title', text: 'Můj seznam četby (' + filledCnt + '/20 děl)' }),
+          h('span', {
+            class: 'tag ' + (isOk ? 'tag-status-umim' : 'tag-edited'),
+            id: 'cj-overview-val-badge',
+            text: isOk ? 'Splňuje pravidla ✓' : 'Nesplňuje pravidla'
+          }),
+          cjState.odevzdano ? h('span', { class: 'tag tag-group', text: 'Odevzdáno řediteli' }) : null
+        ),
+        h('p', { class: 'muted-hint', id: 'cj-overview-val-hint', text: valText })
+      ),
+      h('div', { class: 'cj-banner-actions' },
+        h('a', { class: 'btn btn-primary btn-sm', id: 'btn-cj-goto-cetba', href: '#/cetba', text: 'Formulář četby (20 děl) →' }),
+        h('a', { class: 'btn btn-sm', id: 'btn-cj-goto-trener', href: '#/trener', text: 'Trenér výňatku →' })
+      )
+    );
+  }
+
   const summary = h('section', { class: 'panel overview-summary', 'aria-label': 'Souhrn přípravy' },
     h('div', { class: 'summary-metrics' },
       h('div', { class: 'metric' },
@@ -1481,7 +1715,7 @@ function viewOverview() {
 
   const searchInput = h('input', {
     class: 'input search-input', id: 'filter-search', type: 'search',
-    placeholder: 'Hledat v názvu nebo bodech osnovy…',
+    placeholder: isLit ? 'Hledat autora, název díla, téma nebo pojem…' : 'Hledat v názvu nebo bodech osnovy…',
     'aria-label': 'Hledat v otázkách',
     value: filterState.q,
     oninput: (ev) => { filterState.q = ev.target.value; renderList(); }
@@ -1497,7 +1731,19 @@ function viewOverview() {
       class: 'chip' + (filterState.group === g ? ' active' : ''),
       id: 'filter-group-' + asciiSlug(g), type: 'button',
       'data-group': g,
-      onclick: () => { filterState.group = g; updateFilterUI(); renderList(); }
+      onclick: () => {
+        filterState.group = g;
+        if (isLit) {
+          if (g === 'Teorie') {
+            filterState.cjLz = 'all';
+            if (filterState.cjScope === 'works' || filterState.cjScope === 'my20') filterState.cjScope = 'all';
+          } else if (filterState.cjScope === 'theory') {
+            filterState.cjScope = 'all';
+          }
+        }
+        updateFilterUI();
+        renderList();
+      }
     }, g));
   });
 
@@ -1515,12 +1761,68 @@ function viewOverview() {
     }, stItem.label));
   });
 
+  let cjScopeRow = null;
+  let cjLzRow = null;
+  if (isLit) {
+    const scopeDefs = [
+      { key: 'all', label: 'Vše (' + total + ')' },
+      { key: 'works', label: 'Všechna díla (' + worksList.length + ')' },
+      { key: 'my20', label: 'Můj seznam (' + myWorkIds.size + '/20)' },
+      { key: 'theory', label: 'Teorie (' + theoryList.length + ')' }
+    ];
+    cjScopeRow = h('div', { class: 'chip-row', id: 'cj-filter-scope-row', role: 'group', 'aria-label': 'Rozsah seznamu ČJ' },
+      scopeDefs.map((sd) => h('button', {
+        class: 'chip' + (filterState.cjScope === sd.key ? ' active' : ''),
+        id: 'filter-cj-scope-' + sd.key,
+        type: 'button',
+        'data-cj-scope': sd.key,
+        onclick: () => {
+          filterState.cjScope = sd.key;
+          if (sd.key === 'theory') {
+            filterState.cjLz = 'all';
+            if (filterState.group !== 'all' && filterState.group !== 'Teorie') filterState.group = 'all';
+          } else if ((sd.key === 'works' || sd.key === 'my20') && filterState.group === 'Teorie') {
+            filterState.group = 'all';
+          }
+          updateFilterUI();
+          renderList();
+        }
+      }, sd.label))
+    );
+
+    const lzDefs = [
+      { key: 'all', label: 'Všechny žánry' },
+      { key: 'PO', label: 'PO · Poezie' },
+      { key: 'PR', label: 'PR · Próza' },
+      { key: 'DR', label: 'DR · Drama' }
+    ];
+    cjLzRow = h('div', { class: 'chip-row', id: 'cj-filter-lz-row', role: 'group', 'aria-label': 'Literární druh a žánr' },
+      lzDefs.map((ld) => h('button', {
+        class: 'chip' + (filterState.cjLz === ld.key ? ' active' : ''),
+        id: 'filter-cj-lz-' + ld.key,
+        type: 'button',
+        'data-cj-lz': ld.key,
+        onclick: () => {
+          filterState.cjLz = ld.key;
+          if (ld.key !== 'all') {
+            if (filterState.cjScope === 'theory') filterState.cjScope = 'works';
+            if (filterState.group === 'Teorie') filterState.group = 'all';
+          }
+          updateFilterUI();
+          renderList();
+        }
+      }, ld.label))
+    );
+  }
+
   const filterCount = h('p', { class: 'filter-count', id: 'filter-count' });
 
   const filters = h('section', { class: 'filters', 'aria-label': 'Filtrování otázek' },
     h('div', { class: 'filter-top' }, searchInput, filterCount),
     h('div', { class: 'filter-rows' },
+      cjScopeRow,
       h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Skupina' }, grpBtns),
+      cjLzRow,
       h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Stav přípravy' }, stBtns)
     )
   );
@@ -1535,6 +1837,12 @@ function viewOverview() {
     filters.querySelectorAll('[id^="filter-status-"]').forEach((b) => {
       const stKey = b.dataset.status || 'all';
       b.classList.toggle('active', filterState.status === stKey);
+    });
+    filters.querySelectorAll('[data-cj-scope]').forEach((b) => {
+      b.classList.toggle('active', filterState.cjScope === b.dataset.cjScope);
+    });
+    filters.querySelectorAll('[data-cj-lz]').forEach((b) => {
+      b.classList.toggle('active', filterState.cjLz === b.dataset.cjLz);
     });
   }
 
@@ -1560,11 +1868,19 @@ function viewOverview() {
     }
     const qLower = filterState.q.trim().toLowerCase();
     const filtered = questions.filter((q) => {
+      if (isLit) {
+        if (filterState.cjScope === 'works' && !(q.dilo || q.id <= 117)) return false;
+        if (filterState.cjScope === 'my20' && !myWorkIds.has(q.id)) return false;
+        if (filterState.cjScope === 'theory' && q.skupina !== 'Teorie' && q.id < 201) return false;
+        if (filterState.cjLz !== 'all' && (!q.dilo || q.dilo.lz !== filterState.cjLz)) return false;
+      }
       if (filterState.group !== 'all' && q.skupina !== filterState.group) return false;
       if (filterState.status !== 'all' && statusOf(q.id) !== filterState.status) return false;
       if (qLower) {
         const eq = eff(q.id, true);
+        const diloParts = eq.dilo ? [eq.dilo.autor, eq.dilo.nazev, eq.dilo.preklad, eq.dilo.rv, eq.dilo.lz, eq.dilo.k] : [];
         const hayRaw = [eq.id, eq.nazev, eq.skupina, eq.poznamky]
+          .concat(diloParts)
           .concat(eq.bloky.map((b) => b.nadpis + ' ' + b.body.join(' ') + ' ' + b.priklady.join(' ')))
           .concat(eq.doplnujici || [])
           .join(' ').toLowerCase();
@@ -1576,11 +1892,25 @@ function viewOverview() {
     filterCount.textContent = 'Zobrazeno ' + filtered.length + ' z ' + questions.length;
     if (!filtered.length) {
       list.appendChild(h('li', { class: 'empty' },
-        h('h2', { text: 'Žádná otázka neodpovídá filtru' }),
-        h('button', {
-          class: 'btn', id: 'btn-reset-filters', type: 'button',
-          onclick: () => { filterState.group = 'all'; filterState.status = 'all'; filterState.q = ''; searchInput.value = ''; updateFilterUI(); renderList(); }
-        }, 'Zrušit filtry')
+        h('h2', { text: isLit && filterState.cjScope === 'my20' && myWorkIds.size === 0 ? 'Tvůj seznam četby je zatím prázdný' : 'Žádná otázka neodpovídá filtru' }),
+        h('div', { class: 'exam-actions quiz-empty-actions' },
+          isLit && filterState.cjScope === 'my20' && myWorkIds.size === 0
+            ? h('a', { class: 'btn btn-primary', href: '#/cetba', text: 'Vybrat 20 děl v záložce Četba' })
+            : null,
+          h('button', {
+            class: 'btn', id: 'btn-reset-filters', type: 'button',
+            onclick: () => {
+              filterState.group = 'all';
+              filterState.status = 'all';
+              filterState.q = '';
+              filterState.cjScope = 'all';
+              filterState.cjLz = 'all';
+              searchInput.value = '';
+              updateFilterUI();
+              renderList();
+            }
+          }, 'Zrušit filtry')
+        )
       ));
       return;
     }
@@ -1591,6 +1921,7 @@ function viewOverview() {
       const stats = qStats(q.id);
       const mins = totalMin(q.bloky);
       const edited = isEdited(q.id);
+      const inMyList = isLit && myWorkIds.has(q.id);
 
       const sel = h('select', {
         class: 'status-select status-' + st,
@@ -1609,16 +1940,26 @@ function viewOverview() {
         plural(q.bloky.length, ['blok', 'bloky', 'bloků']) + ' · ' + fmtMin(mins),
         stats.n ? plural(stats.n, ['pokus', 'pokusy', 'pokusů']) : 'bez pokusu'
       ];
+      if (q.dilo && q.dilo.rv) metaParts.unshift('vyd. ' + q.dilo.rv);
       if (stats.lastRating) metaParts.push('naposledy ' + stats.lastRating + '/5');
+
+      const tagsEl = q.dilo
+        ? h('span', { class: 'q-tags' },
+            h('span', { class: 'tag tag-group', title: q.skupina, text: q.dilo.k || q.skupina }),
+            q.dilo.lz ? h('span', { class: 'tag tag-cj-lz', title: cjLzLabel(q.dilo.lz), text: q.dilo.lz }) : null,
+            inMyList ? h('span', { class: 'tag tag-cj-my', text: '★ Můj seznam' }) : null,
+            edited ? h('span', { class: 'tag tag-edited', text: 'Upraveno' }) : null
+          )
+        : h('span', { class: 'q-tags' },
+            h('span', { class: 'tag tag-group', text: q.skupina }),
+            edited ? h('span', { class: 'tag tag-edited', text: 'Upraveno' }) : null
+          );
 
       list.appendChild(h('li', { class: 'q-item', id: 'q-item-' + q.id },
         h('a', { class: 'q-main', id: 'q-link-' + q.id, href: '#/otazka/' + q.id },
           h('span', { class: 'q-num', text: pad2(q.id) }),
           h('span', { class: 'q-body' },
-            h('span', { class: 'q-tags' },
-              h('span', { class: 'tag tag-group', text: q.skupina }),
-              edited ? h('span', { class: 'tag tag-edited', text: 'Upraveno' }) : null
-            ),
+            tagsEl,
             h('span', { class: 'q-title', text: q.nazev }),
             h('span', { class: 'q-meta', text: metaParts.join(' · ') })
           )
@@ -1632,6 +1973,7 @@ function viewOverview() {
   }
 
   main.appendChild(header);
+  if (cjBanner) main.appendChild(cjBanner);
   main.appendChild(summary);
   main.appendChild(filters);
   main.appendChild(list);
@@ -6201,12 +6543,21 @@ function viewDetail(id) {
   }
 
   const detailQz = computeQuizSummary(effQuizItems(id));
+  const isLit = !!curSubj().isLiterature;
+  const dilo = base.dilo;
+  const detailMyBadge = isLit && dilo ? h('span', {
+    class: 'tag tag-cj-my', id: 'detail-cj-my-badge', text: '★ Můj seznam',
+    hidden: !getCjMyWorkIdSet().has(id)
+  }) : null;
+
   const head = h('section', { class: 'detail-head' },
     backLink,
     h('div', { class: 'detail-title-row' },
       h('div', { class: 'detail-tags' },
-        h('span', { class: 'tag tag-num', text: 'Otázka ' + pad2(base.id) }),
+        h('span', { class: 'tag tag-num', text: (isLit && dilo ? 'Dílo ' : 'Otázka ') + pad2(base.id) }),
         h('span', { class: 'tag tag-group', text: base.skupina }),
+        dilo && dilo.lz ? h('span', { class: 'tag tag-cj-lz', title: cjLzLabel(dilo.lz), text: dilo.lz }) : null,
+        detailMyBadge,
         editedBadge,
         detailQz.totalSeen > 0 ? h('span', {
           class: 'tag tag-quiz-acc', id: 'detail-quiz-accuracy',
@@ -6255,6 +6606,92 @@ function viewDetail(id) {
       resetBtn
     )
   );
+
+  /* Karta literárního díla (pouze ČJ díla 1–117) */
+  let cjWorkCard = null;
+  if (isLit && dilo) {
+    const toggleWrap = h('div', { class: 'cj-work-actions' });
+    function paintWorkCardToggle() {
+      clear(toggleWrap);
+      if (!store.cj) store.cj = emptyCjStore();
+      if (!Array.isArray(store.cj.seznam) || store.cj.seznam.length !== 20) store.cj.seznam = emptyCjSeznam();
+      const seznam = store.cj.seznam;
+      const idxInList = seznam.findIndex((r) => r && Number(r.workId) === id);
+      const freeIdx = seznam.findIndex((r) => r && !r.workId && !(r.custom && (r.custom.autor || r.custom.nazev)));
+      if (detailMyBadge) detailMyBadge.hidden = idxInList === -1;
+
+      if (idxInList !== -1) {
+        toggleWrap.appendChild(h('button', {
+          class: 'btn btn-sm cj-in-list-btn',
+          id: 'btn-cj-toggle-list',
+          type: 'button',
+          'aria-pressed': 'true',
+          onclick: () => {
+            store.cj.seznam[idxInList] = { row: idxInList + 1, workId: null, custom: null };
+            saveNow();
+            paintWorkCardToggle();
+            toast('Dílo bylo odebráno ze seznamu četby.');
+          }
+        }, '✓ V mém seznamu (' + (idxInList + 1) + '. / 20)'));
+      } else if (freeIdx !== -1) {
+        toggleWrap.appendChild(h('button', {
+          class: 'btn btn-sm',
+          id: 'btn-cj-toggle-list',
+          type: 'button',
+          'aria-pressed': 'false',
+          onclick: () => {
+            store.cj.seznam[freeIdx] = { row: freeIdx + 1, workId: id, custom: null };
+            saveNow();
+            paintWorkCardToggle();
+            toast('Dílo přidáno na ' + (freeIdx + 1) + '. místo tvého seznamu.');
+          }
+        }, '★ Přidat do mého seznamu'));
+      } else {
+        toggleWrap.appendChild(h('button', {
+          class: 'btn btn-sm',
+          id: 'btn-cj-toggle-list',
+          type: 'button',
+          disabled: true
+        }, 'Seznam je plný (20/20)'));
+        toggleWrap.appendChild(h('a', {
+          class: 'btn btn-quiet btn-sm',
+          id: 'btn-cj-manage-list',
+          href: '#/cetba',
+          text: 'Upravit seznam →'
+        }));
+      }
+
+      toggleWrap.appendChild(h('a', {
+        class: 'btn btn-primary btn-sm',
+        id: 'btn-cj-work-trener',
+        href: '#/trener/' + id,
+        text: 'Rozbor výňatku →'
+      }));
+    }
+
+    const metaItems = [
+      { label: 'Autor', val: dilo.autor },
+      { label: 'Název', val: dilo.nazev }
+    ];
+    if (dilo.preklad && dilo.preklad.trim()) metaItems.push({ label: 'Překladatel', val: dilo.preklad });
+    if (dilo.rv && dilo.rv.trim()) metaItems.push({ label: 'Rok vydání', val: dilo.rv });
+    metaItems.push({ label: 'LŽ (literární druh/žánr)', val: dilo.lz + (cjLzLabel(dilo.lz) ? ' – ' + cjLzLabel(dilo.lz) : '') });
+    metaItems.push({ label: 'K (období)', val: dilo.k + ' · ' + base.skupina });
+
+    cjWorkCard = h('section', { class: 'panel cj-work-card', id: 'cj-work-card', 'aria-labelledby': 'cj-work-card-heading' },
+      h('div', { class: 'panel-head' },
+        h('h2', { id: 'cj-work-card-heading', text: 'Karta literárního díla' }),
+        toggleWrap
+      ),
+      h('dl', { class: 'cj-meta-grid' },
+        metaItems.map((m) => h('div', { class: 'cj-meta-item' },
+          h('dt', { text: m.label }),
+          h('dd', { text: m.val })
+        ))
+      )
+    );
+    paintWorkCardToggle();
+  }
 
   /* Časová osa */
   const targetMin = curSubj().defaultExamMin || 15;
@@ -6556,6 +6993,7 @@ function viewDetail(id) {
   const prgIdeEl = activeSubjectKey() === 'prg' ? renderPrgIde(data) : null;
 
   main.appendChild(head);
+  if (cjWorkCard) main.appendChild(cjWorkCard);
   main.appendChild(timelineSec);
   if (guide) main.appendChild(renderUiGuide(guide));
   if (prgIdeEl) main.appendChild(prgIdeEl);
@@ -6578,8 +7016,8 @@ function viewDetail(id) {
 let exam = null;
 let lastDrawnId = null;
 
-function drawQuestion() {
-  const questions = BASE();
+function drawQuestion(poolList) {
+  const questions = Array.isArray(poolList) && poolList.length ? poolList : BASE();
   if (!questions.length) return null;
   const weights = questions.map((q) => {
     const st = statusOf(q.id);
@@ -6624,13 +7062,35 @@ function viewExam(presetQid) {
 
   const subjKey = activeSubjectKey();
   const subjObj = curSubj();
+  const isLit = !!subjObj.isLiterature;
+  const prepSec = (subjObj.prepMin || 15) * 60;
+  const speechSec = (subjObj.defaultExamMin || 15) * 60;
+
+  function getCjCandidates(poolMode) {
+    const allWorks = questions.filter((q) => q.dilo || q.id <= 117);
+    if (poolMode === 'my20') {
+      const myIds = getCjMyWorkIdSet();
+      const mine = allWorks.filter((q) => myIds.has(q.id));
+      if (mine.length) return mine;
+    }
+    return allWorks.length ? allWorks : questions;
+  }
+
+  function drawForExam(poolMode) {
+    if (isLit) return drawQuestion(getCjCandidates(poolMode));
+    return drawQuestion(questions);
+  }
+
   // Pokud běží zkouška a nepřišlo jiné presetQid, navážeme na ni
   if (!exam || exam.subject !== subjKey || exam.phase === 'saved' || (presetQid && baseQ(presetQid) && exam.qid !== presetQid && exam.phase === 'setup')) {
-    const initId = (presetQid && baseQ(presetQid)) ? presetQid : drawQuestion();
+    const initPoolMode = isLit ? 'my20' : 'all';
+    const initId = (presetQid && baseQ(presetQid)) ? presetQid : drawForExam(initPoolMode);
     exam = {
       subject: subjKey,
       phase: 'setup',
       qid: initId,
+      cjPoolMode: initPoolMode,
+      cjPoints: 21,
       examMin: subjObj.defaultExamMin || 15,
       recordMic: false,
       paused: false,
@@ -6681,21 +7141,72 @@ function viewExam(presetQid) {
     const st = statusOf(q.id);
     const stats = qStats(q.id);
     const isPractical = !!curSubj().isPractical;
+    const myIds = isLit ? getCjMyWorkIdSet() : new Set();
 
     const selectQ = h('select', {
       class: 'input', id: 'exam-select-q', 'aria-label': 'Vybrat konkrétní otázku',
       onchange: (ev) => { exam.qid = Number(ev.target.value); paint(); }
     }, questions.map((item) => h('option', {
       value: String(item.id), selected: item.id === exam.qid,
-      text: pad2(item.id) + '. ' + item.nazev + ' (' + statusLabel(statusOf(item.id)) + ')'
+      text: pad2(item.id) + '. ' + (isLit && myIds.has(item.id) ? '★ ' : '') + item.nazev + ' (' + statusLabel(statusOf(item.id)) + ')'
     })));
 
     main.appendChild(h('section', { class: 'page-head' },
       h('div', { class: 'page-head-copy' },
-        h('p', { class: 'eyebrow', text: (isPractical ? 'Praktická maturitní zkouška u PC · ' : 'Simulace maturitní zkoušky · ') + curSubj().name }),
+        h('p', { class: 'eyebrow', text: (isPractical ? 'Praktická maturitní zkouška u PC · ' : isLit ? 'Ústní maturitní zkouška (20 min příprava + 15 min řeč) · ' : 'Simulace maturitní zkoušky · ') + curSubj().name }),
         h('h1', { text: isPractical ? 'Praktická zkouška nanečisto' : 'Zkouška nanečisto' })
       )
     ));
+
+    let cjPoolBox = null;
+    if (isLit) {
+      const poolMode = exam.cjPoolMode === 'all117' ? 'all117' : 'my20';
+      const emptyPrompt = (poolMode === 'my20' && myIds.size === 0)
+        ? h('div', { class: 'alert alert-warn cj-empty-pool-alert', id: 'cj-exam-empty-my20', role: 'status' },
+            h('p', { text: 'Tvůj vlastní seznam 20 děl je zatím prázdný. Vyber díla v záložce Četba, nebo přepni losování na všech 117 děl školního seznamu.' }),
+            h('div', { class: 'exam-actions' },
+              h('a', { class: 'btn btn-primary btn-sm', id: 'btn-cj-exam-goto-cetba', href: '#/cetba', text: 'Vybrat 20 děl v záložce Četba' }),
+              h('button', {
+                class: 'btn btn-sm', id: 'btn-cj-exam-use-all117', type: 'button',
+                onclick: () => {
+                  exam.cjPoolMode = 'all117';
+                  exam.qid = drawForExam('all117');
+                  paint();
+                }
+              }, 'Losovat ze všech 117 děl')
+            )
+          )
+        : null;
+
+      cjPoolBox = h('div', { class: 'cj-exam-pool-box', id: 'cj-exam-pool-box' },
+        h('span', { class: 'field-label', text: 'Okruh losování pracovních listů:' }),
+        h('div', { class: 'chip-row', id: 'cj-exam-pool-toggle', role: 'group', 'aria-label': 'Výběr seznamu pro losování' },
+          h('button', {
+            class: 'chip' + (poolMode === 'my20' ? ' active' : ''),
+            id: 'cj-pool-my20', type: 'button',
+            'aria-pressed': poolMode === 'my20' ? 'true' : 'false',
+            onclick: () => {
+              exam.cjPoolMode = 'my20';
+              if (myIds.size > 0 && !myIds.has(exam.qid)) {
+                exam.qid = drawForExam('my20');
+              }
+              paint();
+            }
+          }, 'Losovat z mého seznamu (20 děl)'),
+          h('button', {
+            class: 'chip' + (poolMode === 'all117' ? ' active' : ''),
+            id: 'cj-pool-all117', type: 'button',
+            'aria-pressed': poolMode === 'all117' ? 'true' : 'false',
+            onclick: () => {
+              exam.cjPoolMode = 'all117';
+              paint();
+            }
+          }, 'Losovat ze všech 117 děl školního seznamu (neodevzdaný seznam do 31. 3.)')
+        ),
+        h('p', { class: 'muted-hint', text: 'Ve vlastním seznamu máš vybráno ' + myIds.size + ' z 20 děl.' }),
+        emptyPrompt
+      );
+    }
 
     let extraCtrl = null;
     let actionBtns = null;
@@ -6787,7 +7298,7 @@ function viewExam(presetQid) {
             exam.savedRecId = null;
             paint();
           }
-        }, 'Zahájit přípravu (15:00)'),
+        }, 'Zahájit přípravu (' + fmtClock(prepSec) + ')'),
         h('button', {
           class: 'btn btn-lg', id: 'btn-exam-start-speech', type: 'button',
           onclick: () => startSpeechPhase()
@@ -6795,22 +7306,32 @@ function viewExam(presetQid) {
       );
     }
 
+    const setupTitle = isLit && q.dilo
+      ? 'Pracovní list č. ' + q.id + ' – ' + q.dilo.autor + ': ' + q.dilo.nazev
+      : q.nazev;
+
     main.appendChild(h('section', { class: 'panel exam-draw-panel', id: 'exam-setup-panel' },
+      cjPoolBox,
       h('div', { class: 'exam-draw-head' },
         h('div', null,
-          h('span', { class: 'tag tag-num', text: 'Vylosovaná otázka ' + pad2(q.id) }),
+          h('span', { class: 'tag tag-num', text: (isLit && q.dilo ? 'Pracovní list č. ' : 'Vylosovaná otázka ') + pad2(q.id) }),
           h('span', { class: 'tag tag-group', text: q.skupina }),
+          q.dilo && q.dilo.lz ? h('span', { class: 'tag tag-cj-lz', text: q.dilo.lz }) : null,
           h('span', { class: 'tag tag-status-' + st, text: statusLabel(st) })
         ),
         h('button', {
           class: 'btn', id: 'btn-exam-redraw', type: 'button',
-          onclick: () => { exam.qid = drawQuestion(); paint(); toast('Vylosována otázka č. ' + exam.qid + '.'); }
+          onclick: () => {
+            exam.qid = drawForExam(exam.cjPoolMode);
+            paint();
+            toast('Vylosováno: č. ' + exam.qid + '.');
+          }
         }, 'Vylosovat jinou')
       ),
-      h('h2', { class: 'exam-topic-title', id: 'exam-topic-title', text: q.nazev }),
+      h('h2', { class: 'exam-topic-title', id: 'exam-topic-title', text: setupTitle }),
       h('p', { class: 'muted-hint', text: 'Losování přednostně vybírá otázky se stavem „Nenacvičeno“ a „Nacvičuji“. ' + (stats.n ? 'Tuto otázku už máš nacvičenou ' + plural(stats.n, ['krát', 'krát', 'krát']) + '.' : 'Tuto otázku jsi ještě nezkoušel/a.') }),
       h('div', { class: 'exam-select-row' },
-        h('label', { for: 'exam-select-q', text: 'Nebo vyber konkrétní číslo:' }),
+        h('label', { for: 'exam-select-q', text: isLit ? 'Nebo vyber konkrétní dílo / okruh:' : 'Nebo vyber konkrétní číslo:' }),
         selectQ
       ),
       extraCtrl,
@@ -6818,11 +7339,11 @@ function viewExam(presetQid) {
     ));
   }
 
-  /* ---- 2. Příprava na potítku (15:00) ---- */
+  /* ---- 2. Příprava na potítku ---- */
   function paintPrep() {
     const q = eff(exam.qid, true);
     const guide = guideFor(q.id);
-    const timerEl = h('div', { class: 'exam-clock', id: 'exam-timer', text: fmtClock(TOTAL_SEC - exam.prepElapsed) });
+    const timerEl = h('div', { class: 'exam-clock', id: 'exam-timer', text: fmtClock(prepSec - exam.prepElapsed) });
     const barFill = h('div', { class: 'exam-bar-fill' });
     const pauseBtn = h('button', {
       class: 'btn', id: 'btn-exam-pause', type: 'button',
@@ -6838,13 +7359,18 @@ function viewExam(presetQid) {
     const notesTa = h('textarea', {
       class: 'input auto notes-area exam-paper', id: 'exam-prep-notes', rows: '8',
       value: exam.prepNotes,
-      placeholder: 'Piš si poznámky jako na papír na potítku – body, pojmy, příklady, časovou kostru…',
+      placeholder: isLit
+        ? 'Poznámky na potítko: zasazení výňatku, kompozice, vypravěč/subjekt, tropy a figury, kontext autora…'
+        : 'Piš si poznámky jako na papír na potítku – body, pojmy, příklady, časovou kostru…',
       'aria-label': 'Poznámky na potítku',
       oninput: (ev) => { exam.prepNotes = ev.target.value; autosize(ev.target); }
     });
 
     const outlinePeek = h('details', { class: 'panel peek-panel', id: 'exam-prep-outline-peek' },
-      h('summary', { id: 'exam-prep-outline-summary', text: 'Nahlédnout do osnovy (nápověda při nácviku)' }),
+      h('summary', {
+        id: 'exam-prep-outline-summary',
+        text: isLit ? 'Charakteristika díla a autora – orientační osnova (' + q.bloky.length + ' bloků, rozbalit)' : 'Nahlédnout do osnovy (nápověda při nácviku)'
+      }),
       h('ul', { class: 'peek-list' }, q.bloky.map((b, bi) => h('li', { class: 'peek-block' },
         h('strong', { class: 'peek-block-title', text: b.nadpis + ' (' + fmtMin(b.minuty) + ')' }),
         b.body.length ? h('ul', { class: 'peek-points' }, b.body.map((pt) => h('li', null, renderRich(pt)))) : null,
@@ -6857,12 +7383,21 @@ function viewExam(presetQid) {
       )))
     );
 
+    const excerptBox = isLit && typeof window.cjRenderWorksheetExcerptBox === 'function'
+      ? window.cjRenderWorksheetExcerptBox(q.id)
+      : null;
+
+    const prepHeading = isLit && q.dilo
+      ? 'Pracovní list č. ' + q.id + ' – ' + q.dilo.autor + ': ' + q.dilo.nazev
+      : q.nazev;
+
     main.appendChild(h('section', { class: 'exam-stage', id: 'exam-prep-stage' },
       h('div', { class: 'exam-top-meta' },
-        h('span', { class: 'tag tag-num', text: 'Příprava · Otázka ' + pad2(q.id) }),
-        h('span', { class: 'tag tag-group', text: q.skupina })
+        h('span', { class: 'tag tag-num', text: 'Příprava (' + fmtClock(prepSec) + ') · ' + (isLit && q.dilo ? 'Pracovní list č. ' : 'Otázka ') + pad2(q.id) }),
+        h('span', { class: 'tag tag-group', text: q.skupina }),
+        q.dilo && q.dilo.lz ? h('span', { class: 'tag tag-cj-lz', text: q.dilo.lz }) : null
       ),
-      h('h1', { class: 'exam-h1', text: q.nazev }),
+      h('h1', { class: 'exam-h1', text: prepHeading }),
       h('div', { class: 'panel timer-panel' },
         h('div', { class: 'timer-caption', text: 'Zbývající čas na přípravu' }),
         timerEl,
@@ -6873,6 +7408,7 @@ function viewExam(presetQid) {
           h('button', { class: 'btn btn-quiet', id: 'btn-exam-abort', type: 'button', onclick: abortExam }, 'Ukončit zkoušku')
         )
       ),
+      excerptBox ? h('div', { id: 'cj-worksheet-excerpt-slot' }, excerptBox) : null,
       h('section', { class: 'panel' },
         h('label', { class: 'field-label', for: 'exam-prep-notes', text: 'Potítko – tvoje poznámky' }),
         notesTa
@@ -6882,9 +7418,9 @@ function viewExam(presetQid) {
 
     exam.lastTs = performance.now();
     function updatePrepUI() {
-      const rem = Math.max(0, TOTAL_SEC - exam.prepElapsed);
+      const rem = Math.max(0, prepSec - exam.prepElapsed);
       timerEl.textContent = fmtClock(rem);
-      barFill.style.width = Math.min(100, (exam.prepElapsed / TOTAL_SEC) * 100) + '%';
+      barFill.style.width = Math.min(100, (exam.prepElapsed / prepSec) * 100) + '%';
     }
     updatePrepUI();
 
@@ -6893,8 +7429,8 @@ function viewExam(presetQid) {
       if (!exam.paused) {
         const dt = Math.min(0.25, Math.max(0, (now - exam.lastTs) / 1000)) * SPEED;
         exam.prepElapsed += dt;
-        if (exam.prepElapsed >= TOTAL_SEC) {
-          exam.prepElapsed = TOTAL_SEC;
+        if (exam.prepElapsed >= prepSec) {
+          exam.prepElapsed = prepSec;
           updatePrepUI();
           beep(2, 660);
           toast('Čas přípravy vypršel. Začíná ústní projev!');
@@ -6937,7 +7473,7 @@ function viewExam(presetQid) {
   function paintSpeech() {
     const q = eff(exam.qid, true);
     const guide = guideFor(q.id);
-    const bloky = q.bloky.length ? q.bloky : [{ nadpis: 'Výklad', minuty: 15, body: [], priklady: [] }];
+    const bloky = q.bloky.length ? q.bloky : [{ nadpis: 'Výklad', minuty: subjObj.defaultExamMin || 15, body: [], priklady: [] }];
     const ranges = [];
     let cum = 0;
     bloky.forEach((b) => {
@@ -6948,8 +7484,8 @@ function viewExam(presetQid) {
     });
     const planTotalSec = Math.max(1, cum * 60);
 
-    const timerEl = h('div', { class: 'exam-clock', id: 'exam-timer', text: fmtClock(TOTAL_SEC) });
-    const elapsedEl = h('div', { class: 'exam-elapsed', id: 'exam-elapsed', text: 'Uplynulo: 0:00 / 15:00' });
+    const timerEl = h('div', { class: 'exam-clock', id: 'exam-timer', text: fmtClock(speechSec) });
+    const elapsedEl = h('div', { class: 'exam-elapsed', id: 'exam-elapsed', text: 'Uplynulo: 0:00 / ' + fmtClock(speechSec) });
     const paceEl = h('div', { class: 'pace-banner pace-ok', id: 'exam-pace', role: 'status', text: 'Jsi v tempu' });
     const playhead = h('div', { class: 'tl-playhead', id: 'exam-playhead' });
 
@@ -6974,15 +7510,20 @@ function viewExam(presetQid) {
     const finishBtn = h('button', {
       class: 'btn btn-primary', id: 'btn-exam-finish-speech', type: 'button',
       onclick: () => finishSpeechPhase()
-    }, 'Ukončit řeč a přejít k otázkám');
+    }, isLit ? 'Ukončit zkoušku a vyhodnotit' : 'Ukončit řeč a přejít k otázkám');
+
+    let cjSpeechOutlinePeek = null;
+    function revealCjOutline() {
+      if (cjSpeechOutlinePeek) cjSpeechOutlinePeek.open = true;
+    }
 
     const prevBlkBtn = h('button', {
       class: 'btn btn-sm', id: 'btn-exam-prev-block', type: 'button',
-      onclick: () => { if (exam.activeBlock > 0) { exam.activeBlock--; updateSpeechUI(); } }
+      onclick: () => { if (exam.activeBlock > 0) { exam.activeBlock--; revealCjOutline(); updateSpeechUI(); } }
     }, '← Předchozí blok');
     const nextBlkBtn = h('button', {
       class: 'btn btn-sm btn-primary', id: 'btn-exam-next-block', type: 'button',
-      onclick: () => { if (exam.activeBlock < bloky.length - 1) { exam.activeBlock++; updateSpeechUI(); } }
+      onclick: () => { if (exam.activeBlock < bloky.length - 1) { exam.activeBlock++; revealCjOutline(); updateSpeechUI(); } }
     }, 'Další blok →');
 
     const tlBar = h('div', { class: 'timeline-bar exam-tl-bar', id: 'exam-timeline-bar' },
@@ -6992,7 +7533,7 @@ function viewExam(presetQid) {
           class: 'tl-seg' + (m <= 0.75 ? ' tl-seg-narrow' : ''), id: 'exam-tl-seg-' + i, type: 'button',
           title: fmtClock(ranges[i].start) + '–' + fmtClock(ranges[i].end) + ' · ' + b.nadpis,
           style: 'flex-grow:' + Math.max(m, 0.2) + ';--seg-h:' + blockHue(i, bloky.length),
-          onclick: () => { exam.activeBlock = i; updateSpeechUI(); }
+          onclick: () => { exam.activeBlock = i; revealCjOutline(); updateSpeechUI(); }
         }, h('span', { class: 'tl-seg-num', text: String(i + 1) }), h('span', { class: 'tl-seg-min', text: fmtMin(b.minuty).replace(' min', 'm') }));
       }),
       playhead
@@ -7021,13 +7562,29 @@ function viewExam(presetQid) {
       );
     });
 
+    const blocksSection = isLit
+      ? (cjSpeechOutlinePeek = h('details', { class: 'panel peek-panel', id: 'cj-speech-outline-peek' },
+          h('summary', { id: 'cj-speech-outline-summary', text: 'Charakteristika díla a autora – orientační osnova (' + bloky.length + ' bloků, rozbalit)' }),
+          h('div', { class: 'exam-blocks-list cj-speech-blocks', id: 'exam-blocks-list' }, blockCards)
+        ))
+      : h('div', { class: 'exam-blocks-list', id: 'exam-blocks-list' }, blockCards);
+
+    const excerptBox = isLit && typeof window.cjRenderWorksheetExcerptBox === 'function'
+      ? window.cjRenderWorksheetExcerptBox(q.id)
+      : null;
+
+    const speechHeading = isLit && q.dilo
+      ? 'Pracovní list č. ' + q.id + ' – ' + q.dilo.autor + ': ' + q.dilo.nazev
+      : q.nazev;
+
     main.appendChild(h('section', { class: 'exam-stage', id: 'exam-speech-stage' },
       h('div', { class: 'exam-top-meta' },
-        h('span', { class: 'tag tag-num', text: 'Ústní projev · Otázka ' + pad2(q.id) }),
+        h('span', { class: 'tag tag-num', text: (isLit && q.dilo ? 'Ústní zkouška · Pracovní list č. ' : 'Ústní projev · Otázka ') + pad2(q.id) }),
         h('span', { class: 'tag tag-group', text: q.skupina }),
+        q.dilo && q.dilo.lz ? h('span', { class: 'tag tag-cj-lz', text: q.dilo.lz }) : null,
         recStatusEl
       ),
-      h('h1', { class: 'exam-h1', text: q.nazev }),
+      h('h1', { class: 'exam-h1', text: speechHeading }),
       h('div', { class: 'panel timer-panel' },
         h('div', { class: 'timer-split' },
           h('div', null,
@@ -7050,7 +7607,8 @@ function viewExam(presetQid) {
         h('h2', { text: 'Tvoje poznámky z potítka' }),
         h('p', { class: 'pre-text', text: exam.prepNotes })
       ) : null,
-      h('div', { class: 'exam-blocks-list', id: 'exam-blocks-list' }, blockCards)
+      excerptBox ? h('div', { id: 'cj-worksheet-excerpt-slot' }, excerptBox) : null,
+      blocksSection
     ));
 
     function clockBlockIdx(t) {
@@ -7062,9 +7620,9 @@ function viewExam(presetQid) {
 
     function updateSpeechUI() {
       const t = exam.speechElapsed;
-      const rem = Math.max(0, TOTAL_SEC - t);
+      const rem = Math.max(0, speechSec - t);
       timerEl.textContent = fmtClock(rem);
-      elapsedEl.textContent = 'Uplynulo: ' + fmtClock(t) + ' / 15:00';
+      elapsedEl.textContent = 'Uplynulo: ' + fmtClock(t) + ' / ' + fmtClock(speechSec);
       playhead.style.left = Math.min(100, (t / planTotalSec) * 100) + '%';
 
       const cur = ranges[exam.activeBlock] || ranges[0];
@@ -7109,11 +7667,11 @@ function viewExam(presetQid) {
       if (!exam.paused) {
         const dt = Math.min(0.25, Math.max(0, (now - exam.lastTs) / 1000)) * SPEED;
         exam.speechElapsed += dt;
-        if (exam.speechElapsed >= TOTAL_SEC) {
-          exam.speechElapsed = TOTAL_SEC;
+        if (exam.speechElapsed >= speechSec) {
+          exam.speechElapsed = speechSec;
           updateSpeechUI();
           beep(3, 880);
-          toast('Čas 15:00 vypršel. Následují doplňující otázky komise.');
+          toast('Čas ' + fmtClock(speechSec) + ' vypršel. Následují doplňující otázky komise.');
           finishSpeechPhase();
           return;
         }
@@ -7407,19 +7965,92 @@ function viewExam(presetQid) {
       : [h('p', { class: 'muted-hint', text: 'U této otázky nejsou žádné doplňující otázky.' })];
 
     const rateLabels = ['1 · Slabé', '2 · S mezerami', '3 · Dobré', '4 · Velmi dobré', '5 · Výborné'];
+    let cjPointsBox = null;
+    let applyCjPoints = null;
+
+    function syncRateButtons(val) {
+      exam.rating = val;
+      [1, 2, 3, 4, 5].forEach((n) => {
+        const b = $('#exam-rate-' + n);
+        if (b) {
+          b.classList.toggle('active', n === val);
+          b.setAttribute('aria-pressed', n === val ? 'true' : 'false');
+        }
+      });
+    }
+
     const rateBtns = [1, 2, 3, 4, 5].map((val) => h('button', {
       class: 'rate-btn' + (exam.rating === val ? ' active' : ''),
       id: 'exam-rate-' + val, type: 'button',
       'aria-pressed': exam.rating === val ? 'true' : 'false',
       onclick: () => {
-        exam.rating = val;
-        [1, 2, 3, 4, 5].forEach((n) => {
-          const b = $('#exam-rate-' + n);
-          b.classList.toggle('active', n === val);
-          b.setAttribute('aria-pressed', n === val ? 'true' : 'false');
-        });
+        syncRateButtons(val);
+        if (isLit && applyCjPoints) {
+          const mapPts = { 5: 26, 4: 22, 3: 18, 2: 14, 1: 8 };
+          applyCjPoints(mapPts[val] != null ? mapPts[val] : 21, false);
+        }
       }
     }, rateLabels[val - 1]));
+
+    if (isLit) {
+      const initPts = exam.cjPoints != null ? Math.max(0, Math.min(28, Number(exam.cjPoints))) : 21;
+      exam.cjPoints = initPts;
+      const gInit = cjGradeFromPoints(initPts);
+      exam.rating = gInit.rating;
+      rateBtns.forEach((b, idx) => {
+        const on = (idx + 1) === exam.rating;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+
+      const rangeIn = h('input', {
+        class: 'cj-points-range', id: 'cj-exam-points', type: 'range',
+        min: '0', max: '28', step: '1', value: String(initPts),
+        'aria-label': 'Bodové hodnocení ústní zkoušky 0 až 28 bodů'
+      });
+      const numIn = h('input', {
+        class: 'input cj-points-num', id: 'cj-exam-points-num', type: 'number',
+        min: '0', max: '28', step: '1', value: String(initPts),
+        'aria-label': 'Počet bodů 0 až 28'
+      });
+      const gradeBadge = h('span', { class: 'tag cj-grade-badge', id: 'cj-exam-grade-badge' });
+      const selfTag = h('span', { class: 'tag', id: 'cj-exam-self-tag' });
+
+      applyCjPoints = function (rawVal, syncRating) {
+        const g = cjGradeFromPoints(rawVal);
+        exam.cjPoints = g.points;
+        rangeIn.value = String(g.points);
+        numIn.value = String(g.points);
+        gradeBadge.textContent = g.points + ' / 28 bodů · Známka: ' + g.full;
+        gradeBadge.className = 'tag cj-grade-badge ' + (g.grade <= 2 ? 'tag-status-umim' : g.grade <= 4 ? 'tag-status-nacvicuji' : 'cj-grade-fail');
+        selfTag.textContent = 'Sebehodnocení: ' + g.selfLabel;
+        if (syncRating !== false) syncRateButtons(g.rating);
+      };
+
+      rangeIn.addEventListener('input', (ev) => applyCjPoints(ev.target.value, true));
+      rangeIn.addEventListener('change', (ev) => applyCjPoints(ev.target.value, true));
+      numIn.addEventListener('input', (ev) => {
+        if (ev.target.value === '') return;
+        applyCjPoints(ev.target.value, true);
+      });
+      numIn.addEventListener('change', (ev) => applyCjPoints(ev.target.value, true));
+
+      cjPointsBox = h('div', { class: 'cj-scoring-box', id: 'cj-exam-scoring' },
+        h('div', { class: 'cj-scoring-head' },
+          h('label', { class: 'field-label', for: 'cj-exam-points', text: 'Bodové hodnocení ústní zkoušky (0–28 bodů)' }),
+          h('div', { class: 'cj-scoring-badges' }, gradeBadge, selfTag)
+        ),
+        h('div', { class: 'cj-scoring-controls' },
+          rangeIn,
+          h('label', { class: 'min-wrap', for: 'cj-exam-points-num' },
+            numIn,
+            h('span', { class: 'min-unit', text: 'b.' })
+          )
+        ),
+        h('p', { class: 'muted-hint cj-scale-hint', text: 'Stupnice: 25–28 b. výborný (1) · 21–24 b. chvalitebný (2) · 17–20 b. dobrý (3) · 13–16 b. dostatečný (4) · 0–12 b. nedostatečný (5)' })
+      );
+      applyCjPoints(initPts, true);
+    }
 
     const improveTa = h('textarea', {
       class: 'input auto', id: 'exam-improve-note', rows: '3',
@@ -7440,7 +8071,7 @@ function viewExam(presetQid) {
     const isPractical = !!curSubj().isPractical;
     main.appendChild(h('section', { class: 'exam-stage', id: 'exam-followup-stage' },
       h('div', { class: 'exam-top-meta' },
-        h('span', { class: 'tag tag-num', text: 'Otázka ' + pad2(q.id) }),
+        h('span', { class: 'tag tag-num', text: (isLit && q.dilo ? 'Pracovní list č. ' : 'Otázka ') + pad2(q.id) }),
         h('span', { class: 'tag', text: (isPractical ? 'Délka praktické části: ' : 'Délka projevu: ') + fmtClockFull(durSec) })
       ),
       h('h1', { text: isPractical ? 'Obhajoba (doplňující otázky) a sebehodnocení' : 'Doplňující otázky a sebehodnocení' }),
@@ -7459,6 +8090,7 @@ function viewExam(presetQid) {
 
       h('section', { class: 'panel' },
         h('h2', { text: 'Jak se ti dařilo?' }),
+        cjPointsBox,
         h('div', { class: 'rate-row', role: 'group', 'aria-label': 'Sebehodnocení 1 až 5' }, rateBtns),
         h('label', { class: 'field-label', for: 'exam-improve-note', text: 'Co příště zlepšit' }),
         improveTa,
@@ -7470,7 +8102,7 @@ function viewExam(presetQid) {
           h('button', {
             class: 'btn btn-primary btn-lg', id: 'btn-exam-save', type: 'button',
             onclick: () => {
-              subjStore().attempts.push({
+              const att = {
                 id: uid('att_'),
                 qid: q.id,
                 date: new Date().toISOString(),
@@ -7480,7 +8112,14 @@ function viewExam(presetQid) {
                 improve: exam.improve.trim(),
                 prepNotes: exam.prepNotes.trim(),
                 recId: exam.savedRecId || null
-              });
+              };
+              if (isLit) {
+                const g = cjGradeFromPoints(exam.cjPoints);
+                att.points = g.points;
+                att.grade = g.grade;
+                att.gradeLabel = g.full;
+              }
+              subjStore().attempts.push(att);
               setStatus(q.id, nextSt);
               saveNow();
               exam.phase = 'saved';
@@ -7501,9 +8140,13 @@ function viewExam(presetQid) {
   function paintSaved() {
     const q = eff(exam.qid, true);
     const qid = q.id;
+    const cjInfo = isLit ? (function () {
+      const g = cjGradeFromPoints(exam.cjPoints);
+      return ' · ' + g.points + '/28 b. (známka ' + g.full + ')';
+    })() : '';
     main.appendChild(h('section', { class: 'panel empty', id: 'exam-saved-panel' },
       h('h1', { text: 'Zkouška uložena' }),
-      h('p', { text: 'Otázka ' + pad2(qid) + ' (' + q.nazev + ') · hodnocení ' + exam.rating + '/5 · délka ' + fmtClockFull(exam.speechElapsed) + '.' }),
+      h('p', { text: (isLit && q.dilo ? 'Pracovní list č. ' : 'Otázka ') + pad2(qid) + ' (' + q.nazev + ')' + cjInfo + ' · hodnocení ' + exam.rating + '/5 · délka ' + fmtClockFull(exam.speechElapsed) + '.' }),
       h('div', { class: 'exam-actions' },
         h('button', {
           class: 'btn btn-primary', id: 'btn-exam-again', type: 'button',
@@ -7523,8 +8166,9 @@ function viewExam(presetQid) {
    ====================================================================== */
 function isValidBackupObject(o) {
   if (!o || typeof o !== 'object') return false;
-  if (o.subjects && typeof o.subjects === 'object' && (o.subjects.os || o.subjects.as || o.subjects.prg)) return true;
+  if (o.subjects && typeof o.subjects === 'object' && (o.subjects.os || o.subjects.as || o.subjects.prg || o.subjects.cj)) return true;
   if (o.sandbox && typeof o.sandbox === 'object') return true;
+  if (o.cj && typeof o.cj === 'object') return true;
   if (o.progress || o.attempts || o.edits || o.notes || o.quiz || o.code) return true;
   return false;
 }
@@ -7540,12 +8184,12 @@ function viewProgress() {
         const txt = await file.text();
         const parsed = JSON.parse(txt);
         if (!isValidBackupObject(parsed)) {
-          toast('Soubor nevypadá jako platná záloha aplikace Maturita IT.', 'error');
+          toast('Soubor nevypadá jako platná záloha aplikace Maturita.', 'error');
           return;
         }
         const ok = await confirmDialog({
           title: 'Obnovit data ze zálohy?',
-          text: 'Aktuální úpravy osnov, poznámky, uložený kód i soubory pískoviště, stavy, historie pokusů a výsledky kvízů (OS, AS i PRG) budou nahrazeny daty ze souboru „' + file.name + '“. Zvukové nahrávky zůstanou nedotčené.',
+          text: 'Aktuální úpravy osnov, poznámky, uložený kód i soubory pískoviště, seznam četby i rozbory výňatků, stavy, historie pokusů a výsledky kvízů (OS, AS, PRG i ČJ) budou nahrazeny daty ze souboru „' + file.name + '“. Zvukové nahrávky zůstanou nedotčené.',
           ok: 'Importovat',
           danger: true
         });
@@ -7553,7 +8197,12 @@ function viewProgress() {
         store = sanitizeStore(parsed);
         saveNow();
         filterState.group = 'all';
+        filterState.status = 'all';
         filterState.q = '';
+        filterState.cjScope = 'all';
+        filterState.cjLz = 'all';
+        quizFilterState.scope = 'all';
+        quizFilterState.q = '';
         exam = null;
         lastDrawnId = null;
         paintSubjectUI();
@@ -7598,7 +8247,7 @@ function viewProgress() {
     main.appendChild(h('section', { class: 'panel backup-panel', id: 'backup-panel' },
       h('div', { class: 'backup-copy' },
         h('h2', { text: 'Záloha a přenos dat (JSON)' }),
-        h('p', { class: 'muted-hint', text: 'Exportuje všechny vlastní úpravy osnov, poznámky, rozpracovaný kód i soubory z Editoru (pískoviště), stavy otázek, historii pokusů a pokrok v kvízu pro všechny předměty (OS, AS i PRG). Hlasové nahrávky se do JSON neukládají.' })
+        h('p', { class: 'muted-hint', text: 'Exportuje všechny vlastní úpravy osnov, poznámky, rozpracovaný kód i soubory z Editoru, seznam 20 děl četby a rozbory výňatků, stavy otázek, historii pokusů a pokrok v kvízu pro všechny předměty (OS, AS, PRG i ČJ). Hlasové nahrávky se do JSON neukládají.' })
       ),
       h('div', { class: 'backup-actions' },
         h('button', {
@@ -7620,7 +8269,7 @@ function viewProgress() {
           onclick: async () => {
             const ok = await confirmDialog({
               title: 'Vymazat všechna uložená data?',
-              text: 'Smaže úpravy osnov, poznámky, uložený kód i soubory pískoviště, stavy, historii pokusů a výsledky kvízů u všech předmětů (OS, AS i PRG). Hlasové nahrávky zůstávají v záložce Nahrávky.',
+              text: 'Smaže úpravy osnov, poznámky, uložený kód i soubory pískoviště, seznam četby i výňatky, stavy, historii pokusů a výsledky kvízů u všech předmětů (OS, AS, PRG i ČJ). Hlasové nahrávky zůstávají v záložce Nahrávky.',
               ok: 'Vymazat vše',
               danger: true
             });
@@ -7628,7 +8277,12 @@ function viewProgress() {
             store = emptyStore();
             saveNow();
             filterState.group = 'all';
+            filterState.status = 'all';
             filterState.q = '';
+            filterState.cjScope = 'all';
+            filterState.cjLz = 'all';
+            quizFilterState.scope = 'all';
+            quizFilterState.q = '';
             exam = null;
             lastDrawnId = null;
             paintSubjectUI();
@@ -7652,7 +8306,8 @@ function viewProgress() {
             h('div', { class: 'attempt-meta' },
               h('strong', { text: fmtDate(a.date) }),
               h('span', { text: 'Délka: ' + fmtClock(a.duration || 0) }),
-              h('span', { text: 'Hodnocení: ' + (a.rating || '—') + '/5' })
+              h('span', { text: 'Hodnocení: ' + (a.rating || '—') + '/5' }),
+              a.points != null && a.grade != null ? h('span', { text: 'Body: ' + a.points + '/28 (' + (a.gradeLabel || a.grade) + ')' }) : null
             ),
             a.improve ? h('p', { class: 'attempt-note', text: 'Co zlepšit: ' + a.improve }) : null,
             a.prepNotes ? h('p', { class: 'attempt-note muted-hint', text: 'Potítko: ' + a.prepNotes }) : null
@@ -7855,9 +8510,35 @@ function quizFormatTopicTitle(qid) {
   return b ? pad2(b.id) + ' · ' + b.nazev : 'Okruh ' + pad2(qid);
 }
 
+function getMySeznamQuizItems() {
+  if (!curSubj().isLiterature) return [];
+  const myIds = getCjMyWorkIdSet();
+  if (!myIds.size) return [];
+  const out = [];
+  allQuizQids().forEach((qid) => {
+    if (myIds.has(qid)) {
+      effQuizItems(qid).forEach((it) => out.push(it));
+    }
+  });
+  return out;
+}
+
+function getTheoryQuizItems() {
+  if (!curSubj().isLiterature) return [];
+  const out = [];
+  allQuizQids().forEach((qid) => {
+    const b = baseQ(qid);
+    if ((b && b.skupina === 'Teorie') || qid >= 201) {
+      effQuizItems(qid).forEach((it) => out.push(it));
+    }
+  });
+  return out;
+}
+
 function viewQuizLobby() {
   setTitle('Kvíz');
   const sSubj = curSubj();
+  const isLit = !!sSubj.isLiterature;
   const qzStore = subjStore().quiz;
   const qids = allQuizQids();
   const topicCount = qids.length || BASE().length;
@@ -7865,6 +8546,11 @@ function viewQuizLobby() {
   const allItems = allEffQuizItems();
   const globalSum = computeQuizSummary(allItems);
   const wrongItems = getWrongQuizItems();
+  const myWorkIds = isLit ? getCjMyWorkIdSet() : new Set();
+  const myItems = isLit ? getMySeznamQuizItems() : [];
+  const mySum = isLit ? computeQuizSummary(myItems) : null;
+  const theoryItems = isLit ? getTheoryQuizItems() : [];
+  const theorySum = isLit ? computeQuizSummary(theoryItems) : null;
 
   const header = h('section', { class: 'page-head' },
     h('div', { class: 'page-head-copy' },
@@ -7922,7 +8608,7 @@ function viewQuizLobby() {
     )
   );
 
-  const quickGrid = h('section', { class: 'quiz-quick-grid', id: 'quiz-quick-grid', 'aria-label': 'Rychlé režimy kvízu' },
+  const quickCards = [
     h('article', { class: 'panel quiz-quick-card', id: 'quiz-card-mix' },
       h('div', { class: 'quiz-quick-copy' },
         h('span', { class: 'tag tag-group', text: 'Všechny okruhy' }),
@@ -7937,7 +8623,49 @@ function viewQuizLobby() {
       allItems.length
         ? h('a', { class: 'btn btn-primary', id: 'quiz-start-mix', href: '#/kviz/mix', text: 'Spustit mix' })
         : h('button', { class: 'btn btn-primary', id: 'quiz-start-mix', type: 'button', disabled: true, text: 'Spustit mix' })
-    ),
+    )
+  ];
+
+  if (isLit) {
+    quickCards.push(
+      h('article', { class: 'panel quiz-quick-card' + (myItems.length === 0 ? ' is-disabled' : ''), id: 'quiz-card-seznam' },
+        h('div', { class: 'quiz-quick-copy' },
+          h('span', { class: 'tag tag-cj-my', text: 'Vybraná četba (' + myWorkIds.size + '/20)' }),
+          h('h2', { id: 'quiz-seznam-title', text: 'Můj seznam (20 děl)' }),
+          h('p', {
+            class: 'muted-hint',
+            text: myWorkIds.size === 0
+              ? 'Zatím nemáš vybraná díla ve formuláři Četba.'
+              : myItems.length > 0
+                ? plural(myItems.length, ['otázka', 'otázky', 'otázek']) + (mySum && mySum.due > 0 ? ' · ' + mySum.due + ' k opakování dnes' : '')
+                : 'Vybraná díla zatím nemají kvízové otázky.'
+          })
+        ),
+        myItems.length > 0
+          ? h('a', { class: 'btn btn-primary', id: 'quiz-start-seznam', href: '#/kviz/seznam', text: 'Procvičit můj seznam' })
+          : (myWorkIds.size === 0
+            ? h('a', { class: 'btn', id: 'quiz-start-seznam', href: '#/cetba', text: 'Vybrat 20 děl' })
+            : h('button', { class: 'btn', id: 'quiz-start-seznam', type: 'button', disabled: true, text: 'Procvičit můj seznam' }))
+      ),
+      h('article', { class: 'panel quiz-quick-card' + (theoryItems.length === 0 ? ' is-disabled' : ''), id: 'quiz-card-teorie' },
+        h('div', { class: 'quiz-quick-copy' },
+          h('span', { class: 'tag tag-group', text: 'Okruhy 201–210' }),
+          h('h2', { id: 'quiz-teorie-title', text: 'Literární teorie' }),
+          h('p', {
+            class: 'muted-hint',
+            text: theoryItems.length > 0
+              ? plural(theoryItems.length, ['otázka', 'otázky', 'otázek']) + (theorySum && theorySum.due > 0 ? ' · ' + theorySum.due + ' k opakování dnes' : '')
+              : 'Zatím nejsou načtené otázky literární teorie.'
+          })
+        ),
+        theoryItems.length > 0
+          ? h('a', { class: 'btn btn-primary', id: 'quiz-start-teorie', href: '#/kviz/teorie', text: 'Procvičit teorii' })
+          : h('button', { class: 'btn', id: 'quiz-start-teorie', type: 'button', disabled: true, text: 'Procvičit teorii' })
+      )
+    );
+  }
+
+  quickCards.push(
     h('article', { class: 'panel quiz-quick-card' + (wrongItems.length === 0 ? ' is-disabled' : ''), id: 'quiz-card-chyby' },
       h('div', { class: 'quiz-quick-copy' },
         h('span', { class: 'tag ' + (wrongItems.length > 0 ? 'tag-edited' : ''), text: 'Procvičení chyb' }),
@@ -7955,46 +8683,158 @@ function viewQuizLobby() {
     )
   );
 
+  const quickGrid = h('section', { class: 'quiz-quick-grid', id: 'quiz-quick-grid', 'aria-label': 'Rychlé režimy kvízu' }, quickCards);
+
   const emptyWarn = allItems.length === 0 ? h('section', { class: 'panel empty', id: 'quiz-empty-banner' },
     h('h2', { text: 'Zatím nejsou načtené výchozí otázky kvízu' }),
     h('p', { text: 'Můžeš přidat vlastní otázky u libovolného okruhu přes tlačítko „Upravit otázky“.' })
   ) : null;
 
+  let quizFilterPanel = null;
+  let quizFilterCount = null;
+  let quizSearchInput = null;
   const topicGrid = h('section', { class: 'quiz-topic-grid', id: 'quiz-topic-grid', 'aria-label': 'Okruhy kvízu' });
-  qids.forEach((qid) => {
-    const b = baseQ(qid);
-    const items = effQuizItems(qid);
-    const qz = computeQuizSummary(items);
-    const metaParts = [plural(qz.total, ['otázka', 'otázky', 'otázek'])];
-    if (qz.totalSeen > 0) metaParts.push('Úspěšnost: ' + qz.accuracy + ' %');
 
-    topicGrid.appendChild(h('article', { class: 'panel quiz-topic-card', id: 'quiz-topic-card-' + qid },
-      h('div', { class: 'quiz-topic-head' },
-        h('span', { class: 'q-num', text: pad2(qid) }),
-        h('div', { class: 'quiz-topic-info' },
-          h('div', { class: 'quiz-topic-tags' },
-            b ? h('span', { class: 'tag tag-group', text: b.skupina }) : null,
-            qz.due > 0 ? h('span', { class: 'tag tag-edited', text: 'K opakování: ' + qz.due }) : null
-          ),
-          h('h2', { class: 'quiz-topic-title', text: b ? b.nazev : 'Okruh ' + pad2(qid) }),
-          h('p', { class: 'q-meta', text: metaParts.join(' · ') })
+  function updateQuizFilterUI() {
+    if (!quizFilterPanel) return;
+    quizFilterPanel.querySelectorAll('[data-quiz-scope]').forEach((b) => {
+      const active = quizFilterState.scope === b.dataset.quizScope;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+  }
+
+  function renderQuizTopics() {
+    clear(topicGrid);
+    const qLower = isLit ? quizFilterState.q.trim().toLowerCase() : '';
+    const scope = isLit ? quizFilterState.scope : 'all';
+
+    const visibleQids = qids.filter((qid) => {
+      const b = baseQ(qid);
+      const isTheory = (b && b.skupina === 'Teorie') || qid >= 201;
+      const isWork = !isTheory && ((b && b.dilo) || qid <= 117);
+      if (isLit) {
+        if (scope === 'seznam' && !myWorkIds.has(qid)) return false;
+        if (scope === 'teorie' && !isTheory) return false;
+        if (scope === 'works' && !isWork) return false;
+        if (scope === 'due') {
+          const sum = computeQuizSummary(effQuizItems(qid));
+          if (sum.due <= 0) return false;
+        }
+        if (qLower) {
+          const parts = [qid, b ? b.nazev : '', b ? b.skupina : ''];
+          if (b && b.dilo) parts.push(b.dilo.autor, b.dilo.nazev, b.dilo.k, b.dilo.lz);
+          if (!parts.join(' ').toLowerCase().includes(qLower)) return false;
+        }
+      }
+      return true;
+    });
+
+    if (quizFilterCount) {
+      quizFilterCount.textContent = 'Zobrazeno ' + visibleQids.length + ' z ' + qids.length;
+    }
+
+    if (!visibleQids.length && qids.length > 0) {
+      topicGrid.appendChild(h('section', { class: 'panel empty quiz-filter-empty', id: 'quiz-filter-empty' },
+        h('h2', {
+          text: isLit && scope === 'seznam' && myWorkIds.size === 0
+            ? 'Tvůj seznam četby je zatím prázdný'
+            : 'Žádný okruh kvízu neodpovídá filtru'
+        }),
+        h('div', { class: 'exam-actions quiz-empty-actions' },
+          isLit && scope === 'seznam' && myWorkIds.size === 0
+            ? h('a', { class: 'btn btn-primary', id: 'quiz-filter-goto-cetba', href: '#/cetba', text: 'Vybrat 20 děl v Četbě' })
+            : null,
+          h('button', {
+            class: 'btn', id: 'quiz-filter-reset', type: 'button',
+            onclick: () => {
+              quizFilterState.scope = 'all';
+              quizFilterState.q = '';
+              if (quizSearchInput) quizSearchInput.value = '';
+              updateQuizFilterUI();
+              renderQuizTopics();
+            }
+          }, 'Zrušit filtr')
         )
-      ),
-      h('div', { class: 'quiz-topic-actions' },
-        qz.total > 0
-          ? h('a', { class: 'btn btn-primary btn-sm', id: 'quiz-topic-start-' + qid, href: '#/kviz/' + qid, text: 'Spustit kvíz' })
-          : h('button', { class: 'btn btn-primary btn-sm', id: 'quiz-topic-start-' + qid, type: 'button', disabled: true, text: 'Spustit kvíz' }),
-        h('a', { class: 'btn btn-quiet btn-sm', id: 'quiz-topic-manage-' + qid, href: '#/kviz/' + qid + '/sprava', text: 'Upravit otázky' })
+      ));
+      return;
+    }
+
+    visibleQids.forEach((qid) => {
+      const b = baseQ(qid);
+      const items = effQuizItems(qid);
+      const qz = computeQuizSummary(items);
+      const metaParts = [plural(qz.total, ['otázka', 'otázky', 'otázek'])];
+      if (qz.totalSeen > 0) metaParts.push('Úspěšnost: ' + qz.accuracy + ' %');
+      const inMyList = isLit && myWorkIds.has(qid);
+
+      topicGrid.appendChild(h('article', { class: 'panel quiz-topic-card', id: 'quiz-topic-card-' + qid },
+        h('div', { class: 'quiz-topic-head' },
+          h('span', { class: 'q-num', text: pad2(qid) }),
+          h('div', { class: 'quiz-topic-info' },
+            h('div', { class: 'quiz-topic-tags' },
+              b ? h('span', { class: 'tag tag-group', title: b.skupina, text: b.dilo && b.dilo.k ? b.dilo.k : b.skupina }) : null,
+              b && b.dilo && b.dilo.lz ? h('span', { class: 'tag tag-cj-lz', title: cjLzLabel(b.dilo.lz), text: b.dilo.lz }) : null,
+              inMyList ? h('span', { class: 'tag tag-cj-my', text: '★ Můj seznam' }) : null,
+              qz.due > 0 ? h('span', { class: 'tag tag-edited', text: 'K opakování: ' + qz.due }) : null
+            ),
+            h('h2', { class: 'quiz-topic-title', text: b ? b.nazev : 'Okruh ' + pad2(qid) }),
+            h('p', { class: 'q-meta', text: metaParts.join(' · ') })
+          )
+        ),
+        h('div', { class: 'quiz-topic-actions' },
+          qz.total > 0
+            ? h('a', { class: 'btn btn-primary btn-sm', id: 'quiz-topic-start-' + qid, href: '#/kviz/' + qid, text: 'Spustit kvíz' })
+            : h('button', { class: 'btn btn-primary btn-sm', id: 'quiz-topic-start-' + qid, type: 'button', disabled: true, text: 'Spustit kvíz' }),
+          h('a', { class: 'btn btn-quiet btn-sm', id: 'quiz-topic-manage-' + qid, href: '#/kviz/' + qid + '/sprava', text: 'Upravit otázky' })
+        )
+      ));
+    });
+  }
+
+  if (isLit) {
+    const presetDefs = [
+      { key: 'all', label: 'Vše (' + qids.length + ')' },
+      { key: 'seznam', label: 'Můj seznam (20 děl)' },
+      { key: 'teorie', label: 'Literární teorie' },
+      { key: 'works', label: 'Všechna díla' },
+      { key: 'due', label: 'K opakování dnes' }
+    ];
+    quizSearchInput = h('input', {
+      class: 'input search-input', id: 'quiz-filter-search', type: 'search',
+      placeholder: 'Hledat dílo, autora nebo okruh teorie…',
+      'aria-label': 'Hledat v okruzích kvízu',
+      value: quizFilterState.q,
+      oninput: (ev) => { quizFilterState.q = ev.target.value; renderQuizTopics(); }
+    });
+    quizFilterCount = h('p', { class: 'filter-count', id: 'quiz-filter-count' });
+    quizFilterPanel = h('section', { class: 'filters quiz-filters', id: 'quiz-filters', 'aria-label': 'Filtrování okruhů kvízu' },
+      h('div', { class: 'filter-top' }, quizSearchInput, quizFilterCount),
+      h('div', { class: 'chip-row', id: 'quiz-filter-presets', role: 'group', 'aria-label': 'Předvolby okruhů kvízu' },
+        presetDefs.map((pd) => h('button', {
+          class: 'chip' + (quizFilterState.scope === pd.key ? ' active' : ''),
+          id: 'quiz-filter-' + pd.key,
+          type: 'button',
+          'data-quiz-scope': pd.key,
+          'aria-pressed': quizFilterState.scope === pd.key ? 'true' : 'false',
+          onclick: () => {
+            quizFilterState.scope = pd.key;
+            updateQuizFilterUI();
+            renderQuizTopics();
+          }
+        }, pd.label))
       )
-    ));
-  });
+    );
+  }
 
   main.appendChild(header);
   main.appendChild(summary);
   main.appendChild(lenPanel);
   main.appendChild(quickGrid);
   if (emptyWarn) main.appendChild(emptyWarn);
+  if (quizFilterPanel) main.appendChild(quizFilterPanel);
   main.appendChild(topicGrid);
+  renderQuizTopics();
 }
 
 function viewQuizPlay(mode) {
@@ -8017,30 +8857,50 @@ function viewQuizPlay(mode) {
     ? (topicCount ? 'Mix všech ' + topicCount + ' okruhů' : 'Mix všech okruhů')
     : mode === 'chyby'
       ? 'Jen moje chyby'
-      : (topicBase ? pad2(topicBase.id) + '. ' + topicBase.nazev : 'Okruh ' + pad2(mode));
+      : mode === 'seznam'
+        ? 'Můj seznam (20 děl)'
+        : mode === 'teorie'
+          ? 'Literární teorie'
+          : (topicBase ? pad2(topicBase.id) + '. ' + topicBase.nazev : 'Okruh ' + pad2(mode));
 
   setTitle('Kvíz · ' + modeTitle);
 
   function getPool() {
     if (mode === 'mix') return allEffQuizItems();
     if (mode === 'chyby') return getWrongQuizItems();
+    if (mode === 'seznam') return getMySeznamQuizItems();
+    if (mode === 'teorie') return getTheoryQuizItems();
     return effQuizItems(mode);
   }
 
   const initialPool = getPool();
   if (!initialPool.length) {
+    let emptyMsg = 'Pro tento výběr zatím nejsou k dispozici žádné kvízové otázky.';
+    let extraAction = null;
+    if (mode === 'chyby') {
+      emptyMsg = 'Zatím nemáš žádné chybné odpovědi k procvičení.';
+    } else if (mode === 'seznam') {
+      if (!curSubj().isLiterature) {
+        emptyMsg = 'Režim „Můj seznam (20 děl)“ je dostupný v předmětu Český jazyk a literatura.';
+      } else if (getCjMyWorkIdSet().size === 0) {
+        emptyMsg = 'Tvůj seznam četby je zatím prázdný. Vyber si nejprve díla v záložce Četba.';
+        extraAction = h('a', { class: 'btn', id: 'quiz-empty-cetba', href: '#/cetba', text: 'Vybrat 20 děl v Četbě' });
+      } else {
+        emptyMsg = 'Pro díla ve tvém seznamu zatím nejsou k dispozici žádné kvízové otázky.';
+      }
+    } else if (mode === 'teorie') {
+      emptyMsg = curSubj().isLiterature
+        ? 'Pro okruhy literární teorie zatím nejsou k dispozici žádné kvízové otázky.'
+        : 'Režim „Literární teorie“ je dostupný v předmětu Český jazyk a literatura.';
+    } else if (isTopic && topicBase) {
+      extraAction = h('a', { class: 'btn', id: 'quiz-empty-manage', href: '#/kviz/' + mode + '/sprava', text: 'Přidat vlastní otázky' });
+    }
     main.appendChild(h('section', { class: 'panel empty', id: 'quiz-play-empty' },
       h('h1', { text: modeTitle }),
-      h('p', {
-        text: mode === 'chyby'
-          ? 'Zatím nemáš žádné chybné odpovědi k procvičení.'
-          : 'Pro tento výběr zatím nejsou k dispozici žádné kvízové otázky.'
-      }),
+      h('p', { text: emptyMsg }),
       h('div', { class: 'exam-actions quiz-empty-actions' },
         h('a', { class: 'btn btn-primary', id: 'quiz-empty-back', href: '#/kviz', text: 'Zpět na kvíz' }),
-        isTopic && topicBase
-          ? h('a', { class: 'btn', id: 'quiz-empty-manage', href: '#/kviz/' + mode + '/sprava', text: 'Přidat vlastní otázky' })
-          : null
+        extraAction
       )
     ));
     return;
@@ -8800,7 +9660,89 @@ function viewQuizManage(topicId) {
 }
 
 /* ======================================================================
-   Start
+   Veřejné rozhraní pro moduly (src/cetba.js) & Start
    ====================================================================== */
+const getStore = () => store;
+const getSubjStore = (k) => subjStore(k);
+const navigate = (hash) => { location.hash = hash; };
+
+const appBridgeApi = {
+  getStore,
+  getSubjStore,
+  saveSoon,
+  saveNow,
+  h,
+  clear,
+  append,
+  toast,
+  confirmDialog,
+  download,
+  autosize,
+  fitAll,
+  pad2,
+  esc,
+  renderRich,
+  setTitle,
+  activeSubjectKey,
+  SUBJECTS,
+  baseQ,
+  eff,
+  route,
+  navigate,
+  onLeave
+};
+
+try {
+  Object.defineProperty(appBridgeApi, 'store', {
+    get: () => store,
+    configurable: true,
+    enumerable: true
+  });
+} catch (e) { /* ignore */ }
+
+window.MaturitaApp = appBridgeApi;
+
+try {
+  Object.defineProperty(window, 'store', {
+    get: () => store,
+    configurable: true
+  });
+} catch (e) {
+  window.store = store;
+}
+
+Object.keys(appBridgeApi).forEach((k) => {
+  if (k === 'store') return;
+  window[k] = appBridgeApi[k];
+});
+
 route();
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => {
+    const r = parseRoute();
+    if (r.name === 'cetba' || r.name === 'trener' || activeSubjectKey() === 'cj') {
+      route();
+    }
+  });
+} else {
+  const initRoute = parseRoute();
+  if (
+    (initRoute.name === 'cetba' && typeof window.viewCetba !== 'function') ||
+    (initRoute.name === 'trener' && typeof window.viewTrener !== 'function') ||
+    (activeSubjectKey() === 'cj' && typeof window.cjValidateSeznam !== 'function')
+  ) {
+    Promise.resolve().then(() => {
+      const r = parseRoute();
+      if (
+        (r.name === 'cetba' && typeof window.viewCetba === 'function') ||
+        (r.name === 'trener' && typeof window.viewTrener === 'function') ||
+        (activeSubjectKey() === 'cj' && typeof window.cjValidateSeznam === 'function')
+      ) {
+        route();
+      }
+    });
+  }
+}
 })();
+

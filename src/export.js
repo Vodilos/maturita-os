@@ -41,6 +41,9 @@
   }
 
   // ---------- normalizace vstupu ----------
+  function isCjCode(rawKod) {
+    return /^([cč]j)$/i.test(str(rawKod).trim());
+  }
   function norm(q) {
     q = q || {};
     var bloky = (Array.isArray(q.bloky) ? q.bloky : []).filter(Boolean).map(function (b) {
@@ -51,8 +54,13 @@
       };
     });
     var id = pad2(q.id);
-    var kod = str(q.kod).trim() || 'OS';
-    var predmet = str(q.predmet).trim() || PREDMET;
+    var rawKod = str(q.kod).trim();
+    var isCj = isCjCode(rawKod);
+    var kod = isCj ? 'CJ' : (rawKod || 'OS');
+    var rawPredmet = str(q.predmet).trim();
+    var predmet = (isCj && (!rawPredmet || rawPredmet === 'Český jazyk a literatura'))
+      ? 'Český jazyk a literatura ' + EN + ' ústní zkouška'
+      : (rawPredmet || (isCj ? 'Český jazyk a literatura ' + EN + ' ústní zkouška' : PREDMET));
     var ukazky = (Array.isArray(q.ukazky) ? q.ukazky : []).filter(Boolean).map(function (u) {
       var bIdx = u.blok != null && u.blok !== '' && isFinite(Number(u.blok)) ? Math.floor(Number(u.blok)) : -1;
       return {
@@ -65,8 +73,9 @@
     return {
       id: id,
       kod: kod,
-      predmet: predmet,
+      isCj: isCj,
       skupina: str(q.skupina).trim(),
+      predmet: predmet,
       nazev: str(q.nazev).trim(),
       bloky: bloky,
       ukazky: ukazky,
@@ -176,8 +185,12 @@
   function filename(q, ext) {
     q = q || {};
     var id = pad2(q.id);
-    var prefix = (q.kod ? slug(q.kod) : '') || 'OS';
-    var name = prefix + '_otazka' + (id ? '_' + slug(id) : '');
+    var isCj = isCjCode(q.kod);
+    var prefix = isCj ? 'CJ' : ((q.kod ? slug(q.kod) : '') || 'OS');
+    var kind = isCj
+      ? ((q.skupina === 'Teorie' || (Number(q.id) >= 201 && !q.dilo)) ? 'teorie' : 'dilo')
+      : 'otazka';
+    var name = prefix + '_' + kind + (id ? '_' + slug(id) : '');
     var sl = slug(q.nazev);
     if (sl) name += '_' + sl;
     ext = str(ext).replace(/^\./, '') || 'md';

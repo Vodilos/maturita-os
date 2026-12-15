@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Sestaví jediný soubor dist/maturita_os.html.
 
-Pořadí: vendor/*.js, content/*.js, src/export.js, src/app.js; CSS ze src/app.css.
+Pořadí: vendor/*.js, content/*.js, src/export.js, src/app.js, src/cetba.js; CSS ze src/app.css.
 Chybějící složky/soubory build neshodí.
 """
 import glob
@@ -31,7 +31,7 @@ def main():
     files = []
     files += sorted(glob.glob(os.path.join(ROOT, "vendor", "*.js")))
     files += sorted(glob.glob(os.path.join(ROOT, "content", "*.js")))
-    for extra in ("export.js", "app.js"):
+    for extra in ("export.js", "app.js", "cetba.js"):
         p = os.path.join(ROOT, "src", extra)
         if os.path.exists(p):
             files.append(p)
