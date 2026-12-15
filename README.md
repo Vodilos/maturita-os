@@ -1,6 +1,6 @@
-# Maturita IT (OS a AS) – příprava a zkouška nanečisto
+# Maturita IT (OS, AS a PRG) – příprava a zkouška nanečisto
 
-Offline webová aplikace pro přípravu na ústní maturitní zkoušku oboru **18-20-M/01 Informační technologie** ze dvou předmětů: **Operační systémy (OS, 20 okruhů)** a **Aplikační software (AS, 23 okruhů)** (15 minut přípravy + 15 minut projevu).
+Offline webová aplikace pro přípravu na maturitní zkoušku oboru **18-20-M/01 Informační technologie** ze tří předmětů: **Operační systémy (OS, 20 okruhů)**, **Aplikační software (AS, 23 okruhů)** a praktické maturity z **Programování (PRG, 12 okruhů)**.
 
 ## Spuštění
 - **Online (GitHub Pages):** `https://vodilos.github.io/maturita-os/`
@@ -8,22 +8,41 @@ Offline webová aplikace pro přípravu na ústní maturitní zkoušku oboru **1
 
 ## Předměty a pokrytá témata
 - **Operační systémy (OS · 20 okruhů · 280 kvízových otázek):** architektura a správa OS, MS-DOS, Windows 11, Linux a mobilní systémy.
-- **Aplikační software (AS · 23 okruhů · 322 kvízových otázek · 23 vizuálních průvodců):**
+- **Aplikační software (AS · 23 okruhů · 322 kvízových otázek · 23 vizuálních průvodců + obrázky v textu):**
   - *Obecné & licence:* druhy softwaru, licenční modely, autorská práva, nápověda a ochrana dat.
   - *MS Word & DTP:* nastavení a typografická pravidla, styly, šablony, tabulátory a tabulky, vkládání objektů, strukturovaný dokument, hromadná korespondence, formuláře a DTP tvorba propagačních materiálů (MS Publisher, Adobe InDesign).
   - *MS Excel:* prostředí a adresace, posloupnosti a podmíněné formátování, vzorce a funkce (matematické, logické, textové, datum/čas, vyhledávací, databázové), rozsáhlé tabulky, grafy a kontingenční tabulky.
   - *MS Access:* návrh databáze (ERD) a tabulek, filtrace a dotazy, formuláře, sestavy, relace `1:1`/`1:N`/`M:N` a import/export s Excelem.
   - *Web, média & prezentace:* editace zvuku a videa, webový klient a bezpečnost, zpracování informací (MS OneNote a spolupráce s Outlookem) a MS PowerPoint (tvorba snímků, šablony, animace, export).
+- **Programování (PRG · 12 praktických okruhů · 168 kvízových otázek · 12 vizuálních průvodců · živý editor kódu):**
+  - *C – výpočty:* struktura programu v jazyce C, komentáře, kontrola vstupů (`scanf`), cyklus `do-while`, rovinné útvary (čtverec, obdélník, kruh, trojúhelník), prostorová tělesa a výběrové menu `switch-case`.
+  - *JS – výpočty:* HTML formulář, výběr útvaru/tělesa (`select`), dynamické zobrazení vzorců, kontrola vstupů v JavaScriptu a modelové zadání 1 (C + JS).
+  - *XHTML & CSS:* validní XHTML syntaxe (`DOCTYPE`, uzavřené tagy), úvodní rozcestník, Varianta A (pevná šířka a vodorovné horní menu) a Varianta B (fluidní layout dle okna a svislé boční menu).
+  - *PHP & Web:* PHP modularizace (`menu.php`, `paticka.php` přes `include`/`require`), copyright a jméno autora na podstránkách, práce s obrázky a modelové zadání 2 (XHTML + CSS + JS + PHP).
 
 ## Funkce
-- **Přepínač předmětů OS / AS:** v horní liště okamžitě přepnete mezi Operačními systémy a Aplikačním softwarem; pokrok, poznámky, kvíz i hlasové nahrávky se ukládají odděleně pro každý předmět.
-- **Podrobné osnovy na 15 minut:** rozdělení do časových bloků, čtenářský náhled, vlastní úpravy osnovy i poznámky, interaktivní vizuální průvodce „Kde to v programu najít“ u okruhů AS a export do `.docx`, `.md` i `.zip`.
-- **Zkouška nanečisto:** losování otázky, časovač 15 min přípravy + 15 min projevu, sledování tempa a volitelné nahrávání hlasu.
+- **Přepínač předmětů OS / AS / PRG:** v horní liště okamžitě přepnete mezi předměty; pokrok, poznámky, rozpracovaný kód, kvíz i hlasové nahrávky se ukládají odděleně.
+- **Podrobné osnovy a vizuální obrázky přímo v textu:** rozdělení do časových bloků, čtenářský náhled, obrázky rozhraní („Kde to v programu najít“) vložené přímo do jednotlivých bloků AS i PRG, kopírovatelné karty kódu v PRG, vlastní úpravy i poznámky a export do `.docx`, `.md` i `.zip`.
+- **Vestavěný živý editor kódu a kontrola zadání (PRG):** režimy *Prázdný soubor (od nuly)*, *Základní kostra* a *Načíst vzorové řešení*, klientský interpret jazyka C (`scanf`/`printf`/`do-while`/`switch`), živý sandbox náhled HTML+JS a offline simulátor PHP (`include`, `date('Y')`, `varianta-a.php` / `varianta-b.php` se zobrazením obrázků) včetně automatické kontroly splnění požadavků zadání.
+- **Zkouška nanečisto (ústní i praktická):** pro OS/AS losování otázky a časovač 15 min přípravy + 15 min projevu; pro PRG praktická zkouška u PC s volitelnou délkou (120 / 180 / 240 min či vlastní), checklistem požadavků, vestavěným editorem a následnou obhajobou.
 - **Kvíz a Leitnerovo opakování:** procvičování po okruzích, mix všech okruhů předmětu i opakování vlastních chyb (`ABCD`, `Pravda / Nepravda`, `Kartička`) s rozloženým opakováním a správou vlastních otázek.
-- **Pokrok a statistiky:** přehled nacvičení, úspěšnost v kvízu a export/import společné zálohy do JSON (zpětně kompatibilní i se staršími zálohami OS).
+- **Pokrok a statistiky:** přehled nacvičení, úspěšnost v kvízu a export/import společné zálohy do JSON (zpětně kompatibilní se staršími zálohami OS i OS+AS).
 
 ## Soukromí a ukládání dat
-Aplikace nemá žádný server ani databázi. Všechny vaše úpravy osnov, poznámky, pokrok, výsledky zkoušek a kvízů (`localStorage`) i hlasové nahrávky (`IndexedDB`) zůstávají výhradně v prohlížeči na vašem zařízení.
+Aplikace nemá žádný server ani databázi. Všechny vaše úpravy osnov, poznámky, rozpracovaný kód, pokrok, výsledky zkoušek a kvízů (`localStorage`) i hlasové nahrávky (`IndexedDB`) zůstávají výhradně v prohlížeči na vašem zařízení.
+
+## Vrácení před Programování (Rollback)
+Pokud se potřebujete kdykoli vrátit ke stabilní verzi před přidáním předmětu **Programování (PRG)** (tj. pouze **OS + AS**):
+- **Okamžité spuštění (live i offline):**
+  - Online na GitHub Pages: `https://vodilos.github.io/maturita-os/pred-prg.html`
+  - Lokálně v repozitáři: otevřete přímo soubor [`docs/pred-prg.html`](docs/pred-prg.html).
+- **Vrácení v Gitu na přesný stav před PRG (commit `e203a5b`):**
+  ```bash
+  # Přepnutí na zálohovanou větev nebo tag:
+  git checkout v2-pred-prg
+  # nebo:
+  git checkout pred-prg
+  ```
 
 ## Sestavení ze zdrojových kódů
 Po úpravě souborů ve složkách `src/` nebo `content/` přestavíte výsledný HTML soubor příkazem:
@@ -32,3 +51,4 @@ Po úpravě souborů ve složkách `src/` nebo `content/` přestavíte výsledn�
 python3 build.py
 cp dist/maturita_os.html docs/index.html
 ```
+

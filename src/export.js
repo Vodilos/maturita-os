@@ -53,6 +53,15 @@
     var id = pad2(q.id);
     var kod = str(q.kod).trim() || 'OS';
     var predmet = str(q.predmet).trim() || PREDMET;
+    var ukazky = (Array.isArray(q.ukazky) ? q.ukazky : []).filter(Boolean).map(function (u) {
+      var bIdx = u.blok != null && u.blok !== '' && isFinite(Number(u.blok)) ? Math.floor(Number(u.blok)) : -1;
+      return {
+        blok: bIdx,
+        titulek: str(u.titulek).trim(),
+        jazyk: str(u.jazyk).trim(),
+        kod: str(u.kod).replace(/\r\n?/g, '\n')
+      };
+    }).filter(function (u) { return u.kod.trim() !== ''; });
     return {
       id: id,
       kod: kod,
@@ -60,6 +69,7 @@
       skupina: str(q.skupina).trim(),
       nazev: str(q.nazev).trim(),
       bloky: bloky,
+      ukazky: ukazky,
       doplnujici: arr(q.doplnujici),
       poznamky: str(q.poznamky).replace(/\r\n?/g, '\n')
     };
@@ -328,13 +338,24 @@
     }).join('\r\n');
   }
 
+  function mdCodeBlock(L, u) {
+    var head = '#### Ukázka kódu' + (u.titulek ? ': ' + mdHeading(u.titulek) : '') + (u.jazyk ? ' (' + mdHeading(u.jazyk.toUpperCase()) + ')' : '');
+    L.push('');
+    L.push(head);
+    L.push('');
+    u.kod.replace(/\s+$/, '').split('\n').forEach(function (ln) {
+      L.push(ln.trim() === '' ? '' : '    ' + mdCodeText(ln));
+    });
+  }
+
   function toMd(q) {
     var n = norm(q), L = [];
+    var usedUkazky = {};
 
     L.push('## ' + mdHeading(title(n)));
     L.push('');
 
-    n.bloky.forEach(function (b) {
+    n.bloky.forEach(function (b, bi) {
       L.push('### ' + mdHeading(blockHeading(b)));
       if (b.body.length) {
         L.push('');
@@ -350,8 +371,21 @@
           L.push('- ' + mdLine(x, true));
         });
       }
+      n.ukazky.forEach(function (u, ui) {
+        if (u.blok === bi) {
+          usedUkazky[ui] = true;
+          mdCodeBlock(L, u);
+        }
+      });
       L.push('');
     });
+
+    var extraUkazky = n.ukazky.filter(function (_, ui) { return !usedUkazky[ui]; });
+    if (extraUkazky.length) {
+      L.push('### Další ukázky kódu');
+      extraUkazky.forEach(function (u) { mdCodeBlock(L, u); });
+      L.push('');
+    }
 
     if (n.poznamky.trim()) {
       L.push('### Moje poznámky');
@@ -489,7 +523,38 @@
     var calloutShading = { type: d.ShadingType.CLEAR, color: 'auto', fill: C_TINT };
     var calloutBorder = { left: { style: d.BorderStyle.SINGLE, size: 18, color: C_ACCENT, space: 10 } };
 
-    n.bloky.forEach(function (b) {
+    var codeBoxBorder = { left: { style: d.BorderStyle.SINGLE, size: 12, color: C_BORDER, space: 8 } };
+    var usedDocxUkazky = {};
+
+    function docxCodeBlock(u) {
+      var head = 'Ukázka kódu' + (u.titulek ? ': ' + stripBackticks(u.titulek) : '') + (u.jazyk ? ' (' + u.jazyk.toUpperCase() + ')' : '');
+      kids.push(P(head, {
+        heading: d.HeadingLevel.HEADING_2,
+        keepNext: true,
+        spacing: { before: 110, after: 45 }
+      }));
+      var lines = str(u.kod).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, '').replace(/\s+$/, '').split('\n');
+      var codeRuns = [];
+      lines.forEach(function (ln, li) {
+        codeRuns.push(new d.TextRun({
+          text: ln,
+          break: li > 0 ? 1 : 0,
+          font: 'Consolas',
+          size: 18,
+          color: C_CODE_FG
+        }));
+      });
+      if (!codeRuns.length) codeRuns.push(new d.TextRun({ text: '', font: 'Consolas', size: 18 }));
+      kids.push(new d.Paragraph({
+        children: codeRuns,
+        shading: CODE_SHADING,
+        border: codeBoxBorder,
+        indent: { left: 240, right: 120 },
+        spacing: { before: 30, after: 80, line: 240 }
+      }));
+    }
+
+    n.bloky.forEach(function (b, bi) {
       kids.push(P(blockHeading(b), {
         heading: d.HeadingLevel.HEADING_1,
         keepNext: true,
@@ -527,7 +592,25 @@
           }));
         });
       }
+
+      n.ukazky.forEach(function (u, ui) {
+        if (u.blok === bi) {
+          usedDocxUkazky[ui] = true;
+          docxCodeBlock(u);
+        }
+      });
     });
+
+    var extraDocxUkazky = n.ukazky.filter(function (_, ui) { return !usedDocxUkazky[ui]; });
+    if (extraDocxUkazky.length) {
+      kids.push(P('Další ukázky kódu', {
+        heading: d.HeadingLevel.HEADING_1,
+        keepNext: true,
+        border: blockHeadingBorder,
+        spacing: { before: 220, after: 80 }
+      }));
+      extraDocxUkazky.forEach(docxCodeBlock);
+    }
 
     // 3. Moje poznámky (orámovaný box, pouze pokud jsou vyplněné)
     if (n.poznamky.trim()) {

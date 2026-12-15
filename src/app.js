@@ -132,6 +132,14 @@ function fmtLong(sec) {
   const hh = Math.floor(sec / 3600), mm = Math.floor((sec % 3600) / 60);
   return hh + ' h ' + pad(mm) + ' min';
 }
+function fmtClockFull(sec) {
+  sec = Math.max(0, Math.round(sec));
+  if (sec < 3600) return fmtClock(sec);
+  const hh = Math.floor(sec / 3600);
+  const mm = Math.floor((sec % 3600) / 60);
+  const ss = sec % 60;
+  return hh + ':' + pad(mm) + ':' + pad(ss);
+}
 function fmtMin(m) { return String(Math.round(m * 10) / 10).replace('.', ',') + ' min'; }
 function fmtDate(iso) {
   try {
@@ -142,9 +150,13 @@ function plural(n, f) { return n + ' ' + (n === 1 ? f[0] : n >= 2 && n <= 4 ? f[
 function pad2(n) { return n < 10 ? '0' + n : String(n); }
 function uid(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 function debounce(fn, ms) {
-  let t;
-  const d = function () { clearTimeout(t); t = setTimeout(fn, ms); };
-  d.flush = function () { if (t) { clearTimeout(t); t = null; fn(); } };
+  let t = 0;
+  const d = function () {
+    clearTimeout(t);
+    t = setTimeout(() => { t = 0; fn(); }, ms);
+  };
+  d.cancel = function () { if (t) { clearTimeout(t); t = 0; } };
+  d.flush = function () { if (t) { clearTimeout(t); t = 0; fn(); } };
   return d;
 }
 function download(blob, name) {
@@ -154,6 +166,47 @@ function download(blob, name) {
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { a.remove(); URL.revokeObjectURL(url); }, 10000);
+}
+function copyTextToClipboard(text, btn) {
+  const strVal = String(text == null ? '' : text);
+  const done = (ok) => {
+    if (!ok) { toast('Nepodařilo se zkopírovat do schránky.', 'error'); return; }
+    toast('Kód byl zkopírován do schránky.');
+    if (btn) {
+      const orig = btn.dataset.origLabel || btn.textContent;
+      btn.dataset.origLabel = orig;
+      btn.textContent = 'Zkopírováno ✓';
+      clearTimeout(btn._copyTimer);
+      btn._copyTimer = setTimeout(() => { btn.textContent = orig; }, 1600);
+    }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(strVal).then(() => done(true), () => {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = strVal;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        const ok = document.execCommand('copy');
+        ta.remove();
+        done(ok);
+      } catch (e) { done(false); }
+    });
+  } else {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = strVal;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      done(ok);
+    } catch (e) { done(false); }
+  }
 }
 function autosize(ta) {
   ta.style.height = 'auto';
@@ -194,7 +247,7 @@ function confirmDialog(o) {
 }
 
 /* ======================================================================
-   Úložiště (localStorage) – úpravy, poznámky, pokrok, pokusy (OS i AS)
+   Úložiště (localStorage) – úpravy, poznámky, pokrok, pokusy, kód (OS, AS, PRG)
    ====================================================================== */
 const LS_KEY = 'mos.data.v1';
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
@@ -204,10 +257,14 @@ function emptyQuizStore() {
   return { stats: {}, edits: {}, custom: {}, deleted: [], last: { len: 10, mode: 'mix' } };
 }
 function emptySubjectStore() {
-  return { edits: {}, notes: {}, progress: {}, attempts: [], quiz: emptyQuizStore() };
+  return { edits: {}, notes: {}, progress: {}, attempts: [], quiz: emptyQuizStore(), code: {} };
 }
 function emptyStore() {
-  return { v: 2, activeSubject: 'os', subjects: { os: emptySubjectStore(), as: emptySubjectStore() } };
+  return {
+    v: 2,
+    activeSubject: 'os',
+    subjects: { os: emptySubjectStore(), as: emptySubjectStore(), prg: emptySubjectStore() }
+  };
 }
 function sanitizeQuizStat(st) {
   if (!st || typeof st !== 'object') return null;
@@ -288,6 +345,35 @@ function sanitizeQuizStore(q) {
   }
   return res;
 }
+function sanitizeCodeStore(raw) {
+  const res = {};
+  if (!raw || typeof raw !== 'object') return res;
+  Object.keys(raw).forEach((qidKey) => {
+    const entry = raw[qidKey];
+    if (!entry || typeof entry !== 'object') return;
+    if (entry.files && typeof entry.files === 'object') {
+      const files = {};
+      Object.keys(entry.files).forEach((fn) => {
+        if (entry.files[fn] != null) files[fn] = String(entry.files[fn]);
+      });
+      res[qidKey] = {
+        mode: typeof entry.mode === 'string' ? entry.mode : 'custom',
+        activeFile: typeof entry.activeFile === 'string' ? entry.activeFile : '',
+        stdin: typeof entry.stdin === 'string' ? entry.stdin : '',
+        files: files
+      };
+    } else {
+      const files = {};
+      Object.keys(entry).forEach((fn) => {
+        if (typeof entry[fn] === 'string') files[fn] = entry[fn];
+      });
+      if (Object.keys(files).length) {
+        res[qidKey] = { mode: 'custom', activeFile: '', stdin: '', files: files };
+      }
+    }
+  });
+  return res;
+}
 function sanitizeSubjectStore(o) {
   const s = emptySubjectStore();
   if (!o || typeof o !== 'object') return s;
@@ -296,15 +382,17 @@ function sanitizeSubjectStore(o) {
   if (o.progress && typeof o.progress === 'object') s.progress = o.progress;
   if (Array.isArray(o.attempts)) s.attempts = o.attempts.filter((a) => a && typeof a === 'object' && a.qid != null);
   s.quiz = sanitizeQuizStore(o.quiz);
+  s.code = sanitizeCodeStore(o.code);
   return s;
 }
 function sanitizeStore(o) {
   const s = emptyStore();
   if (!o || typeof o !== 'object') return s;
-  s.activeSubject = o.activeSubject === 'as' ? 'as' : 'os';
+  s.activeSubject = (o.activeSubject === 'as' || o.activeSubject === 'prg') ? o.activeSubject : 'os';
   if (o.subjects && typeof o.subjects === 'object') {
     s.subjects.os = sanitizeSubjectStore(o.subjects.os);
     s.subjects.as = sanitizeSubjectStore(o.subjects.as);
+    s.subjects.prg = sanitizeSubjectStore(o.subjects.prg);
   } else if (o.edits || o.notes || o.progress || o.attempts || o.quiz) {
     // Zpětná kompatibilita: původní v1 úložiště/záloha patří předmětu OS
     s.subjects.os = sanitizeSubjectStore(o);
@@ -320,15 +408,17 @@ try {
   }
 } catch (e) { store = emptyStore(); }
 let saveWarned = false;
+let saveSoon;
 function saveNow() {
+  if (saveSoon) saveSoon.cancel();
   const ok = lsSet(LS_KEY, JSON.stringify(store));
   if (!ok && !saveWarned) { saveWarned = true; toast('Data se nepodařilo uložit do prohlížeče (úložiště je zakázané nebo plné).', 'error'); }
 }
-const saveSoon = debounce(saveNow, 250);
+saveSoon = debounce(saveNow, 250);
 window.addEventListener('pagehide', () => saveSoon.flush());
 window.addEventListener('beforeunload', (e) => {
   saveSoon.flush();
-  if (exam && (exam.phase === 'prep' || exam.phase === 'speech')) { e.preventDefault(); e.returnValue = ''; }
+  if (exam && (exam.phase === 'prep' || exam.phase === 'speech' || exam.phase === 'practical')) { e.preventDefault(); e.returnValue = ''; }
 });
 
 /* ---------- Předměty a otázky ---------- */
@@ -342,12 +432,36 @@ function normBlock(b) {
     priklady: Array.isArray(b.priklady) ? b.priklady.map(String) : []
   };
 }
+function normIde(ide) {
+  if (!ide || typeof ide !== 'object') return null;
+  return {
+    engine: String(ide.engine || ''),
+    zadani: String(ide.zadani || ''),
+    vzorce: Array.isArray(ide.vzorce) ? ide.vzorce.map(String) : [],
+    defaultStdin: ide.defaultStdin != null ? String(ide.defaultStdin) : '',
+    soubory: (Array.isArray(ide.soubory) ? ide.soubory : []).filter(Boolean).map((f) => ({
+      nazev: String(f.nazev || 'main.txt'),
+      jazyk: String(f.jazyk || ''),
+      prazdny: f.prazdny != null ? String(f.prazdny) : '',
+      kostra: f.kostra != null ? String(f.kostra) : '',
+      vzor: f.vzor != null ? String(f.vzor) : ''
+    }))
+  };
+}
 function buildQuestions(raw) {
   return (Array.isArray(raw) ? raw : []).filter((q) => q && q.id != null).map((q) => ({
     id: Number(q.id),
     skupina: q.skupina || 'Obecné',
     nazev: String(q.nazev || ''),
     bloky: (Array.isArray(q.bloky) ? q.bloky : []).map(normBlock),
+    ukazky: Array.isArray(q.ukazky) ? q.ukazky.filter(Boolean).map((u) => ({
+      blok: u.blok != null && isFinite(Number(u.blok)) ? Math.floor(Number(u.blok)) : 0,
+      titulek: String(u.titulek || ''),
+      jazyk: String(u.jazyk || ''),
+      kod: String(u.kod || '')
+    })) : [],
+    ide: normIde(q.ide),
+    checklist: Array.isArray(q.checklist) ? q.checklist.map(String) : [],
     doplnujici: Array.isArray(q.doplnujici) ? q.doplnujici.map(String) : []
   })).sort((a, b) => a.id - b.id);
 }
@@ -375,6 +489,8 @@ const SUBJECTS = {
     key: 'os',
     code: 'OS',
     name: 'Operační systémy',
+    isPractical: false,
+    defaultExamMin: 15,
     groups: ['Obecné', 'DOS', 'Windows', 'Linux', 'Mobil'],
     questions: buildQuestions(window.QUESTIONS),
     quiz: Array.isArray(window.QUIZ) ? window.QUIZ : [],
@@ -384,36 +500,58 @@ const SUBJECTS = {
     key: 'as',
     code: 'AS',
     name: 'Aplikační software',
+    isPractical: false,
+    defaultExamMin: 15,
     groups: ['Obecné', 'Word & DTP', 'Excel', 'Access', 'PowerPoint', 'Web & Média'],
     questions: buildQuestions(window.AS_QUESTIONS),
     quiz: Array.isArray(window.AS_QUIZ) ? window.AS_QUIZ : [],
     quizMap: buildQuizMap(window.AS_QUIZ)
+  },
+  prg: {
+    key: 'prg',
+    code: 'PRG',
+    name: 'Programování',
+    isPractical: true,
+    defaultExamMin: 240,
+    groups: ['C – výpočty', 'JS – výpočty', 'XHTML & CSS', 'PHP & Web'],
+    questions: buildQuestions(window.PRG_QUESTIONS),
+    quiz: Array.isArray(window.PRG_QUIZ) ? window.PRG_QUIZ : [],
+    quizMap: buildQuizMap(window.PRG_QUIZ)
   }
 };
 
-const AS_GUIDE_BY_QID = (function () {
+function indexGuides(raw) {
   const map = {};
-  const raw = Array.isArray(window.AS_GUIDES) ? window.AS_GUIDES : [];
-  raw.forEach((g) => {
+  (Array.isArray(raw) ? raw : []).forEach((g) => {
     if (!g || g.qid == null) return;
     const qid = Number(g.qid);
     if (isFinite(qid) && qid > 0) map[qid] = g;
   });
   return map;
-})();
+}
+const AS_GUIDE_BY_QID = indexGuides(window.AS_GUIDES);
+const PRG_GUIDE_BY_QID = indexGuides(window.PRG_GUIDES);
 
-function activeSubjectKey() { return store && store.activeSubject === 'as' ? 'as' : 'os'; }
+function activeSubjectKey() {
+  const k = store && store.activeSubject;
+  return (k === 'as' || k === 'prg') ? k : 'os';
+}
 function curSubj() { return SUBJECTS[activeSubjectKey()]; }
 function subjStore() {
   const k = activeSubjectKey();
-  if (!store.subjects) store.subjects = { os: emptySubjectStore(), as: emptySubjectStore() };
+  if (!store.subjects) store.subjects = { os: emptySubjectStore(), as: emptySubjectStore(), prg: emptySubjectStore() };
   if (!store.subjects[k]) store.subjects[k] = emptySubjectStore();
   return store.subjects[k];
 }
 function BASE() { return curSubj().questions; }
 function GROUPS() { return curSubj().groups; }
 function BASE_QUIZ_BY_QID() { return curSubj().quizMap; }
-function guideFor(qid) { return activeSubjectKey() === 'as' ? (AS_GUIDE_BY_QID[qid] || null) : null; }
+function guideFor(qid) {
+  const k = activeSubjectKey();
+  if (k === 'as') return AS_GUIDE_BY_QID[qid] || null;
+  if (k === 'prg') return PRG_GUIDE_BY_QID[qid] || null;
+  return null;
+}
 
 function baseQ(id) { return BASE().find((q) => q.id === id); }
 function isEdited(id) { return !!subjStore().edits[id]; }
@@ -430,7 +568,17 @@ function eff(id, clean) {
     bloky = bloky.map((x) => ({ nadpis: x.nadpis, minuty: x.minuty, body: x.body.filter(nz), priklady: x.priklady.filter(nz) }));
     dopl = dopl.filter(nz);
   }
-  return { id: b.id, skupina: b.skupina, nazev: b.nazev, bloky: bloky, doplnujici: dopl, poznamky: st.notes[id] || '' };
+  return {
+    id: b.id,
+    skupina: b.skupina,
+    nazev: b.nazev,
+    bloky: bloky,
+    ukazky: clone(b.ukazky || []),
+    ide: b.ide ? clone(b.ide) : null,
+    checklist: clone(b.checklist || []),
+    doplnujici: dopl,
+    poznamky: st.notes[id] || ''
+  };
 }
 function exportQ(id) {
   const q = eff(id, true);
@@ -445,10 +593,11 @@ function attemptsOf(id) { return subjStore().attempts.filter((a) => a.qid === id
 function qStats(id) {
   const at = attemptsOf(id);
   const last = at[at.length - 1] || null;
+  const targetSec = (curSubj().defaultExamMin || 15) * 60;
   let bestRating = 0, bestDur = null;
   at.forEach((a) => {
     if (a.rating > bestRating) bestRating = a.rating;
-    if (a.duration > 0 && (bestDur == null || Math.abs(a.duration - TOTAL_SEC) < Math.abs(bestDur - TOTAL_SEC))) bestDur = a.duration;
+    if (a.duration > 0 && (bestDur == null || Math.abs(a.duration - targetSec) < Math.abs(bestDur - targetSec))) bestDur = a.duration;
   });
   return { n: at.length, last: last, lastRating: last ? last.rating : 0, bestRating: bestRating, lastDur: last ? last.duration : null, bestDur: bestDur };
 }
@@ -784,9 +933,9 @@ function paintSubjectUI() {
 }
 
 async function switchSubject(nextKey) {
-  if (nextKey !== 'os' && nextKey !== 'as') return;
+  if (nextKey !== 'os' && nextKey !== 'as' && nextKey !== 'prg') return;
   if (nextKey === activeSubjectKey()) return;
-  if (exam && (exam.phase === 'prep' || exam.phase === 'speech')) {
+  if (exam && (exam.phase === 'prep' || exam.phase === 'speech' || exam.phase === 'practical')) {
     const ok = await confirmDialog({
       title: 'Přepnout předmět a ukončit zkoušku?',
       text: 'Probíhající zkouška nanečisto bude ukončena a pokus se neuloží.',
@@ -898,9 +1047,13 @@ function viewOverview() {
         ? 'Stáhnout 1 otázku (ZIP)'
         : 'Stáhnout vše (ZIP)';
 
+  const eyebrowText = s.isPractical
+    ? 'Přehled ' + total + (total === 1 ? ' otázky' : ' otázek') + ' · Praktická příprava · volitelný čas u PC (výchozí ' + (s.defaultExamMin || 240) + ' min)'
+    : 'Přehled ' + total + (total === 1 ? ' otázky' : ' otázek') + ' · 15 min příprava + 15 min projev';
+
   const header = h('section', { class: 'page-head' },
     h('div', { class: 'page-head-copy' },
-      h('p', { class: 'eyebrow', text: 'Přehled ' + total + (total === 1 ? ' otázky' : ' otázek') + ' · 15 min příprava + 15 min projev' }),
+      h('p', { class: 'eyebrow', text: eyebrowText }),
       h('h1', { text: 'Maturitní okruhy – ' + s.name })
     ),
     h('div', { class: 'page-head-actions' },
@@ -1393,6 +1546,2138 @@ function renderUiGuide(guide) {
 }
 
 /* ======================================================================
+   Inline vizuální obrázky v textu bloků (AS + PRG) a ukázky kódu (PRG)
+   ====================================================================== */
+function findPinInGuide(guide, targetPin) {
+  const tabs = Array.isArray(guide && guide.tabs) ? guide.tabs : [];
+  for (let ti = 0; ti < tabs.length; ti++) {
+    const t = tabs[ti];
+    const groups = Array.isArray(t && t.groups) ? t.groups : [];
+    for (let gi = 0; gi < groups.length; gi++) {
+      const g = groups[gi];
+      const items = Array.isArray(g && g.items) ? g.items : [];
+      for (let ii = 0; ii < items.length; ii++) {
+        if (items[ii] && items[ii].pin === targetPin) {
+          return { kind: 'tab', tab: t, group: g, items: items, itemIdx: ii, item: items[ii] };
+        }
+      }
+    }
+  }
+  if (guide && guide.bar && guide.bar.pin === targetPin) {
+    return { kind: 'bar', bar: guide.bar };
+  }
+  const ws = guide && guide.workspace;
+  if (ws && typeof ws === 'object') {
+    const sides = ['left', 'center', 'right'];
+    for (let si = 0; si < sides.length; si++) {
+      const pane = ws[sides[si]];
+      const items = Array.isArray(pane && pane.items) ? pane.items : [];
+      for (let ii = 0; ii < items.length; ii++) {
+        if (items[ii] && items[ii].pin === targetPin) {
+          return { kind: 'workspace', side: sides[si], pane: pane, item: items[ii] };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function renderBlockInlineVisual(guide, blockIdx, qid, idPrefix) {
+  if (!guide || !Array.isArray(guide.callouts) || !guide.callouts.length) return null;
+  const callouts = guide.callouts.slice().sort((a, b) => Number(a.pin) - Number(b.pin));
+  const callout = callouts[blockIdx % callouts.length];
+  if (!callout) return null;
+  const pin = callout.pin;
+  const loc = findPinInGuide(guide, pin);
+  const activeTab = (Array.isArray(guide.tabs) ? guide.tabs : []).find((t) => t && t.active) || (guide.tabs && guide.tabs[0]) || null;
+
+  const crumbParts = [];
+  if (loc && loc.kind === 'tab') {
+    if (loc.tab && loc.tab.name) crumbParts.push(loc.tab.name);
+    if (loc.group && loc.group.name) crumbParts.push(loc.group.name);
+  } else if (loc && loc.kind === 'workspace') {
+    if (loc.pane && loc.pane.title) crumbParts.push(loc.pane.title);
+  } else if (loc && loc.kind === 'bar') {
+    if (loc.bar && loc.bar.label) crumbParts.push(loc.bar.label);
+  } else if (activeTab && activeTab.name) {
+    crumbParts.push(activeTab.name);
+  }
+
+  const bodyNodes = [];
+  if (loc && loc.kind === 'tab') {
+    const allItems = loc.items || [];
+    let start = Math.max(0, loc.itemIdx - 1);
+    let slice = allItems.slice(start, start + 4);
+    if (slice.length < 4 && start > 0) {
+      start = Math.max(0, allItems.length - 4);
+      slice = allItems.slice(start, start + 4);
+    }
+    bodyNodes.push(h('div', { class: 'inline-fig-tools' }, slice.map((it) => {
+      const match = it.pin === pin;
+      return h('span', { class: 'inline-fig-tool' + (match ? ' is-highlighted' : '') },
+        svgIcon(it.icon),
+        h('span', { class: 'inline-fig-tool-lbl', text: it.label || '' }),
+        match ? h('span', { class: 'ui-pin', text: String(pin) }) : null
+      );
+    })));
+    if (guide.bar && (guide.bar.label || guide.bar.text)) {
+      bodyNodes.push(h('div', { class: 'inline-fig-bar' },
+        guide.bar.label ? h('span', { class: 'inline-fig-bar-lbl', text: guide.bar.label }) : null,
+        h('span', { class: 'inline-fig-bar-txt', text: guide.bar.text || '' })
+      ));
+    }
+  } else if (loc && loc.kind === 'bar') {
+    bodyNodes.push(h('div', { class: 'inline-fig-bar is-highlighted' },
+      loc.bar.label ? h('span', { class: 'inline-fig-bar-lbl', text: loc.bar.label }) : null,
+      h('span', { class: 'inline-fig-bar-txt', text: loc.bar.text || '' }),
+      h('span', { class: 'ui-pin', text: String(pin) })
+    ));
+  } else if (loc && loc.kind === 'workspace') {
+    const paneItems = (loc.pane.items || []).slice(0, 4);
+    bodyNodes.push(h('div', { class: 'inline-fig-ws' },
+      loc.pane.title ? h('div', { class: 'inline-fig-ws-title', text: loc.pane.title }) : null,
+      h('div', { class: 'inline-fig-ws-items' }, paneItems.map((it) => {
+        const match = it.pin === pin;
+        return h('div', { class: 'inline-fig-ws-item' + (match ? ' is-highlighted' : '') },
+          h('span', { text: it.label || '' }),
+          match ? h('span', { class: 'ui-pin', text: String(pin) }) : null
+        );
+      }))
+    ));
+  } else if (guide.workspace && guide.workspace.center) {
+    const cPane = guide.workspace.center;
+    bodyNodes.push(h('div', { class: 'inline-fig-ws' },
+      cPane.title ? h('div', { class: 'inline-fig-ws-title', text: cPane.title }) : null,
+      h('div', { class: 'inline-fig-ws-items' }, (cPane.items || []).slice(0, 2).map((it) =>
+        h('div', { class: 'inline-fig-ws-item' }, h('span', { text: it.label || '' }))
+      ))
+    ));
+  }
+
+  const figId = (idPrefix || 'inline-fig') + '-' + qid + '-' + blockIdx;
+  return h('figure', { class: 'inline-block-figure', id: figId },
+    h('div', { class: 'inline-fig-frame' },
+      h('div', { class: 'inline-fig-win' },
+        h('span', { class: 'inline-fig-win-l' },
+          h('span', { class: 'ui-win-dots', 'aria-hidden': 'true' }, h('span'), h('span'), h('span')),
+          h('span', { class: 'inline-fig-prog', text: guide.program || guide.windowTitle || 'Ukázka' })
+        ),
+        crumbParts.length ? h('span', { class: 'inline-fig-crumb', text: crumbParts.join(' › ') }) : null
+      ),
+      h('div', { class: 'inline-fig-body' }, bodyNodes)
+    ),
+    h('figcaption', { class: 'inline-fig-cap' },
+      h('span', { class: 'ui-pin', text: String(pin) }),
+      h('span', { class: 'inline-fig-cap-body' },
+        h('span', { class: 'inline-fig-cap-top' },
+          h('code', { class: 'inline-code inline-fig-path', text: callout.path || '' }),
+          callout.shortcut ? h('kbd', { class: 'ui-kbd', text: callout.shortcut }) : null
+        ),
+        callout.desc ? h('span', { class: 'inline-fig-desc', text: callout.desc }) : null
+      )
+    )
+  );
+}
+
+function renderBlockCodeCards(q, blockIdx) {
+  const list = Array.isArray(q && q.ukazky) ? q.ukazky.filter((u) => Number(u.blok) === blockIdx && u.kod) : [];
+  if (!list.length) return [];
+  return list.map((u) => h('div', { class: 'inline-code-card' },
+    h('div', { class: 'inline-code-head' },
+      h('div', { class: 'inline-code-meta' },
+        u.jazyk ? h('span', { class: 'inline-code-lang', text: String(u.jazyk).toUpperCase() }) : null,
+        u.titulek ? h('span', { class: 'inline-code-title', text: u.titulek }) : null
+      ),
+      h('button', {
+        class: 'btn btn-quiet btn-xs inline-code-copy',
+        type: 'button',
+        onclick: (ev) => copyTextToClipboard(u.kod, ev.currentTarget)
+      }, 'Kopírovat kód')
+    ),
+    h('pre', { class: 'inline-code-pre' },
+      h('code', { text: u.kod })
+    )
+  ));
+}
+
+/* ======================================================================
+   Klientský interpret jazyka C (runCProgram)
+   ====================================================================== */
+function runCProgram(code, stdinText) {
+  const src = String(code == null ? '' : code);
+  let stdin = String(stdinText == null ? '' : stdinText).replace(/\r\n?/g, '\n');
+  if (stdin.length > 0 && !stdin.endsWith('\n')) stdin += '\n';
+
+  const macros = {};
+  const C_TYPES = new Set(['void', 'int', 'float', 'double', 'char', 'long', 'short', 'unsigned', 'signed', 'bool', '_Bool']);
+  const C_QUALS = new Set(['const', 'static', 'volatile', 'register', 'extern', 'inline']);
+
+  function unescapeChar(ch) {
+    if (ch === 'n') return '\n';
+    if (ch === 't') return '\t';
+    if (ch === 'r') return '\r';
+    if (ch === '0') return '\0';
+    if (ch === '\\') return '\\';
+    if (ch === '\'') return '\'';
+    if (ch === '"') return '"';
+    if (ch === 'a') return '\x07';
+    if (ch === 'b') return '\b';
+    return ch;
+  }
+
+  function tokenizeRaw(input, expandMacros) {
+    const out = [];
+    let i = 0;
+    const n = input.length;
+    while (i < n) {
+      const ch = input[i];
+      if (ch === ' ' || ch === '\t' || ch === '\r' || ch === '\n') { i++; continue; }
+      if (ch === '/' && input[i + 1] === '/') {
+        while (i < n && input[i] !== '\n') i++;
+        continue;
+      }
+      if (ch === '/' && input[i + 1] === '*') {
+        i += 2;
+        while (i < n && !(input[i] === '*' && input[i + 1] === '/')) i++;
+        i += 2;
+        continue;
+      }
+      if (ch === '#') {
+        let line = '';
+        i++;
+        while (i < n && input[i] !== '\n') {
+          if (input[i] === '\\' && input[i + 1] === '\n') { i += 2; line += ' '; continue; }
+          line += input[i++];
+        }
+        const dm = /^\s*define\s+([A-Za-z_]\w*)(?:\s+(.*))?$/.exec(line);
+        if (dm) {
+          const name = dm[1];
+          const body = (dm[2] || '').replace(/\/\/.*$/, '').replace(/\/\*[\s\S]*?\*\//g, '').trim();
+          macros[name] = body || '1';
+        }
+        continue;
+      }
+      if (ch === '"') {
+        i++;
+        let val = '';
+        while (i < n && input[i] !== '"') {
+          if (input[i] === '\\' && i + 1 < n) {
+            i++;
+            val += unescapeChar(input[i++]);
+          } else {
+            val += input[i++];
+          }
+        }
+        if (input[i] === '"') i++;
+        if (out.length && out[out.length - 1].type === 'str') {
+          out[out.length - 1].value += val;
+        } else {
+          out.push({ type: 'str', value: val });
+        }
+        continue;
+      }
+      if (ch === '\'') {
+        i++;
+        let val = 0;
+        if (input[i] === '\\' && i + 1 < n) {
+          i++;
+          val = unescapeChar(input[i++]).charCodeAt(0);
+        } else if (i < n) {
+          val = input[i++].charCodeAt(0);
+        }
+        if (input[i] === '\'') i++;
+        out.push({ type: 'num', value: val, isFloat: false, isChar: true });
+        continue;
+      }
+      if ((ch >= '0' && ch <= '9') || (ch === '.' && input[i + 1] >= '0' && input[i + 1] <= '9')) {
+        const rest = input.slice(i);
+        const hm = /^0[xX][0-9a-fA-F]+[uUlL]*/.exec(rest);
+        if (hm) {
+          i += hm[0].length;
+          out.push({ type: 'num', value: parseInt(hm[0], 16), isFloat: false });
+          continue;
+        }
+        const fm = /^(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?[fFlLuU]*/.exec(rest);
+        if (fm) {
+          const raw = fm[0];
+          i += raw.length;
+          const clean = raw.replace(/[fFlLuU]+$/, '');
+          const isFloat = /[.eE]/.test(clean) || /[fF]$/.test(raw);
+          out.push({ type: 'num', value: isFloat ? parseFloat(clean) : parseInt(clean, 10), isFloat: isFloat });
+          continue;
+        }
+      }
+      if ((ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z') || ch === '_') {
+        let id = '';
+        while (i < n && /[A-Za-z0-9_]/.test(input[i])) id += input[i++];
+        if (expandMacros && Object.prototype.hasOwnProperty.call(macros, id)) {
+          const sub = tokenizeRaw(macros[id], false);
+          sub.forEach((tk) => out.push(tk));
+        } else {
+          out.push({ type: 'id', value: id });
+        }
+        continue;
+      }
+      const two = input.slice(i, i + 2);
+      if (['++', '--', '+=', '-=', '*=', '/=', '%=', '==', '!=', '<=', '>=', '&&', '||', '<<', '>>'].includes(two)) {
+        out.push({ type: 'op', value: two });
+        i += 2;
+        continue;
+      }
+      if ('+-*/%<>=!&|^~?:,;(){}[]'.includes(ch)) {
+        out.push({ type: 'op', value: ch });
+        i++;
+        continue;
+      }
+      return { error: 'Neznámý znak v C kódu: ' + ch };
+    }
+    return out;
+  }
+
+  const tokens = tokenizeRaw(src, true);
+  if (tokens && tokens.error) {
+    return { ok: false, stdout: '', exitCode: 1, error: tokens.error };
+  }
+
+  let pos = 0;
+  function peek(off) { return tokens[pos + (off || 0)] || null; }
+  function at(type, val) {
+    const t = peek(0);
+    if (!t) return false;
+    if (type && t.type !== type) return false;
+    if (val !== undefined && t.value !== val) return false;
+    return true;
+  }
+  function eat(type, val) {
+    if (!at(type, val)) {
+      const t = peek(0);
+      throw new Error('Syntaktická chyba v C: očekáváno „' + (val || type) + '“, nalezeno „' + (t ? t.value : 'konec souboru') + '“');
+    }
+    return tokens[pos++];
+  }
+  function isTypeStart(off) {
+    const t = peek(off || 0);
+    return !!(t && t.type === 'id' && (C_TYPES.has(t.value) || C_QUALS.has(t.value)));
+  }
+  function parseTypeName() {
+    let base = 'int';
+    while (isTypeStart(0)) {
+      const w = tokens[pos++].value;
+      if (C_TYPES.has(w)) base = w;
+    }
+    while (at('op', '*')) pos++;
+    return base;
+  }
+
+  function parseDeclVars(baseType) {
+    const decls = [];
+    while (true) {
+      const name = eat('id').value;
+      let arrLen = null;
+      if (at('op', '[')) {
+        pos++;
+        if (!at('op', ']')) arrLen = parseExpr();
+        eat('op', ']');
+      }
+      let init = null;
+      if (at('op', '=')) {
+        pos++;
+        if (at('op', '{')) {
+          pos++;
+          const elems = [];
+          while (!at('op', '}') && pos < tokens.length) {
+            elems.push(parseAssign());
+            if (at('op', ',')) pos++; else break;
+          }
+          eat('op', '}');
+          init = { kind: 'ArrInit', elems: elems };
+        } else {
+          init = parseAssign();
+        }
+      }
+      decls.push({ name: name, varType: baseType, arrLen: arrLen, init: init });
+      if (at('op', ',')) { pos++; continue; }
+      break;
+    }
+    return { kind: 'VarDecl', decls: decls };
+  }
+
+  function parseStmt() {
+    if (at('op', ';')) { pos++; return { kind: 'Empty' }; }
+    if (at('op', '{')) return parseBlock();
+    if (at('id', 'if')) {
+      pos++;
+      eat('op', '(');
+      const test = parseExpr();
+      eat('op', ')');
+      const cons = parseStmt();
+      let alt = null;
+      if (at('id', 'else')) { pos++; alt = parseStmt(); }
+      return { kind: 'If', test: test, cons: cons, alt: alt };
+    }
+    if (at('id', 'while')) {
+      pos++;
+      eat('op', '(');
+      const test = parseExpr();
+      eat('op', ')');
+      const body = parseStmt();
+      return { kind: 'While', test: test, body: body };
+    }
+    if (at('id', 'do')) {
+      pos++;
+      const body = parseStmt();
+      eat('id', 'while');
+      eat('op', '(');
+      const test = parseExpr();
+      eat('op', ')');
+      eat('op', ';');
+      return { kind: 'DoWhile', body: body, test: test };
+    }
+    if (at('id', 'for')) {
+      pos++;
+      eat('op', '(');
+      let init = null;
+      if (!at('op', ';')) {
+        if (isTypeStart(0)) init = parseDeclVars(parseTypeName());
+        else init = parseExpr();
+      }
+      eat('op', ';');
+      let test = null;
+      if (!at('op', ';')) test = parseExpr();
+      eat('op', ';');
+      let update = null;
+      if (!at('op', ')')) update = parseExpr();
+      eat('op', ')');
+      const body = parseStmt();
+      return { kind: 'For', init: init, test: test, update: update, body: body };
+    }
+    if (at('id', 'switch')) {
+      pos++;
+      eat('op', '(');
+      const disc = parseExpr();
+      eat('op', ')');
+      eat('op', '{');
+      const clauses = [];
+      let curClause = null;
+      while (!at('op', '}') && pos < tokens.length) {
+        if (at('id', 'case')) {
+          pos++;
+          const test = parseExpr();
+          eat('op', ':');
+          curClause = { test: test, stmts: [] };
+          clauses.push(curClause);
+        } else if (at('id', 'default')) {
+          pos++;
+          eat('op', ':');
+          curClause = { test: null, stmts: [] };
+          clauses.push(curClause);
+        } else {
+          const st = parseStmt();
+          if (curClause) curClause.stmts.push(st);
+        }
+      }
+      eat('op', '}');
+      return { kind: 'Switch', disc: disc, clauses: clauses };
+    }
+    if (at('id', 'break')) { pos++; eat('op', ';'); return { kind: 'Break' }; }
+    if (at('id', 'continue')) { pos++; eat('op', ';'); return { kind: 'Continue' }; }
+    if (at('id', 'return')) {
+      pos++;
+      let arg = null;
+      if (!at('op', ';')) arg = parseExpr();
+      eat('op', ';');
+      return { kind: 'Return', arg: arg };
+    }
+    if (isTypeStart(0)) {
+      const ty = parseTypeName();
+      const decl = parseDeclVars(ty);
+      eat('op', ';');
+      return decl;
+    }
+    const expr = parseExpr();
+    eat('op', ';');
+    return { kind: 'ExprStmt', expr: expr };
+  }
+
+  function parseBlock() {
+    eat('op', '{');
+    const stmts = [];
+    while (!at('op', '}') && pos < tokens.length) {
+      stmts.push(parseStmt());
+    }
+    eat('op', '}');
+    return { kind: 'Block', stmts: stmts };
+  }
+
+  function parseExpr() {
+    let e = parseAssign();
+    while (at('op', ',')) {
+      pos++;
+      e = { kind: 'Comma', left: e, right: parseAssign() };
+    }
+    return e;
+  }
+  function parseAssign() {
+    const left = parseCond();
+    if (at('op', '=') || at('op', '+=') || at('op', '-=') || at('op', '*=') || at('op', '/=') || at('op', '%=')) {
+      const op = tokens[pos++].value;
+      return { kind: 'Assign', op: op, left: left, right: parseAssign() };
+    }
+    return left;
+  }
+  function parseCond() {
+    const test = parseOr();
+    if (at('op', '?')) {
+      pos++;
+      const cons = parseExpr();
+      eat('op', ':');
+      const alt = parseCond();
+      return { kind: 'Cond', test: test, cons: cons, alt: alt };
+    }
+    return test;
+  }
+  function parseOr() {
+    let e = parseAnd();
+    while (at('op', '||')) { pos++; e = { kind: 'Logical', op: '||', left: e, right: parseAnd() }; }
+    return e;
+  }
+  function parseAnd() {
+    let e = parseEq();
+    while (at('op', '&&')) { pos++; e = { kind: 'Logical', op: '&&', left: e, right: parseEq() }; }
+    return e;
+  }
+  function parseEq() {
+    let e = parseRel();
+    while (at('op', '==') || at('op', '!=')) {
+      const op = tokens[pos++].value;
+      e = { kind: 'Bin', op: op, left: e, right: parseRel() };
+    }
+    return e;
+  }
+  function parseRel() {
+    let e = parseAdd();
+    while (at('op', '<') || at('op', '<=') || at('op', '>') || at('op', '>=')) {
+      const op = tokens[pos++].value;
+      e = { kind: 'Bin', op: op, left: e, right: parseAdd() };
+    }
+    return e;
+  }
+  function parseAdd() {
+    let e = parseMul();
+    while (at('op', '+') || at('op', '-')) {
+      const op = tokens[pos++].value;
+      e = { kind: 'Bin', op: op, left: e, right: parseMul() };
+    }
+    return e;
+  }
+  function parseMul() {
+    let e = parseUnary();
+    while (at('op', '*') || at('op', '/') || at('op', '%')) {
+      const op = tokens[pos++].value;
+      e = { kind: 'Bin', op: op, left: e, right: parseUnary() };
+    }
+    return e;
+  }
+  function parseUnary() {
+    if (at('op', '(') && isTypeStart(1)) {
+      const saved = pos;
+      pos++;
+      const ty = parseTypeName();
+      if (at('op', ')')) {
+        pos++;
+        return { kind: 'Cast', targetType: ty, arg: parseUnary() };
+      }
+      pos = saved;
+    }
+    if (at('op', '!') || at('op', '-') || at('op', '+') || at('op', '++') || at('op', '--') || at('op', '&') || at('op', '*')) {
+      const op = tokens[pos++].value;
+      return { kind: 'Unary', op: op, arg: parseUnary() };
+    }
+    if (at('id', 'sizeof')) {
+      pos++;
+      if (at('op', '(')) {
+        pos++;
+        if (isTypeStart(0)) parseTypeName();
+        else parseExpr();
+        eat('op', ')');
+      } else {
+        parseUnary();
+      }
+      return { kind: 'Num', value: 4, isFloat: false };
+    }
+    return parsePostfix();
+  }
+  function parsePostfix() {
+    let e = parsePrimary();
+    while (true) {
+      if (at('op', '(')) {
+        pos++;
+        const args = [];
+        while (!at('op', ')') && pos < tokens.length) {
+          args.push(parseAssign());
+          if (at('op', ',')) pos++; else break;
+        }
+        eat('op', ')');
+        e = { kind: 'Call', callee: e, args: args };
+      } else if (at('op', '[')) {
+        pos++;
+        const idx = parseExpr();
+        eat('op', ']');
+        e = { kind: 'Index', obj: e, idx: idx };
+      } else if (at('op', '++') || at('op', '--')) {
+        const op = tokens[pos++].value;
+        e = { kind: 'Post', op: op, arg: e };
+      } else {
+        break;
+      }
+    }
+    return e;
+  }
+  function parsePrimary() {
+    const t = peek(0);
+    if (!t) throw new Error('Neočekávaný konec C kódu');
+    if (t.type === 'num') { pos++; return { kind: 'Num', value: t.value, isFloat: !!t.isFloat }; }
+    if (t.type === 'str') { pos++; return { kind: 'Str', value: t.value }; }
+    if (t.type === 'id') { pos++; return { kind: 'Id', name: t.value }; }
+    if (at('op', '(')) {
+      pos++;
+      const e = parseExpr();
+      eat('op', ')');
+      return e;
+    }
+    throw new Error('Neočekávaný token v C výrazu: „' + t.value + '“');
+  }
+
+  const funcs = {};
+  const globals = [];
+  try {
+    while (pos < tokens.length) {
+      if (at('op', ';')) { pos++; continue; }
+      const ty = parseTypeName();
+      const name = eat('id').value;
+      if (at('op', '(')) {
+        pos++;
+        const params = [];
+        while (!at('op', ')') && pos < tokens.length) {
+          if (at('id', 'void') && peek(1) && peek(1).type === 'op' && peek(1).value === ')') {
+            pos++;
+            break;
+          }
+          if (at('op', '.')) { pos++; continue; }
+          const pType = parseTypeName();
+          let pName = null;
+          if (at('id')) pName = tokens[pos++].value;
+          if (at('op', '[')) { pos++; if (!at('op', ']')) parseExpr(); eat('op', ']'); }
+          if (pName) params.push({ name: pName, varType: pType });
+          if (at('op', ',')) pos++; else break;
+        }
+        eat('op', ')');
+        if (at('op', ';')) { pos++; continue; }
+        const body = parseBlock();
+        funcs[name] = { name: name, retType: ty, params: params, body: body };
+      } else {
+        // Globální proměnné
+        let arrLen = null;
+        if (at('op', '[')) { pos++; if (!at('op', ']')) arrLen = parseExpr(); eat('op', ']'); }
+        let init = null;
+        if (at('op', '=')) { pos++; init = parseAssign(); }
+        const decls = [{ name: name, varType: ty, arrLen: arrLen, init: init }];
+        while (at('op', ',')) {
+          pos++;
+          const n2 = eat('id').value;
+          let al2 = null;
+          if (at('op', '[')) { pos++; if (!at('op', ']')) al2 = parseExpr(); eat('op', ']'); }
+          let in2 = null;
+          if (at('op', '=')) { pos++; in2 = parseAssign(); }
+          decls.push({ name: n2, varType: ty, arrLen: al2, init: in2 });
+        }
+        eat('op', ';');
+        globals.push({ kind: 'VarDecl', decls: decls });
+      }
+    }
+  } catch (parseErr) {
+    return { ok: false, stdout: '', exitCode: 1, error: parseErr.message || String(parseErr) };
+  }
+
+  if (!funcs.main) {
+    return { ok: false, stdout: '', exitCode: 1, error: 'Chybí funkce main().' };
+  }
+
+  let stdout = '';
+  let inPos = 0;
+  let steps = 0;
+  let callDepth = 0;
+  const MAX_STEPS = 12000;
+  const MAX_DEPTH = 64;
+
+  function stepTick() {
+    if (++steps > MAX_STEPS) {
+      throw new Error('Překročen limit iterací (možná nekonečný cyklus nebo chybějící vstup na stdin).');
+    }
+  }
+
+  function Signal(kind, value) { this.kind = kind; this.value = value; }
+
+  const globalScope = { parent: null, vars: {} };
+  function isFloatType(t) { return t === 'float' || t === 'double'; }
+  function coerceVal(val, ty) {
+    if (typeof val === 'string') return val;
+    const num = Number(val) || 0;
+    if (isFloatType(ty)) return { val: num, isFloat: true };
+    if (ty === 'char') return { val: (Math.trunc(num) << 24) >> 24, isFloat: false };
+    return { val: Math.trunc(num), isFloat: false };
+  }
+  function makeVar(ty, rawVal, isFloatHint) {
+    if (typeof rawVal === 'string') return { varType: ty, val: rawVal, isFloat: false };
+    if (rawVal && typeof rawVal === 'object' && 'val' in rawVal) {
+      const c = coerceVal(rawVal.val, ty);
+      return { varType: ty, val: c.val, isFloat: c.isFloat };
+    }
+    const c = coerceVal(rawVal == null ? 0 : rawVal, ty || (isFloatHint ? 'double' : 'int'));
+    return { varType: ty || (isFloatHint ? 'double' : 'int'), val: c.val, isFloat: c.isFloat };
+  }
+  function resolveVar(scope, name) {
+    let cur = scope;
+    while (cur) {
+      if (Object.prototype.hasOwnProperty.call(cur.vars, name)) return cur.vars[name];
+      cur = cur.parent;
+    }
+    return null;
+  }
+
+  function evalBuiltinConst(name) {
+    if (name === 'M_PI') return { val: Math.PI, isFloat: true };
+    if (name === 'M_E') return { val: Math.E, isFloat: true };
+    if (name === 'EOF') return { val: -1, isFloat: false };
+    if (name === 'NULL') return { val: 0, isFloat: false };
+    if (name === 'true') return { val: 1, isFloat: false };
+    if (name === 'false') return { val: 0, isFloat: false };
+    if (name === 'LC_ALL') return { val: 0, isFloat: false };
+    return null;
+  }
+
+  function formatPrintf(fmt, args) {
+    let res = '';
+    let ai = 0;
+    for (let i = 0; i < fmt.length; i++) {
+      if (fmt[i] !== '%') { res += fmt[i]; continue; }
+      if (fmt[i + 1] === '%') { res += '%'; i++; continue; }
+      const rest = fmt.slice(i + 1);
+      const m = /^([+\- 0#]*)(\d+)?(?:\.(\d+))?(?:hh|h|ll|l|L|z)?([diuoxXfFeEgGcsp])/.exec(rest);
+      if (!m) { res += '%'; continue; }
+      i += m[0].length;
+      const flags = m[1] || '';
+      const width = m[2] ? parseInt(m[2], 10) : 0;
+      const prec = m[3] != null ? parseInt(m[3], 10) : null;
+      const spec = m[4];
+      const arg = ai < args.length ? args[ai++] : { val: 0, isFloat: false };
+      const v = arg && typeof arg === 'object' && 'val' in arg ? arg.val : arg;
+      let chunk = '';
+      if (spec === 'd' || spec === 'i') {
+        chunk = String(Math.trunc(Number(v) || 0));
+      } else if (spec === 'u') {
+        chunk = String(Math.trunc(Number(v) || 0) >>> 0);
+      } else if (spec === 'x' || spec === 'X') {
+        const hx = (Math.trunc(Number(v) || 0) >>> 0).toString(16);
+        chunk = spec === 'X' ? hx.toUpperCase() : hx;
+      } else if (spec === 'o') {
+        chunk = (Math.trunc(Number(v) || 0) >>> 0).toString(8);
+      } else if (spec === 'f' || spec === 'F') {
+        const p = prec != null ? prec : 6;
+        chunk = (Number(v) || 0).toFixed(p);
+      } else if (spec === 'e' || spec === 'E') {
+        const p = prec != null ? prec : 6;
+        chunk = (Number(v) || 0).toExponential(p);
+        if (spec === 'E') chunk = chunk.toUpperCase();
+      } else if (spec === 'g' || spec === 'G') {
+        const p = prec != null ? Math.max(1, prec) : 6;
+        chunk = String(Number((Number(v) || 0).toPrecision(p)));
+      } else if (spec === 'c') {
+        chunk = typeof v === 'string' ? v.charAt(0) : String.fromCharCode(Number(v) || 0);
+      } else if (spec === 's') {
+        chunk = typeof v === 'string' ? v : Array.isArray(v) ? v.join('') : String(v);
+        if (prec != null) chunk = chunk.slice(0, prec);
+      } else {
+        chunk = String(v);
+      }
+      if (width > chunk.length) {
+        const padCh = flags.includes('0') && !flags.includes('-') && 'diuoxXfFeEgG'.includes(spec) ? '0' : ' ';
+        const padStr = padCh.repeat(width - chunk.length);
+        chunk = flags.includes('-') ? chunk + padStr : padStr + chunk;
+      }
+      res += chunk;
+    }
+    return res;
+  }
+
+  function runScanf(fmt, refs) {
+    let matched = 0;
+    let ri = 0;
+    let hadInput = false;
+    function skipWs() {
+      while (inPos < stdin.length && /\s/.test(stdin[inPos])) inPos++;
+    }
+    for (let i = 0; i < fmt.length; i++) {
+      const ch = fmt[i];
+      if (/\s/.test(ch)) {
+        skipWs();
+        continue;
+      }
+      if (ch !== '%') {
+        if (inPos < stdin.length && stdin[inPos] === ch) { inPos++; continue; }
+        return matched === 0 && inPos >= stdin.length ? -1 : matched;
+      }
+      if (fmt[i + 1] === '%') {
+        i++;
+        if (inPos < stdin.length && stdin[inPos] === '%') { inPos++; continue; }
+        return matched;
+      }
+      const rest = fmt.slice(i + 1);
+      const m = /^(\*)?(\d+)?(?:hh|h|ll|l|L)?([diuoxXfFeEgGcs])/.exec(rest);
+      if (!m) break;
+      i += m[0].length;
+      const suppress = !!m[1];
+      const width = m[2] ? parseInt(m[2], 10) : Infinity;
+      const spec = m[3];
+
+      if (spec !== 'c') skipWs();
+      if (inPos >= stdin.length) {
+        return matched > 0 ? matched : -1;
+      }
+      hadInput = true;
+      const slice = stdin.slice(inPos, isFinite(width) ? inPos + width : stdin.length);
+      let rawMatch = null;
+      let val = null;
+
+      if (spec === 'c') {
+        const cnt = isFinite(width) ? Math.min(width, stdin.length - inPos) : 1;
+        rawMatch = stdin.slice(inPos, inPos + cnt);
+        val = rawMatch.charCodeAt(0);
+      } else if (spec === 's') {
+        const sm = /^\S+/.exec(slice);
+        if (!sm) return matched;
+        rawMatch = sm[0];
+        val = rawMatch;
+      } else if (spec === 'd' || spec === 'i' || spec === 'u') {
+        const im = spec === 'u' ? /^\d+/.exec(slice) : /^[+-]?\d+/.exec(slice);
+        if (!im) return matched;
+        rawMatch = im[0];
+        val = parseInt(rawMatch, 10);
+      } else {
+        const fm = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(slice);
+        if (!fm) return matched;
+        rawMatch = fm[0];
+        val = parseFloat(rawMatch);
+      }
+      inPos += rawMatch.length;
+      if (!suppress && ri < refs.length) {
+        const ref = refs[ri++];
+        if (ref && ref.kind === 'lval' && ref.slot) {
+          if (typeof val === 'string') {
+            ref.slot.val = val;
+          } else {
+            const c = coerceVal(val, ref.slot.varType);
+            ref.slot.val = c.val;
+            ref.slot.isFloat = c.isFloat;
+          }
+        }
+        matched++;
+      }
+    }
+    return matched === 0 && !hadInput && inPos >= stdin.length ? -1 : matched;
+  }
+
+  function evalLVal(node, scope) {
+    if (node.kind === 'Id') {
+      const slot = resolveVar(scope, node.name);
+      if (!slot) throw new Error('Nedeklarovaná proměnná: ' + node.name);
+      return { kind: 'lval', slot: slot };
+    }
+    if (node.kind === 'Index') {
+      const arr = resolveVar(scope, node.obj.name);
+      const idx = Math.trunc(evalExpr(node.idx, scope).val);
+      if (!arr || !Array.isArray(arr.val)) throw new Error('Neplatné pole: ' + node.obj.name);
+      if (!arr.val[idx]) arr.val[idx] = { varType: arr.varType || 'int', val: 0, isFloat: isFloatType(arr.varType) };
+      return { kind: 'lval', slot: arr.val[idx] };
+    }
+    throw new Error('Neplatný levý operand přiřazení.');
+  }
+
+  function evalExpr(node, scope) {
+    if (!node) return { val: 0, isFloat: false };
+    switch (node.kind) {
+      case 'Num': return { val: node.value, isFloat: !!node.isFloat };
+      case 'Str': return { val: node.value, isFloat: false, isStr: true };
+      case 'Id': {
+        const slot = resolveVar(scope, node.name);
+        if (slot) return { val: slot.val, isFloat: !!slot.isFloat, slot: slot };
+        const bc = evalBuiltinConst(node.name);
+        if (bc) return bc;
+        throw new Error('Nedeklarovaný identifikátor: ' + node.name);
+      }
+      case 'Index': {
+        const arr = resolveVar(scope, node.obj.name);
+        const idx = Math.trunc(evalExpr(node.idx, scope).val);
+        if (arr && typeof arr.val === 'string') {
+          return { val: idx < arr.val.length ? arr.val.charCodeAt(idx) : 0, isFloat: false };
+        }
+        if (arr && Array.isArray(arr.val)) {
+          const item = arr.val[idx];
+          return item ? { val: item.val, isFloat: !!item.isFloat } : { val: 0, isFloat: false };
+        }
+        return { val: 0, isFloat: false };
+      }
+      case 'Comma':
+        evalExpr(node.left, scope);
+        return evalExpr(node.right, scope);
+      case 'Cast': {
+        const v = evalExpr(node.arg, scope);
+        const c = coerceVal(v.val, node.targetType);
+        return { val: c.val, isFloat: c.isFloat };
+      }
+      case 'Unary': {
+        if (node.op === '&') return evalLVal(node.arg, scope);
+        if (node.op === '++' || node.op === '--') {
+          const lv = evalLVal(node.arg, scope);
+          const delta = node.op === '++' ? 1 : -1;
+          lv.slot.val = Number(lv.slot.val) + delta;
+          return { val: lv.slot.val, isFloat: !!lv.slot.isFloat };
+        }
+        const v = evalExpr(node.arg, scope);
+        if (node.op === '-') return { val: -Number(v.val), isFloat: !!v.isFloat };
+        if (node.op === '+') return { val: +Number(v.val), isFloat: !!v.isFloat };
+        if (node.op === '!') return { val: v.val ? 0 : 1, isFloat: false };
+        return v;
+      }
+      case 'Post': {
+        const lv = evalLVal(node.arg, scope);
+        const old = Number(lv.slot.val);
+        lv.slot.val = old + (node.op === '++' ? 1 : -1);
+        return { val: old, isFloat: !!lv.slot.isFloat };
+      }
+      case 'Assign': {
+        const lv = evalLVal(node.left, scope);
+        const rv = evalExpr(node.right, scope);
+        let next = rv.val;
+        if (node.op !== '=') {
+          const cur = Number(lv.slot.val) || 0;
+          const rnum = Number(rv.val) || 0;
+          if (node.op === '+=') next = cur + rnum;
+          else if (node.op === '-=') next = cur - rnum;
+          else if (node.op === '*=') next = cur * rnum;
+          else if (node.op === '/=') next = lv.slot.isFloat || rv.isFloat ? cur / rnum : Math.trunc(cur / rnum);
+          else if (node.op === '%=') next = Math.trunc(cur) % Math.trunc(rnum);
+        }
+        if (typeof next === 'string') {
+          lv.slot.val = next;
+        } else {
+          const c = coerceVal(next, lv.slot.varType);
+          lv.slot.val = c.val;
+          lv.slot.isFloat = c.isFloat;
+        }
+        return { val: lv.slot.val, isFloat: !!lv.slot.isFloat };
+      }
+      case 'Cond': {
+        const t = evalExpr(node.test, scope);
+        return t.val ? evalExpr(node.cons, scope) : evalExpr(node.alt, scope);
+      }
+      case 'Logical': {
+        const l = evalExpr(node.left, scope);
+        if (node.op === '||') return l.val ? { val: 1, isFloat: false } : { val: evalExpr(node.right, scope).val ? 1 : 0, isFloat: false };
+        return !l.val ? { val: 0, isFloat: false } : { val: evalExpr(node.right, scope).val ? 1 : 0, isFloat: false };
+      }
+      case 'Bin': {
+        const l = evalExpr(node.left, scope);
+        const r = evalExpr(node.right, scope);
+        const lv = Number(l.val), rv = Number(r.val);
+        const fl = !!(l.isFloat || r.isFloat);
+        switch (node.op) {
+          case '+': return { val: lv + rv, isFloat: fl };
+          case '-': return { val: lv - rv, isFloat: fl };
+          case '*': return { val: lv * rv, isFloat: fl };
+          case '/': return { val: fl ? (lv / rv) : (rv === 0 ? 0 : Math.trunc(lv / rv)), isFloat: fl };
+          case '%': return { val: rv === 0 ? 0 : Math.trunc(lv) % Math.trunc(rv), isFloat: false };
+          case '==': return { val: lv === rv ? 1 : 0, isFloat: false };
+          case '!=': return { val: lv !== rv ? 1 : 0, isFloat: false };
+          case '<': return { val: lv < rv ? 1 : 0, isFloat: false };
+          case '<=': return { val: lv <= rv ? 1 : 0, isFloat: false };
+          case '>': return { val: lv > rv ? 1 : 0, isFloat: false };
+          case '>=': return { val: lv >= rv ? 1 : 0, isFloat: false };
+        }
+        return { val: 0, isFloat: false };
+      }
+      case 'Call': {
+        const fname = node.callee && node.callee.name;
+        if (fname === 'scanf') {
+          const fmt = String(evalExpr(node.args[0], scope).val || '');
+          const refs = node.args.slice(1).map((a) => {
+            if (a.kind === 'Unary' && a.op === '&') return evalLVal(a.arg, scope);
+            if (a.kind === 'Id') {
+              const slot = resolveVar(scope, a.name);
+              return slot ? { kind: 'lval', slot: slot } : null;
+            }
+            return evalExpr(a, scope);
+          });
+          return { val: runScanf(fmt, refs), isFloat: false };
+        }
+        const args = node.args.map((a) => evalExpr(a, scope));
+        if (fname === 'printf') {
+          const fmt = String(args[0] ? args[0].val : '');
+          const outText = formatPrintf(fmt, args.slice(1));
+          stdout += outText;
+          return { val: outText.length, isFloat: false };
+        }
+        if (fname === 'puts') {
+          const s = String(args[0] ? args[0].val : '');
+          stdout += s + '\n';
+          return { val: s.length + 1, isFloat: false };
+        }
+        if (fname === 'putchar') {
+          const c = args[0] ? args[0].val : 0;
+          stdout += typeof c === 'string' ? c.charAt(0) : String.fromCharCode(Number(c) || 0);
+          return { val: Number(c) || 0, isFloat: false };
+        }
+        if (fname === 'getchar') {
+          if (inPos >= stdin.length) return { val: -1, isFloat: false };
+          return { val: stdin.charCodeAt(inPos++), isFloat: false };
+        }
+        if (fname === 'fgets') {
+          const bufRef = node.args[0] && node.args[0].kind === 'Id' ? resolveVar(scope, node.args[0].name) : null;
+          const maxLen = Math.max(1, Math.trunc(Number(args[1] && args[1].val) || 256));
+          if (inPos >= stdin.length) return { val: 0, isFloat: false };
+          let line = '';
+          while (inPos < stdin.length && line.length < maxLen - 1) {
+            const c = stdin[inPos++];
+            line += c;
+            if (c === '\n') break;
+          }
+          if (bufRef) bufRef.val = line;
+          return { val: 1, isFloat: false };
+        }
+        const a0 = Number(args[0] ? args[0].val : 0);
+        const a1 = Number(args[1] ? args[1].val : 0);
+        if (fname === 'sqrt') return { val: Math.sqrt(a0), isFloat: true };
+        if (fname === 'pow') return { val: Math.pow(a0, a1), isFloat: true };
+        if (fname === 'fabs') return { val: Math.abs(a0), isFloat: true };
+        if (fname === 'abs') return { val: Math.abs(Math.trunc(a0)), isFloat: false };
+        if (fname === 'sin') return { val: Math.sin(a0), isFloat: true };
+        if (fname === 'cos') return { val: Math.cos(a0), isFloat: true };
+        if (fname === 'tan') return { val: Math.tan(a0), isFloat: true };
+        if (fname === 'asin') return { val: Math.asin(a0), isFloat: true };
+        if (fname === 'acos') return { val: Math.acos(a0), isFloat: true };
+        if (fname === 'atan') return { val: Math.atan(a0), isFloat: true };
+        if (fname === 'atan2') return { val: Math.atan2(a0, a1), isFloat: true };
+        if (fname === 'ceil') return { val: Math.ceil(a0), isFloat: true };
+        if (fname === 'floor') return { val: Math.floor(a0), isFloat: true };
+        if (fname === 'round') return { val: Math.round(a0), isFloat: true };
+        if (fname === 'fmod') return { val: a0 % a1, isFloat: true };
+        if (fname === 'log') return { val: Math.log(a0), isFloat: true };
+        if (fname === 'log10') return { val: Math.log10(a0), isFloat: true };
+        if (fname === 'exp') return { val: Math.exp(a0), isFloat: true };
+        if (fname === 'tolower') return { val: String.fromCharCode(a0).toLowerCase().charCodeAt(0) || a0, isFloat: false };
+        if (fname === 'toupper') return { val: String.fromCharCode(a0).toUpperCase().charCodeAt(0) || a0, isFloat: false };
+        if (fname === 'isdigit') return { val: /\d/.test(String.fromCharCode(a0)) ? 1 : 0, isFloat: false };
+        if (fname === 'isalpha') return { val: /[A-Za-z]/.test(String.fromCharCode(a0)) ? 1 : 0, isFloat: false };
+        if (fname === 'isspace') return { val: /\s/.test(String.fromCharCode(a0)) ? 1 : 0, isFloat: false };
+        if (fname === 'strlen') return { val: String(args[0] ? args[0].val : '').length, isFloat: false };
+        if (fname === 'strcmp') {
+          const s1 = String(args[0] ? args[0].val : ''), s2 = String(args[1] ? args[1].val : '');
+          return { val: s1 === s2 ? 0 : s1 < s2 ? -1 : 1, isFloat: false };
+        }
+        if (fname === 'setlocale' || fname === 'system') return { val: 0, isFloat: false };
+        if (fname === 'exit') throw new Signal('exit', Math.trunc(a0));
+
+        const fn = funcs[fname];
+        if (!fn) throw new Error('Neznámá funkce v C: ' + fname + '()');
+        return callUserFunc(fn, args);
+      }
+    }
+    return { val: 0, isFloat: false };
+  }
+
+  function execStmt(stmt, scope) {
+    if (!stmt || stmt.kind === 'Empty') return null;
+    switch (stmt.kind) {
+      case 'VarDecl':
+        stmt.decls.forEach((d) => {
+          if (d.arrLen != null) {
+            if (d.init && d.init.kind === 'Str') {
+              scope.vars[d.name] = { varType: d.varType, val: d.init.value, isFloat: false };
+            } else {
+              const len = Math.max(0, Math.min(1000, Math.trunc(evalExpr(d.arrLen, scope).val)));
+              const arr = new Array(len);
+              const initList = d.init && d.init.kind === 'ArrInit' ? d.init.elems : [];
+              for (let i = 0; i < len; i++) {
+                arr[i] = makeVar(d.varType, initList[i] ? evalExpr(initList[i], scope) : 0);
+              }
+              scope.vars[d.name] = { varType: d.varType, val: arr, isFloat: false };
+            }
+          } else {
+            const initVal = d.init ? evalExpr(d.init, scope) : 0;
+            scope.vars[d.name] = makeVar(d.varType, initVal);
+          }
+        });
+        return null;
+      case 'ExprStmt':
+        evalExpr(stmt.expr, scope);
+        return null;
+      case 'Block': {
+        const inner = { parent: scope, vars: {} };
+        for (let i = 0; i < stmt.stmts.length; i++) {
+          const sig = execStmt(stmt.stmts[i], inner);
+          if (sig) return sig;
+        }
+        return null;
+      }
+      case 'If': {
+        const cond = evalExpr(stmt.test, scope);
+        if (cond.val) return execStmt(stmt.cons, scope);
+        if (stmt.alt) return execStmt(stmt.alt, scope);
+        return null;
+      }
+      case 'While':
+        while (true) {
+          stepTick();
+          if (!evalExpr(stmt.test, scope).val) break;
+          const sig = execStmt(stmt.body, scope);
+          if (sig) {
+            if (sig.kind === 'break') break;
+            if (sig.kind === 'continue') continue;
+            return sig;
+          }
+        }
+        return null;
+      case 'DoWhile':
+        while (true) {
+          stepTick();
+          const sig = execStmt(stmt.body, scope);
+          if (sig) {
+            if (sig.kind === 'break') break;
+            if (sig.kind !== 'continue') return sig;
+          }
+          if (!evalExpr(stmt.test, scope).val) break;
+        }
+        return null;
+      case 'For': {
+        const fScope = { parent: scope, vars: {} };
+        if (stmt.init) {
+          if (stmt.init.kind === 'VarDecl') execStmt(stmt.init, fScope);
+          else evalExpr(stmt.init, fScope);
+        }
+        while (true) {
+          stepTick();
+          if (stmt.test && !evalExpr(stmt.test, fScope).val) break;
+          const sig = execStmt(stmt.body, fScope);
+          if (sig) {
+            if (sig.kind === 'break') break;
+            if (sig.kind !== 'continue') return sig;
+          }
+          if (stmt.update) evalExpr(stmt.update, fScope);
+        }
+        return null;
+      }
+      case 'Switch': {
+        const val = evalExpr(stmt.disc, scope).val;
+        let matchIdx = -1;
+        let defIdx = -1;
+        for (let i = 0; i < stmt.clauses.length; i++) {
+          const cl = stmt.clauses[i];
+          if (cl.test == null) { defIdx = i; continue; }
+          if (evalExpr(cl.test, scope).val === val) { matchIdx = i; break; }
+        }
+        const startIdx = matchIdx !== -1 ? matchIdx : defIdx;
+        if (startIdx === -1) return null;
+        for (let i = startIdx; i < stmt.clauses.length; i++) {
+          const stmts = stmt.clauses[i].stmts;
+          for (let j = 0; j < stmts.length; j++) {
+            const sig = execStmt(stmts[j], scope);
+            if (sig) {
+              if (sig.kind === 'break') return null;
+              return sig;
+            }
+          }
+        }
+        return null;
+      }
+      case 'Break': return new Signal('break');
+      case 'Continue': return new Signal('continue');
+      case 'Return': return new Signal('return', stmt.arg ? evalExpr(stmt.arg, scope) : { val: 0, isFloat: false });
+    }
+    return null;
+  }
+
+  function callUserFunc(fn, args) {
+    if (++callDepth > MAX_DEPTH) throw new Error('Překročena hloubka rekurze funkcí.');
+    try {
+      const fScope = { parent: globalScope, vars: {} };
+      fn.params.forEach((p, i) => {
+        fScope.vars[p.name] = makeVar(p.varType, args[i] != null ? args[i] : 0);
+      });
+      const sig = execStmt(fn.body, fScope);
+      if (sig && sig.kind === 'return') return sig.value;
+      return { val: 0, isFloat: false };
+    } finally {
+      callDepth--;
+    }
+  }
+
+  try {
+    globals.forEach((g) => execStmt(g, globalScope));
+    const res = callUserFunc(funcs.main, []);
+    const codeVal = res && typeof res.val === 'number' ? Math.trunc(res.val) : 0;
+    return { ok: true, stdout: stdout, exitCode: codeVal, error: '' };
+  } catch (rtErr) {
+    if (rtErr instanceof Signal && rtErr.kind === 'exit') {
+      return { ok: true, stdout: stdout, exitCode: rtErr.value, error: '' };
+    }
+    return { ok: false, stdout: stdout, exitCode: 1, error: rtErr.message || String(rtErr) };
+  }
+}
+
+/* ======================================================================
+   Offline simulátor PHP + XHTML + CSS + JS a ukázkové SVG obrázky
+   ====================================================================== */
+function makeSampleSvgDataUri(src, alt) {
+  const name = String(src || 'obrazek.svg').split('/').pop() || 'obrazek.svg';
+  const label = (alt && alt.trim()) ? alt.trim().slice(0, 36) : name;
+  let hue = 205;
+  if (/2|b|graf|web/i.test(name)) hue = 160;
+  if (/logo|icon/i.test(name)) hue = 32;
+  const svg =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180">' +
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">' +
+    '<stop offset="0%" stop-color="hsl(' + hue + ',70%,92%)"/>' +
+    '<stop offset="100%" stop-color="hsl(' + ((hue + 24) % 360) + ',58%,82%)"/>' +
+    '</linearGradient></defs>' +
+    '<rect width="320" height="180" rx="10" fill="url(#g)" stroke="hsl(' + hue + ',45%,65%)" stroke-width="2"/>' +
+    '<circle cx="92" cy="72" r="24" fill="hsl(' + hue + ',68%,48%)" opacity="0.85"/>' +
+    '<polygon points="48,142 128,84 186,128 228,96 276,142" fill="hsl(' + hue + ',55%,40%)" opacity="0.78"/>' +
+    '<rect x="16" y="148" width="288" height="22" rx="5" fill="rgba(255,255,255,0.88)"/>' +
+    '<text x="160" y="163" text-anchor="middle" font-family="system-ui,sans-serif" font-size="11.5" font-weight="600" fill="#1e293b">' +
+    label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') +
+    '</text></svg>';
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+function renderPhpWebFile(files, targetName, opts) {
+  const fileMap = files && typeof files === 'object' ? files : {};
+  const target = targetName && fileMap[targetName] != null ? targetName : (Object.keys(fileMap)[0] || 'index.html');
+  const vars = { _SERVER: { PHP_SELF: target } };
+
+  function lookupFile(name) {
+    const clean = String(name || '').replace(/^\.\//, '').trim();
+    if (Object.prototype.hasOwnProperty.call(fileMap, clean)) return { name: clean, text: fileMap[clean] };
+    const low = clean.toLowerCase();
+    const match = Object.keys(fileMap).find((k) => k.toLowerCase() === low);
+    return match ? { name: match, text: fileMap[match] } : null;
+  }
+
+  function formatPhpDate(fmt) {
+    const d = new Date();
+    return String(fmt || 'Y')
+      .replace(/Y/g, String(d.getFullYear()))
+      .replace(/y/g, String(d.getFullYear()).slice(-2))
+      .replace(/m/g, pad2(d.getMonth() + 1))
+      .replace(/n/g, String(d.getMonth() + 1))
+      .replace(/d/g, pad2(d.getDate()))
+      .replace(/j/g, String(d.getDate()));
+  }
+
+  function evalPhpExpr(expr) {
+    const s = String(expr || '').trim();
+    if (!s) return '';
+    // Rozdělení konkatenace `.` mimo uvozovky a závorky
+    const parts = [];
+    let cur = '', quote = null, depth = 0;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (quote) {
+        cur += ch;
+        if (ch === '\\' && i + 1 < s.length) cur += s[++i];
+        else if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '\'' || ch === '"') { quote = ch; cur += ch; continue; }
+      if (ch === '(') { depth++; cur += ch; continue; }
+      if (ch === ')') { depth = Math.max(0, depth - 1); cur += ch; continue; }
+      if (ch === '.' && depth === 0) {
+        parts.push(cur.trim());
+        cur = '';
+        continue;
+      }
+      cur += ch;
+    }
+    if (cur.trim()) parts.push(cur.trim());
+    if (parts.length > 1) return parts.map(evalPhpExpr).join('');
+
+    if (s.startsWith('\'') && s.endsWith('\'') && s.length >= 2) {
+      return s.slice(1, -1).replace(/\\'/g, '\'').replace(/\\\\/g, '\\');
+    }
+    if (s.startsWith('"') && s.endsWith('"') && s.length >= 2) {
+      const inner = s.slice(1, -1).replace(/\\"/g, '"').replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\\\/g, '\\');
+      return inner.replace(/\$([A-Za-z_]\w*)/g, (_, vn) => (vars[vn] != null ? String(vars[vn]) : ''));
+    }
+    if (/^-?\d+(\.\d+)?$/.test(s)) return s;
+    const dm = /^date\s*\(\s*(['"])(.*?)\1\s*\)$/.exec(s);
+    if (dm) return formatPhpDate(dm[2]);
+    if (/^basename\s*\(\s*\$_SERVER\s*\[\s*(['"])PHP_SELF\1\s*\]\s*\)$/.test(s)) return target;
+    if (/^\$_SERVER\s*\[\s*(['"])PHP_SELF\1\s*\]$/.test(s)) return target;
+    const hm = /^htmlspecialchars\s*\(([\s\S]*)\)$/.exec(s);
+    if (hm) {
+      return String(evalPhpExpr(hm[1])).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    const vm = /^\$([A-Za-z_]\w*)$/.exec(s);
+    if (vm) return vars[vm[1]] != null ? String(vars[vm[1]]) : '';
+    return '';
+  }
+
+  function splitPhpStatements(code) {
+    const stmts = [];
+    let cur = '', quote = null, brace = 0;
+    for (let i = 0; i < code.length; i++) {
+      const ch = code[i];
+      if (quote) {
+        cur += ch;
+        if (ch === '\\' && i + 1 < code.length) cur += code[++i];
+        else if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '\'' || ch === '"') { quote = ch; cur += ch; continue; }
+      if (ch === '{') { brace++; cur += ch; continue; }
+      if (ch === '}') {
+        brace = Math.max(0, brace - 1);
+        cur += ch;
+        if (brace === 0 && !/^\s*else\b/.test(code.slice(i + 1))) {
+          stmts.push(cur.trim());
+          cur = '';
+        }
+        continue;
+      }
+      if (ch === ';' && brace === 0) {
+        if (cur.trim()) stmts.push(cur.trim());
+        cur = '';
+        continue;
+      }
+      cur += ch;
+    }
+    if (cur.trim()) stmts.push(cur.trim());
+    return stmts;
+  }
+
+  function execPhpBlock(phpCode, depth) {
+    const cleanCode = String(phpCode || '')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .replace(/(^|\s)\/\/.*$/gm, '$1');
+    let out = '';
+    const stmts = splitPhpStatements(cleanCode);
+    for (let i = 0; i < stmts.length; i++) {
+      const st = stmts[i];
+      if (!st) continue;
+      const inc = /^(?:include|include_once|require|require_once)\s*\(?\s*(['"])([^'"]+)\1\s*\)?$/.exec(st);
+      if (inc) {
+        const found = lookupFile(inc[2]);
+        out += found ? evalHtml(found.text, depth + 1) : ('<!-- Chybějící PHP soubor: ' + inc[2] + ' -->');
+        continue;
+      }
+      const asg = /^\$([A-Za-z_]\w*)\s*=\s*([\s\S]+)$/.exec(st);
+      if (asg) {
+        vars[asg[1]] = evalPhpExpr(asg[2]);
+        continue;
+      }
+      const ech = /^echo\s+([\s\S]+)$/.exec(st);
+      if (ech) {
+        out += evalPhpExpr(ech[1]);
+        continue;
+      }
+      const ifm = /^if\s*\(([\s\S]*?)\)\s*\{([\s\S]*?)\}(?:\s*else\s*\{([\s\S]*?)\})?$/.exec(st);
+      if (ifm) {
+        const cond = ifm[1].trim();
+        let condVal = false;
+        const cmp = /^([\s\S]+?)\s*(===|==|!==|!=)\s*([\s\S]+)$/.exec(cond);
+        if (cmp) {
+          const lv = evalPhpExpr(cmp[1]), rv = evalPhpExpr(cmp[3]);
+          condVal = (cmp[2] === '==' || cmp[2] === '===') ? (lv === rv) : (lv !== rv);
+        } else {
+          condVal = !!evalPhpExpr(cond);
+        }
+        out += execPhpBlock(condVal ? ifm[2] : (ifm[3] || ''), depth);
+      }
+    }
+    return out;
+  }
+
+  function evalHtml(raw, depth) {
+    if (depth > 10) return '<!-- Překročena hloubka include -->';
+    let html = String(raw == null ? '' : raw);
+    html = html.replace(/<\?=([\s\S]*?)\?>/g, (_, expr) => execPhpBlock('echo ' + expr + ';', depth));
+    html = html.replace(/<\?php([\s\S]*?)(?:\?>|$)/g, (_, block) => execPhpBlock(block, depth));
+    return html;
+  }
+
+  const rootFound = lookupFile(target);
+  let outHtml = rootFound ? evalHtml(rootFound.text, 0) : '';
+
+  // Vložení lokálních CSS stylů
+  outHtml = outHtml.replace(/<link\b[^>]*>/gi, (tag) => {
+    if (!/stylesheet/i.test(tag)) return tag;
+    const hm = /href\s*=\s*(['"])([^'"]+)\1/i.exec(tag);
+    if (!hm) return tag;
+    const cssFile = lookupFile(hm[2]);
+    if (!cssFile) return tag;
+    return '<style data-file="' + cssFile.name + '">\n' + cssFile.text + '\n</style>';
+  });
+
+  // Vložení lokálních JS skriptů
+  outHtml = outHtml.replace(/<script\b([^>]*)>\s*<\/script>/gi, (full, attrs) => {
+    const sm = /src\s*=\s*(['"])([^'"]+)\1/i.exec(attrs);
+    if (!sm) return full;
+    const jsFile = lookupFile(sm[2]);
+    if (!jsFile) return full;
+    return '<script data-file="' + jsFile.name + '">\n' + jsFile.text + '\n<\/script>';
+  });
+
+  // Offline SVG náhrada lokálních obrázků <img>
+  outHtml = outHtml.replace(/<img\b([^>]*)>/gi, (tag, attrs) => {
+    const sm = /src\s*=\s*(['"])([^'"]+)\1/i.exec(attrs);
+    if (!sm) return tag;
+    const src = sm[2];
+    if (/^(data:|https?:|blob:|\/\/)/i.test(src)) return tag;
+    const am = /alt\s*=\s*(['"])([^'"]*)\1/i.exec(attrs);
+    const dataUri = makeSampleSvgDataUri(src, am ? am[2] : '');
+    return tag.replace(sm[0], 'src="' + dataUri + '"');
+  });
+
+  if (opts && opts.injectBridge) {
+    const runId = String(opts.runId || '');
+    const pageNames = Object.keys(fileMap).filter((k) => /\.(x?html?|php)$/i.test(k));
+    const bridge =
+      '<script>(function(){var R=' + JSON.stringify(runId) + ';var P=' + JSON.stringify(pageNames) + ';' +
+      'function send(m){try{window.parent.postMessage(Object.assign({runId:R},m),"*");}catch(e){}}' +
+      'function fmt(a){return Array.prototype.slice.call(a).map(function(x){try{return typeof x==="object"?JSON.stringify(x):String(x);}catch(e){return String(x);}}).join(" ");}' +
+      'var ol=console.log,ow=console.warn,oe=console.error;' +
+      'console.log=function(){send({type:"prg-console",level:"log",text:fmt(arguments)});if(ol)ol.apply(console,arguments);};' +
+      'console.warn=function(){send({type:"prg-console",level:"warn",text:fmt(arguments)});if(ow)ow.apply(console,arguments);};' +
+      'console.error=function(){send({type:"prg-console",level:"error",text:fmt(arguments)});if(oe)oe.apply(console,arguments);};' +
+      'window.addEventListener("error",function(ev){send({type:"prg-console",level:"error",text:(ev.message||"Chyba JS")+(ev.lineno?" (ř. "+ev.lineno+")":"")});});' +
+      'document.addEventListener("click",function(ev){var a=ev.target&&ev.target.closest?ev.target.closest("a[href]"):null;if(!a)return;var href=a.getAttribute("href")||"";if(href.charAt(0)==="#")return;var clean=href.replace(/^\\.\\//,"").split(/[?#]/)[0];if(P.indexOf(clean)!==-1||/\\.(x?html?|php)$/i.test(clean)){ev.preventDefault();send({type:"prg-nav",page:clean});}});' +
+      '})();<\/script>';
+    if (/<\/head>/i.test(outHtml)) outHtml = outHtml.replace(/<\/head>/i, bridge + '</head>');
+    else if (/<body\b[^>]*>/i.test(outHtml)) outHtml = outHtml.replace(/<body\b[^>]*>/i, (m) => m + bridge);
+    else outHtml = bridge + outHtml;
+  }
+
+  return outHtml;
+}
+
+/* ======================================================================
+   Automatická kontrola zadání PRG (#btn-ide-check)
+   ====================================================================== */
+function testJsInSandboxIframe(files) {
+  return new Promise((resolve) => {
+    const htmlKey = Object.keys(files).find((k) => /\.x?html?$/i.test(k)) || Object.keys(files)[0];
+    let docHtml = renderPhpWebFile(files, htmlKey, { injectBridge: false });
+    if (!docHtml.trim()) {
+      resolve({ ok: false, error: 'HTML soubor je prázdný.', selectCount: 0, selectChanged: false, negWarn: false, abcWarn: false, validNumeric: false });
+      return;
+    }
+    // Pokud jsou v souborech i .js soubory nepřipojené v <script src>, připojíme je
+    const jsKeys = Object.keys(files).filter((k) => /\.js$/i.test(k));
+    jsKeys.forEach((jk) => {
+      if (!docHtml.includes('data-file="' + jk + '"') && files[jk].trim()) {
+        docHtml += '<script>\n' + files[jk] + '\n<\/script>';
+      }
+    });
+
+    const testId = uid('grade_');
+    const harness =
+      '<script>(function(){var ID=' + JSON.stringify(testId) + ';var alerts=[];' +
+      'window.alert=function(m){alerts.push(String(m));};window.confirm=function(){return true;};' +
+      'document.addEventListener("submit",function(e){e.preventDefault();},false);' +
+      'function runTests(){' +
+      'var res={ok:true,selectCount:0,optionCount:0,selectChanged:false,negWarn:false,abcWarn:false,validNumeric:false,sampleOut:""};' +
+      'try{' +
+      'var sels=Array.prototype.slice.call(document.querySelectorAll("select"));' +
+      'res.selectCount=sels.length;' +
+      'var warnRe=/chyb|neplat|kladn|zapor|zápor|vetsi|větší|cislo|číslo|nelze|zadej|spatn|špatn|nerovnost|invalid|error/i;' +
+      'function bodyText(){var b=document.body?document.body.cloneNode(true):null;if(!b)return "";Array.prototype.forEach.call(b.querySelectorAll("select,script,style"),function(n){n.remove();});return (b.innerText||b.textContent||"").replace(/\\s+/g," ").trim();}' +
+      'function trigger(){' +
+      'var btn=document.querySelector("button[type=submit],input[type=submit],button:not([type=reset])");' +
+      'if(btn)btn.click();' +
+      'var f=document.querySelector("form");if(f&&(!btn||(btn.type||"").toLowerCase()!=="submit")){try{f.dispatchEvent(new Event("submit",{bubbles:true,cancelable:true}));}catch(e){}}' +
+      '}' +
+      'function setInputs(val){' +
+      'var ins=Array.prototype.slice.call(document.querySelectorAll("input")).filter(function(el){var t=(el.type||"text").toLowerCase();return t!=="hidden"&&t!=="submit"&&t!=="button"&&t!=="reset"&&t!=="checkbox"&&t!=="radio";});' +
+      'ins.forEach(function(el){el.value=val;el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}));});' +
+      'return ins.length;' +
+      '}' +
+      'if(sels.length){' +
+      'var sel=sels[0];var opts=Array.prototype.slice.call(sel.options||[]);res.optionCount=opts.length;' +
+      'var seen=[];for(var i=0;i<Math.min(opts.length,6);i++){sel.value=opts[i].value;sel.dispatchEvent(new Event("change",{bubbles:true}));var bt=bodyText();if(seen.indexOf(bt)===-1)seen.push(bt);}' +
+      'res.selectChanged=seen.length>1;' +
+      'if(opts.length){sel.value=opts[0].value;sel.dispatchEvent(new Event("change",{bubbles:true}));}' +
+      '}' +
+      'var baseTxt=bodyText();' +
+      'alerts.length=0;setInputs("-5");trigger();' +
+      'var negTxt=bodyText()+" "+alerts.join(" ");' +
+      'res.negWarn=warnRe.test(negTxt)||(negTxt!==baseTxt&&!/\\d+[.,]\\d{2}/.test(negTxt.slice(baseTxt.length)));' +
+      'alerts.length=0;setInputs("abc");trigger();' +
+      'var abcTxt=bodyText()+" "+alerts.join(" ");' +
+      'res.abcWarn=warnRe.test(abcTxt)||(abcTxt!==baseTxt&&!/\\d+[.,]\\d{2}/.test(abcTxt.slice(baseTxt.length)));' +
+      'alerts.length=0;setInputs("5");trigger();' +
+      'var okTxt=bodyText();res.sampleOut=okTxt.slice(0,220);' +
+      'res.validNumeric=/\\d+(?:[.,]\\d+)?/.test(okTxt)&&!warnRe.test(alerts.join(" "));' +
+      '}catch(err){res.ok=false;res.error=String(err&&err.message||err);}' +
+      'window.parent.postMessage({type:"prg-grade",testId:ID,res:res},"*");' +
+      '}' +
+      'if(document.readyState==="complete")setTimeout(runTests,60);else window.addEventListener("load",function(){setTimeout(runTests,60);});' +
+      '})();<\/script>';
+
+    if (/<\/body>/i.test(docHtml)) docHtml = docHtml.replace(/<\/body>/i, harness + '</body>');
+    else docHtml += harness;
+
+    const frame = document.createElement('iframe');
+    frame.setAttribute('sandbox', 'allow-scripts allow-forms');
+    frame.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:640px;height:400px;opacity:0;pointer-events:none;';
+    let done = false;
+    const finish = (res) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      window.removeEventListener('message', onMsg);
+      frame.remove();
+      resolve(res);
+    };
+    const onMsg = (ev) => {
+      if (ev.data && ev.data.type === 'prg-grade' && ev.data.testId === testId) {
+        finish(ev.data.res || {});
+      }
+    };
+    const timer = setTimeout(() => {
+      finish({ ok: false, error: 'Časový limit při testování JS v sandboxu.', selectCount: 0, selectChanged: false, negWarn: false, abcWarn: false, validNumeric: false });
+    }, 2500);
+    window.addEventListener('message', onMsg);
+    frame.srcdoc = docHtml;
+    document.body.appendChild(frame);
+  });
+}
+
+async function gradePrgProject(q, state) {
+  const engine = (q && q.ide && q.ide.engine) || 'c';
+  const files = state.files || {};
+  const items = [];
+
+  function checkC(cCode, defaultStdin) {
+    const hasComments = /\/\/[^\n]{3,}|\/\*[\s\S]{4,}?\*\//.test(cCode);
+    items.push({
+      ok: hasComments,
+      title: 'Komentáře v C kódu',
+      detail: hasComments ? 'Nalezeny vysvětlující komentáře (// nebo /* ... */).' : 'Doplňte do C programu vysvětlující komentáře (/* ... */ nebo //).'
+    });
+
+    const baseStdin = (defaultStdin && defaultStdin.trim() ? defaultStdin : '1\n5\nn\n');
+    const lines = baseStdin.trim().split(/\r?\n/).filter(Boolean);
+    const runValid = runCProgram(cCode, baseStdin);
+    const hasNumericOut = runValid.ok && runValid.exitCode === 0 && /\d/.test(runValid.stdout) && runValid.stdout.trim().length > 0;
+    items.push({
+      ok: hasNumericOut,
+      title: 'Výpočet pro kladný vstup v C',
+      detail: hasNumericOut
+        ? 'Program doběhl bez chyby a vypsal číselný výsledek.'
+        : (runValid.error ? 'Chyba běhu: ' + runValid.error : 'Program pro platný vstup nevypisuje číselný výsledek.')
+    });
+
+    const hasScanfGuard = /scanf\s*\([^;]*\)\s*(?:!=|<|<=|==)/.test(cCode);
+    const hasPosGuard = /(?:<=|<|>|>=)\s*0|0\s*(?:>=|>|<|<=)/.test(cCode);
+    const negInputs = [
+      lines.length >= 3 ? [lines[0], '-5', ...lines.slice(1)].join('\n') + '\n' : '-5\n' + baseStdin,
+      '-5\n' + baseStdin
+    ];
+    const abcInputs = [
+      lines.length >= 3 ? [lines[0], 'abc', ...lines.slice(1)].join('\n') + '\n' : 'abc\n' + baseStdin,
+      'abc\n' + baseStdin
+    ];
+    const warnRe = /chyb|neplat|kladn|zapor|zápor|vetsi|větší|spatn|špatn|cislo|číslo|nelze|znovu|oprav|nerovnost|error|invalid/i;
+    const negRuns = negInputs.map((st) => runCProgram(cCode, st));
+    const abcRuns = abcInputs.map((st) => runCProgram(cCode, st));
+    const negHandled = negRuns.some((r) => !r.error && warnRe.test(r.stdout));
+    const abcHandled = abcRuns.some((r) => !r.error && warnRe.test(r.stdout));
+    const valOk = hasScanfGuard && hasPosGuard && negHandled && abcHandled;
+    items.push({
+      ok: valOk,
+      title: 'Ošetření záporného (-5) a nečíselného (abc) vstupu',
+      detail: valOk
+        ? 'Kontrola scanf(...) i kladnosti (<= 0) správně odhalí neplatné vstupy a vypíše varování.'
+        : 'Zkontrolujte návratovou hodnotu scanf(...) != 1, podmínku <= 0 a výpis varování při chybném vstupu (-5 i abc).'
+    });
+
+    const hasLoopKeyword = /\bdo\s*\{[\s\S]*\}\s*while|\bwhile\s*\((?![^)]*getchar)/.test(cCode);
+    const lastLine = lines[lines.length - 1] || '';
+    const repeatStdin = /^[nN]$/.test(lastLine)
+      ? [...lines.slice(0, -1), 'a', ...lines].join('\n') + '\n'
+      : baseStdin + 'a\n' + baseStdin;
+    const repRun = runCProgram(cCode, repeatStdin);
+    const loopOk = hasLoopKeyword && repRun.ok && repRun.stdout.length > runValid.stdout.length;
+    items.push({
+      ok: loopOk,
+      title: 'Cyklus opakování výpočtu (do-while / while)',
+      detail: loopOk
+        ? 'Program po zadání opakování provede další výpočet a na konci čistě skončí.'
+        : 'Přidejte cyklus do-while / while pro opakování výpočtu na přání uživatele.'
+    });
+  }
+
+  async function checkJs() {
+    const htmlStr = Object.keys(files).filter((k) => /\.x?html?$/i.test(k)).map((k) => files[k]).join('\n');
+    const jsInline = [];
+    htmlStr.replace(/<script\b[^>]*>([\s\S]*?)<\/script>/gi, (_, body) => { if (body.trim()) jsInline.push(body); return ''; });
+    const jsExternal = Object.keys(files).filter((k) => /\.js$/i.test(k)).map((k) => files[k]).join('\n');
+    const allJs = jsInline.join('\n') + '\n' + jsExternal;
+
+    const hasComments = /\/\/[^\n]{3,}|\/\*[\s\S]{4,}?\*\//.test(allJs);
+    items.push({
+      ok: hasComments,
+      title: 'Komentáře v JavaScriptu',
+      detail: hasComments ? 'JS kód obsahuje popisné komentáře.' : 'Doplňte komentáře (// nebo /* ... */) do JavaScriptu.'
+    });
+
+    const domRes = await testJsInSandboxIframe(files);
+    const formulaOk = domRes.selectCount > 0 && domRes.optionCount >= 2 && domRes.selectChanged;
+    items.push({
+      ok: formulaOk,
+      title: 'Výběr útvaru (<select>) a dynamické zobrazení vzorců',
+      detail: formulaOk
+        ? 'Nalezeno <select> (' + domRes.optionCount + ' možností) a změna výběru dynamicky mění zobrazené vzorce.'
+        : 'Použijte <select> se seznamem útvarů/těles a aktualizujte text vzorců při události change.'
+    });
+
+    const hasStaticVal = /isNaN|Number\.isNaN|<=\s*0|<\s*0/.test(allJs);
+    const valJsOk = hasStaticVal && domRes.negWarn && domRes.abcWarn;
+    items.push({
+      ok: valJsOk,
+      title: 'Kontrola nečíselných a záporných vstupů v JS',
+      detail: valJsOk
+        ? 'Validace (isNaN / <= 0) reaguje varováním na vstup „-5“ i „abc“.'
+        : 'Ošetřete nečíselné (isNaN) a nekladné (<= 0) vstupy srozumitelnou chybovou hláškou.'
+    });
+
+    const hasMathFmt = /Math\.|toFixed|innerHTML|textContent/.test(allJs);
+    const calcOk = hasMathFmt && domRes.validNumeric;
+    items.push({
+      ok: calcOk,
+      title: 'Výpočet a formátovaný výstup do stránky',
+      detail: calcOk
+        ? 'Výpočet pro kladný vstup vrací číselný výsledek.'
+        : 'Zkontrolujte výpočet (Math.PI, toFixed) a zápis výsledku do DOM prvku.'
+    });
+  }
+
+  function checkWeb() {
+    const idxRaw = files['index.html'] || '';
+    const varA = files['varianta-a.php'] || '';
+    const varB = files['varianta-b.php'] || '';
+    const cssA = files['styl-a.css'] || '';
+    const cssB = files['styl-b.css'] || '';
+    const menuPhp = files['menu.php'] || '';
+    const renderedA = renderPhpWebFile(files, 'varianta-a.php', { injectBridge: false });
+    const renderedB = renderPhpWebFile(files, 'varianta-b.php', { injectBridge: false });
+
+    function isValidXhtml(src) {
+      if (!src || !src.trim()) return { ok: false, why: 'soubor je prázdný' };
+      if (!/<!DOCTYPE\s+html/i.test(src)) return { ok: false, why: 'chybí <!DOCTYPE html ...>' };
+      if (!/<html[\s>]/i.test(src) || !/<body[\s>]/i.test(src)) return { ok: false, why: 'chybí <html> nebo <body>' };
+      const tags = src.match(/<\/?[A-Za-z][A-Za-z0-9]*/g) || [];
+      const upper = tags.find((t) => /[A-Z]/.test(t.replace(/^<\/?/, '')));
+      if (upper) return { ok: false, why: 'XHTML vyžaduje malá písmena v tazích (nalezeno ' + upper + ')' };
+      const voids = src.match(/<(?:meta|link|img|br|hr|input)\b[^>]*>/gi) || [];
+      const unclosed = voids.find((v) => !/\/\s*>$/.test(v));
+      if (unclosed) return { ok: false, why: 'párově neuzavřený prázdný tag: ' + unclosed.slice(0, 45) };
+      return { ok: true };
+    }
+
+    const xIdx = isValidXhtml(idxRaw);
+    const xA = isValidXhtml(renderedA);
+    const xB = isValidXhtml(renderedB);
+    const xOk = xIdx.ok && xA.ok && xB.ok;
+    items.push({
+      ok: xOk,
+      title: 'Validní XHTML syntaxe (DOCTYPE, malá písmena, uzavřené tagy />)',
+      detail: xOk
+        ? 'index.html, varianta-a.php i varianta-b.php splňují pravidla XHTML.'
+        : ['index.html: ' + (xIdx.ok ? 'OK' : xIdx.why), 'varianta-a.php: ' + (xA.ok ? 'OK' : xA.why), 'varianta-b.php: ' + (xB.ok ? 'OK' : xB.why)].join(' · ')
+    });
+
+    const linksA = /<a\b[^>]*href\s*=\s*(['"])[^'"]*varianta-a/i.test(idxRaw);
+    const linksB = /<a\b[^>]*href\s*=\s*(['"])[^'"]*varianta-b/i.test(idxRaw);
+    items.push({
+      ok: linksA && linksB,
+      title: 'Úvodní rozcestník (index.html) propojuje obě varianty',
+      detail: (linksA && linksB)
+        ? 'index.html obsahuje odkazy na varianta-a.php i varianta-b.php.'
+        : 'V index.html musí být odkazy <a href="..."> na obě varianty (varianta-a.php a varianta-b.php).'
+    });
+
+    const aFixedW = /(?:width|max-width)\s*:\s*\d{3,4}px/i.test(cssA);
+    const aCenter = /margin\s*:\s*0?\s*auto|margin-left\s*:\s*auto/i.test(cssA);
+    const aHoriz = /display\s*:\s*(?:flex|inline-block|inline|table-cell)|float\s*:\s*left/i.test(cssA);
+    const varAOk = /styl-a\.css/i.test(varA) && aFixedW && aCenter && aHoriz;
+    items.push({
+      ok: varAOk,
+      title: 'Varianta A: pevná šířka (px), vycentrování a vodorovné horní menu',
+      detail: varAOk
+        ? 'styl-a.css definuje pevnou šířku v px, margin: 0 auto a vodorovné menu.'
+        : 'Zkontrolujte v varianta-a.php odkaz na styl-a.css a v styl-a.css pevnou šířku (např. 960px), margin: 0 auto a vodorovné menu.'
+    });
+
+    const bFluid = /(?:width|max-width)\s*:\s*(?:100%|9\d%|100vw)|display\s*:\s*flex/i.test(cssB) && !/width\s*:\s*960px/i.test(cssB);
+    const bDiff = cssB.trim().length > 40 && cssB.trim() !== cssA.trim();
+    const bSide = /flex|aside|sidebar|nav|display\s*:\s*block/i.test(cssB);
+    const varBOk = /styl-b\.css/i.test(varB) && bFluid && bDiff && bSide;
+    items.push({
+      ok: varBOk,
+      title: 'Varianta B: fluidní šířka dle okna (%), svislé boční menu a odlišný design',
+      detail: varBOk
+        ? 'styl-b.css používá fluidní šířku, boční navigaci a vizuálně odlišný styl.'
+        : 'Zkontrolujte v styl-b.css fluidní šířku (např. width: 100%), svislé boční menu a odlišný vzhled oproti styl-a.css.'
+    });
+
+    const incMenuA = /<\?php[\s\S]*(?:include|require)(?:_once)?\s*\(?\s*['"](?:\.\/)?menu\.php['"]/i.test(varA);
+    const incMenuB = /<\?php[\s\S]*(?:include|require)(?:_once)?\s*\(?\s*['"](?:\.\/)?menu\.php['"]/i.test(varB);
+    const hasMenuLinks = /<a\b[^>]*href=/i.test(menuPhp);
+    const incPatA = /paticka\.php/i.test(varA);
+    const incPatB = /paticka\.php/i.test(varB);
+    const phpModOk = hasMenuLinks && incMenuA && incMenuB && incPatA && incPatB;
+    items.push({
+      ok: phpModOk,
+      title: 'PHP modularizace (include menu.php a paticka.php na podstránkách)',
+      detail: phpModOk
+        ? 'Oba soubory variant vkládají sdílené menu.php i paticka.php přes PHP include/require.'
+        : 'Použijte <?php include \'menu.php\'; ?> a <?php include \'paticka.php\'; ?> v obou souborech varianta-a.php a varianta-b.php.'
+    });
+
+    const copyRe = /(?:©|&copy;|Copyright)\s*(?:\d{4})?/i;
+    const authorRe = /[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ][a-záčďéěíňóřšťúůýž]{1,}\s+[A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽ][a-záčďéěíňóřšťúůýž]{1,}/;
+    const footAOk = copyRe.test(renderedA) && authorRe.test(renderedA);
+    const footBOk = copyRe.test(renderedB) && authorRe.test(renderedB);
+    items.push({
+      ok: footAOk && footBOk,
+      title: 'Copyright a celé jméno autora na podstránkách',
+      detail: (footAOk && footBOk)
+        ? 'Po vyhodnocení PHP obsahují obě podstránky symbol copyrightu © a celé jméno autora.'
+        : 'Doplňte do patičky copyright (© + rok) a celé jméno autora (jméno a příjmení).'
+    });
+  }
+
+  if (engine === 'c') {
+    const cKey = Object.keys(files).find((k) => /\.c$/i.test(k)) || Object.keys(files)[0];
+    checkC(files[cKey] || '', q.ide && q.ide.defaultStdin);
+  } else if (engine === 'js') {
+    await checkJs();
+  } else if (engine === 'c_js') {
+    const cKey = Object.keys(files).find((k) => /\.c$/i.test(k));
+    checkC(cKey ? (files[cKey] || '') : '', q.ide && q.ide.defaultStdin);
+    await checkJs();
+  } else if (engine === 'web') {
+    checkWeb();
+  }
+
+  const passed = items.filter((x) => x.ok).length;
+  return { passed: passed, total: items.length, items: items };
+}
+
+/* ======================================================================
+   Vestavěný editor kódu, živý runner a kontrola zadání (PRG IDE)
+   ====================================================================== */
+function renderPrgIde(q, opts) {
+  if (!q || !q.ide || !Array.isArray(q.ide.soubory) || !q.ide.soubory.length) return null;
+  const ide = q.ide;
+  const soubory = ide.soubory;
+  const engine = ide.engine || 'c';
+
+  const codeRoot = subjStore().code || (subjStore().code = {});
+  let st = codeRoot[q.id];
+  if (!st || !st.files) {
+    const initFiles = {};
+    soubory.forEach((f) => {
+      initFiles[f.nazev] = f.kostra != null ? f.kostra : (f.prazdny || '');
+    });
+    st = codeRoot[q.id] = {
+      mode: 'skeleton',
+      activeFile: soubory[0].nazev,
+      stdin: ide.defaultStdin || '',
+      files: initFiles
+    };
+    saveSoon();
+  } else {
+    soubory.forEach((f) => {
+      if (st.files[f.nazev] == null) st.files[f.nazev] = f.kostra != null ? f.kostra : (f.prazdny || '');
+    });
+    if (!st.activeFile || !soubory.some((f) => f.nazev === st.activeFile)) {
+      st.activeFile = soubory[0].nazev;
+    }
+    if (st.stdin == null) st.stdin = ide.defaultStdin || '';
+  }
+
+  function isUserModified() {
+    const matchesPreset = (key) => soubory.every((f) => (st.files[f.nazev] || '') === (f[key] || ''));
+    return !matchesPreset('prazdny') && !matchesPreset('kostra') && !matchesPreset('vzor');
+  }
+
+  function currentPreset() {
+    if (soubory.every((f) => (st.files[f.nazev] || '') === (f.prazdny || ''))) return 'blank';
+    if (soubory.every((f) => (st.files[f.nazev] || '') === (f.kostra || ''))) return 'skeleton';
+    if (soubory.every((f) => (st.files[f.nazev] || '') === (f.vzor || ''))) return 'solution';
+    return 'custom';
+  }
+
+  let runnerMode = engine === 'c' ? 'c' : engine === 'c_js' ? (/\.c$/i.test(st.activeFile) ? 'c' : 'web') : 'web';
+  const webPages = soubory.filter((f) => /\.(x?html?|php)$/i.test(f.nazev) && !/^(menu|paticka|hlavicka)\.php$/i.test(f.nazev));
+  let activeWebPage = (webPages.find((f) => f.nazev === 'index.html') || webPages[0] || soubory[0]).nazev;
+  let webViewport = 'fluid';
+  const runId = uid('ide_');
+
+  const section = h('section', { class: 'panel prg-ide', id: 'prg-ide', 'aria-labelledby': 'prg-ide-heading' });
+  const modeBlankBtn = h('button', { class: 'ide-mode-btn', id: 'ide-mode-blank', type: 'button', text: 'Prázdný soubor (od nuly)' });
+  const modeSkelBtn = h('button', { class: 'ide-mode-btn', id: 'ide-mode-skeleton', type: 'button', text: 'Základní kostra' });
+  const modeSolBtn = h('button', { class: 'ide-mode-btn', id: 'ide-mode-solution', type: 'button', text: 'Načíst vzorové řešení' });
+
+  const fileTabsEl = h('div', { class: 'ide-file-tabs', id: 'ide-file-tabs', role: 'tablist', 'aria-label': 'Soubory úlohy' });
+  const gutterEl = h('div', { class: 'ide-gutter', id: 'ide-line-gutter', 'aria-hidden': 'true' });
+  const codeTa = h('textarea', {
+    class: 'ide-textarea', id: 'ide-code-input',
+    spellcheck: 'false', autocomplete: 'off', autocorrect: 'off', autocapitalize: 'off',
+    'aria-label': 'Editor kódu'
+  });
+
+  const runnerPane = h('div', { class: 'ide-runner-pane', id: 'ide-runner-pane' });
+  const checkResultsEl = h('div', { class: 'ide-check-results', id: 'ide-check-results', hidden: true });
+  const workbenchEl = h('div', { class: 'ide-workbench' },
+    h('div', { class: 'ide-editor-shell' }, gutterEl, codeTa),
+    runnerPane
+  );
+
+  function syncGutter() {
+    const val = codeTa.value || '';
+    const lineCount = Math.max(1, val.split('\n').length);
+    let txt = '';
+    for (let i = 1; i <= lineCount; i++) txt += (i > 1 ? '\n' : '') + i;
+    gutterEl.textContent = txt;
+    gutterEl.scrollTop = codeTa.scrollTop;
+  }
+
+  function paintModeButtons() {
+    const preset = currentPreset();
+    modeBlankBtn.classList.toggle('active', preset === 'blank');
+    modeSkelBtn.classList.toggle('active', preset === 'skeleton');
+    modeSolBtn.classList.toggle('active', preset === 'solution');
+  }
+
+  function paintFileTabs() {
+    clear(fileTabsEl);
+    soubory.forEach((f, fi) => {
+      const active = f.nazev === st.activeFile;
+      fileTabsEl.appendChild(h('button', {
+        class: 'ide-file-tab',
+        id: 'ide-file-tab-' + fi,
+        type: 'button',
+        role: 'tab',
+        'aria-selected': active ? 'true' : 'false',
+        onclick: () => {
+          st.activeFile = f.nazev;
+          saveSoon();
+          if (engine === 'c_js') {
+            runnerMode = /\.c$/i.test(f.nazev) ? 'c' : 'web';
+            paintRunnerPane();
+            if (runnerMode === 'web') runActiveProgram();
+          } else if (engine === 'web' && /\.(x?html?|php)$/i.test(f.nazev) && !/^(menu|paticka|hlavicka)\.php$/i.test(f.nazev)) {
+            activeWebPage = f.nazev;
+          }
+          codeTa.value = st.files[st.activeFile] || '';
+          syncGutter();
+          paintFileTabs();
+        }
+      },
+        h('span', { text: f.nazev }),
+        f.jazyk ? h('span', { class: 'ide-file-ext', text: f.jazyk }) : null
+      ));
+    });
+  }
+
+  async function applyStarterMode(targetKey, label) {
+    if (isUserModified() && (targetKey === 'vzor' || targetKey === 'prazdny' || targetKey === 'kostra')) {
+      const ok = await confirmDialog({
+        title: label + '?',
+        text: 'Tato akce nahradí tvoje dosavadní úpravy kódu u otázky č. ' + q.id + '.',
+        ok: 'Načíst',
+        danger: true
+      });
+      if (!ok) return;
+    }
+    soubory.forEach((f) => {
+      st.files[f.nazev] = f[targetKey] != null ? f[targetKey] : '';
+    });
+    st.mode = targetKey === 'vzor' ? 'solution' : targetKey === 'prazdny' ? 'blank' : 'skeleton';
+    saveNow();
+    codeTa.value = st.files[st.activeFile] || '';
+    syncGutter();
+    paintModeButtons();
+    checkResultsEl.hidden = true;
+    runActiveProgram();
+  }
+
+  modeBlankBtn.addEventListener('click', () => applyStarterMode('prazdny', 'Vyprázdnit soubory (od nuly)'));
+  modeSkelBtn.addEventListener('click', () => applyStarterMode('kostra', 'Načíst základní kostru'));
+  modeSolBtn.addEventListener('click', () => applyStarterMode('vzor', 'Načíst vzorové řešení'));
+
+  codeTa.addEventListener('input', () => {
+    st.files[st.activeFile] = codeTa.value;
+    st.mode = 'custom';
+    saveSoon();
+    syncGutter();
+    paintModeButtons();
+  });
+  codeTa.addEventListener('scroll', () => { gutterEl.scrollTop = codeTa.scrollTop; });
+  codeTa.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Tab') {
+      ev.preventDefault();
+      const start = codeTa.selectionStart;
+      const end = codeTa.selectionEnd;
+      const val = codeTa.value;
+      codeTa.value = val.slice(0, start) + '  ' + val.slice(end);
+      codeTa.selectionStart = codeTa.selectionEnd = start + 2;
+      st.files[st.activeFile] = codeTa.value;
+      st.mode = 'custom';
+      saveSoon();
+      syncGutter();
+      paintModeButtons();
+    } else if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+      ev.preventDefault();
+      runActiveProgram();
+    }
+  });
+
+  function paintRunnerPane() {
+    clear(runnerPane);
+
+    if (engine === 'c_js') {
+      runnerPane.appendChild(h('div', { class: 'ide-runner-head' },
+        h('h3', { text: runnerMode === 'c' ? 'Výstup C programu (konzole)' : 'Živý náhled HTML + JS' }),
+        h('div', { class: 'ide-runner-switch' },
+          h('button', {
+            class: 'btn btn-xs' + (runnerMode === 'c' ? ' btn-primary' : ''), id: 'ide-switch-c', type: 'button',
+            onclick: () => { runnerMode = 'c'; paintRunnerPane(); runActiveProgram(); }
+          }, 'C Konzole'),
+          h('button', {
+            class: 'btn btn-xs' + (runnerMode === 'web' ? ' btn-primary' : ''), id: 'ide-switch-js', type: 'button',
+            onclick: () => { runnerMode = 'web'; paintRunnerPane(); runActiveProgram(); }
+          }, 'HTML + JS Náhled')
+        )
+      ));
+    } else {
+      runnerPane.appendChild(h('div', { class: 'ide-runner-head' },
+        h('h3', { text: engine === 'c' ? 'Konzole C programu' : engine === 'js' ? 'Živý náhled HTML + JS' : 'Simulátor webu (XHTML + CSS + PHP)' })
+      ));
+    }
+
+    if (runnerMode === 'c') {
+      const stdinTa = h('textarea', {
+        class: 'input ide-stdin-ta', id: 'ide-c-stdin',
+        value: st.stdin || '',
+        placeholder: 'Vstup pro scanf (každé zadání na nový řádek, např. 1\\n5\\nn)…',
+        'aria-label': 'Vstupní data (stdin)',
+        oninput: (ev) => { st.stdin = ev.target.value; saveSoon(); }
+      });
+      const stdoutPre = h('pre', { class: 'ide-stdout', id: 'ide-c-stdout', text: 'Klikni na „Spustit“ (Ctrl+Enter) pro spuštění programu.' });
+      runnerPane.appendChild(h('div', { class: 'ide-stdin-wrap' },
+        h('label', { class: 'field-label', for: 'ide-c-stdin', text: 'Vstup programu (stdin)' }),
+        stdinTa
+      ));
+      runnerPane.appendChild(h('div', { class: 'ide-stdin-wrap' },
+        h('span', { class: 'field-label', text: 'Výstup programu (stdout)' }),
+        stdoutPre
+      ));
+    } else {
+      if (engine === 'web') {
+        const pageBtns = webPages.map((wp, wi) => h('button', {
+          class: 'btn btn-xs' + (wp.nazev === activeWebPage ? ' btn-primary' : ''),
+          id: 'ide-web-page-' + wi, type: 'button',
+          onclick: () => { activeWebPage = wp.nazev; paintRunnerPane(); runActiveProgram(); }
+        }, wp.nazev));
+        const vpFixedBtn = h('button', {
+          class: 'btn btn-xs' + (webViewport === 'fixed' ? ' btn-primary' : ''), id: 'ide-web-vp-fixed', type: 'button',
+          onclick: () => { webViewport = 'fixed'; paintRunnerPane(); runActiveProgram(); }
+        }, '960 px pevná');
+        const vpFluidBtn = h('button', {
+          class: 'btn btn-xs' + (webViewport === 'fluid' ? ' btn-primary' : ''), id: 'ide-web-vp-fluid', type: 'button',
+          onclick: () => { webViewport = 'fluid'; paintRunnerPane(); runActiveProgram(); }
+        }, '100 % okno');
+        runnerPane.appendChild(h('div', { class: 'ide-web-controls' },
+          h('div', { class: 'ide-web-row' },
+            h('div', { class: 'ide-runner-switch', role: 'group', 'aria-label': 'Stránka náhledu' }, pageBtns),
+            h('div', { class: 'ide-runner-switch', role: 'group', 'aria-label': 'Šířka náhledu' }, vpFixedBtn, vpFluidBtn)
+          ),
+          h('div', { class: 'ide-web-url', id: 'ide-web-url', text: 'http://localhost/' + activeWebPage })
+        ));
+      }
+      const frame = h('iframe', {
+        class: 'ide-preview-frame ' + (engine === 'web' && webViewport === 'fixed' ? 'vp-fixed' : 'vp-fluid'),
+        id: 'ide-preview-frame',
+        sandbox: 'allow-scripts allow-forms',
+        title: 'Živý náhled webového projektu'
+      });
+      const jsConsole = h('pre', { class: 'ide-js-console', id: 'ide-js-console', text: 'Konzole JS: bez výpisu.' });
+      runnerPane.appendChild(h('div', { class: 'ide-preview-wrap', id: 'ide-preview-wrap' }, frame));
+      runnerPane.appendChild(jsConsole);
+    }
+  }
+
+  function runActiveProgram() {
+    if (runnerMode === 'c') {
+      const cKey = /\.c$/i.test(st.activeFile) ? st.activeFile : (soubory.find((f) => /\.c$/i.test(f.nazev)) || soubory[0]).nazev;
+      const cCode = st.files[cKey] || '';
+      const stdinVal = ($('#ide-c-stdin', runnerPane) ? $('#ide-c-stdin', runnerPane).value : st.stdin) || '';
+      const res = runCProgram(cCode, stdinVal);
+      const outEl = $('#ide-c-stdout', runnerPane);
+      if (outEl) {
+        outEl.classList.toggle('is-error', !res.ok);
+        let text = res.stdout || '';
+        if (res.error) text += (text && !text.endsWith('\n') ? '\n' : '') + '[Chyba] ' + res.error;
+        if (!text) text = '(Program nevytiskl žádný výstup. Návratový kód: ' + res.exitCode + ')';
+        outEl.textContent = text;
+      }
+    } else {
+      const targetPage = engine === 'web'
+        ? activeWebPage
+        : (soubory.find((f) => /\.x?html?$/i.test(f.nazev)) || soubory[0]).nazev;
+      let html = renderPhpWebFile(st.files, targetPage, { injectBridge: true, runId: runId });
+      if (engine !== 'web') {
+        const jsKeys = Object.keys(st.files).filter((k) => /\.js$/i.test(k));
+        jsKeys.forEach((jk) => {
+          if (!html.includes('data-file="' + jk + '"') && st.files[jk].trim()) {
+            html += '<script>\n' + st.files[jk] + '\n<\/script>';
+          }
+        });
+      }
+      const frame = $('#ide-preview-frame', runnerPane);
+      const jsCon = $('#ide-js-console', runnerPane);
+      if (jsCon) jsCon.textContent = 'Konzole JS: připraveno.';
+      if (frame) frame.srcdoc = html;
+      const urlEl = $('#ide-web-url', runnerPane);
+      if (urlEl) urlEl.textContent = 'http://localhost/' + targetPage;
+    }
+  }
+
+  function onBridgeMsg(ev) {
+    const d = ev.data;
+    if (!d || d.runId !== runId) return;
+    if (d.type === 'prg-console') {
+      const jsCon = $('#ide-js-console', runnerPane);
+      if (jsCon) {
+        const prefix = d.level === 'error' ? '[Chyba] ' : d.level === 'warn' ? '[Varování] ' : '> ';
+        if (jsCon.textContent === 'Konzole JS: připraveno.' || jsCon.textContent === 'Konzole JS: bez výpisu.') {
+          jsCon.textContent = prefix + d.text;
+        } else {
+          jsCon.textContent += '\n' + prefix + d.text;
+        }
+      }
+    } else if (d.type === 'prg-nav' && d.page) {
+      const match = soubory.find((f) => f.nazev.toLowerCase() === String(d.page).toLowerCase());
+      if (match) {
+        activeWebPage = match.nazev;
+        paintRunnerPane();
+        runActiveProgram();
+      }
+    }
+  }
+  window.addEventListener('message', onBridgeMsg);
+  onLeave(() => window.removeEventListener('message', onBridgeMsg));
+
+  const runBtn = h('button', {
+    class: 'btn btn-primary', id: 'btn-ide-run', type: 'button',
+    onclick: runActiveProgram
+  }, 'Spustit / Náhled');
+
+  const checkBtn = h('button', {
+    class: 'btn', id: 'btn-ide-check', type: 'button',
+    onclick: async () => {
+      checkBtn.disabled = true;
+      const orig = checkBtn.textContent;
+      checkBtn.textContent = 'Kontroluji…';
+      try {
+        const res = await gradePrgProject(q, st);
+        clear(checkResultsEl);
+        checkResultsEl.hidden = false;
+        const allPass = res.passed === res.total;
+        checkResultsEl.appendChild(h('div', { class: 'ide-check-summary ' + (allPass ? 'all-pass' : 'has-fail') },
+          h('span', { text: allPass ? 'Všechny požadavky splněny (' + res.passed + ' / ' + res.total + ')' : 'Splněno ' + res.passed + ' z ' + res.total + ' požadavků' })
+        ));
+        checkResultsEl.appendChild(h('ul', { class: 'ide-check-list' }, res.items.map((it) =>
+          h('li', { class: 'ide-check-item ' + (it.ok ? 'is-pass' : 'is-fail') },
+            h('span', { class: 'ide-check-ico', 'aria-hidden': 'true', text: it.ok ? '✓' : '✗' }),
+            h('span', { class: 'ide-check-body' },
+              h('span', { class: 'ide-check-title', text: it.title }),
+              h('span', { class: 'ide-check-detail', text: it.detail })
+            )
+          )
+        )));
+      } finally {
+        checkBtn.disabled = false;
+        checkBtn.textContent = orig;
+      }
+    }
+  }, 'Zkontrolovat zadání');
+
+  section.appendChild(h('div', { class: 'panel-head' },
+    h('h2', { id: 'prg-ide-heading', text: (opts && opts.inExam ? 'Pracovní prostředí (IDE) – praktická část' : 'Živý editor kódu a testování řešení') }),
+    h('span', { class: 'tag tag-group', text: engine === 'c' ? 'Jazyk C' : engine === 'js' ? 'HTML + JS' : engine === 'c_js' ? 'C + JS' : 'XHTML + CSS + PHP' })
+  ));
+  if (ide.zadani) {
+    section.appendChild(h('p', { class: 'ide-zadani', text: ide.zadani }));
+  }
+  if (Array.isArray(ide.vzorce) && ide.vzorce.length) {
+    section.appendChild(h('div', { class: 'ide-vzorce' },
+      h('span', { class: 'ide-vzorce-lbl', text: 'Vzorce / požadavky:' }),
+      ide.vzorce.map((v) => h('code', { class: 'ide-formula-pill', text: String(v).replace(/`([^`]+)`/g, '$1') }))
+    ));
+  }
+  section.appendChild(h('div', { class: 'ide-modes', role: 'group', 'aria-label': 'Startovní šablona editoru' },
+    modeBlankBtn, modeSkelBtn, modeSolBtn
+  ));
+  section.appendChild(h('div', { class: 'ide-tabs-bar' },
+    fileTabsEl,
+    h('div', { class: 'ide-file-actions' },
+      h('button', {
+        class: 'btn btn-quiet btn-xs', id: 'btn-ide-copy', type: 'button',
+        onclick: (ev) => copyTextToClipboard(st.files[st.activeFile] || '', ev.currentTarget)
+      }, 'Kopírovat soubor'),
+      h('button', {
+        class: 'btn btn-quiet btn-xs', id: 'btn-ide-download', type: 'button',
+        onclick: () => {
+          download(new Blob([st.files[st.activeFile] || ''], { type: 'text/plain;charset=utf-8' }), st.activeFile);
+          toast('Soubor ' + st.activeFile + ' byl stažen.');
+        }
+      }, 'Stáhnout soubor')
+    )
+  ));
+  section.appendChild(workbenchEl);
+  section.appendChild(h('div', { class: 'ide-actions-row' },
+    h('div', { class: 'ide-run-btns' }, runBtn, checkBtn),
+    h('span', { class: 'ide-kbd-hint', text: 'Zkratka spuštění: Ctrl+Enter · Tab vloží 2 mezery · automaticky se ukládá' })
+  ));
+  section.appendChild(checkResultsEl);
+
+  codeTa.value = st.files[st.activeFile] || '';
+  syncGutter();
+  paintModeButtons();
+  paintFileTabs();
+  paintRunnerPane();
+  if (runnerMode === 'web') runActiveProgram();
+
+  return section;
+}
+
+window.MaturitaPrg = { runCProgram: runCProgram, renderPhpWebFile: renderPhpWebFile };
+
+/* ======================================================================
    Detail otázky (editable osnova + časová osa + poznámky + export)
    ====================================================================== */
 function viewDetail(id) {
@@ -1421,6 +3706,7 @@ function viewDetail(id) {
   }
 
   let data = getWorking();
+  const guide = guideFor(id);
 
   const backLink = h('a', { class: 'back-link', id: 'btn-back-overview', href: '#/', text: '← Přehled otázek' });
   const editedBadge = h('span', { class: 'tag tag-edited', id: 'detail-edited-badge', text: 'Vlastní úpravy', hidden: !isEdited(id) });
@@ -1523,12 +3809,13 @@ function viewDetail(id) {
   );
 
   /* Časová osa */
+  const targetMin = curSubj().defaultExamMin || 15;
   const totalBadge = h('span', { class: 'total-badge', id: 'detail-total-min' });
   const timelineBar = h('div', { class: 'timeline-bar', id: 'detail-timeline-bar', role: 'list', 'aria-label': 'Časové rozložení osnovy' });
   const timelineLegend = h('div', { class: 'timeline-legend', id: 'detail-timeline-legend' });
   const timelineSec = h('section', { class: 'panel timeline-panel', id: 'detail-timeline' },
     h('div', { class: 'panel-head' },
-      h('h2', { text: 'Časová osa projevu' }),
+      h('h2', { text: curSubj().isPractical ? 'Časová osa práce u PC' : 'Časová osa projevu' }),
       totalBadge
     ),
     timelineBar,
@@ -1539,8 +3826,8 @@ function viewDetail(id) {
     clear(timelineBar);
     clear(timelineLegend);
     const sum = totalMin(data.bloky);
-    const diff = Math.round((sum - 15) * 10) / 10;
-    totalBadge.textContent = 'Celkem: ' + fmtMin(sum) + (diff === 0 ? ' (přesně na 15 min)' : ' · cíl je 15 min');
+    const diff = Math.round((sum - targetMin) * 10) / 10;
+    totalBadge.textContent = 'Celkem: ' + fmtMin(sum) + (diff === 0 ? ' (přesně na ' + targetMin + ' min)' : ' · cíl je ' + targetMin + ' min');
     totalBadge.className = 'total-badge' + (diff === 0 ? ' ok' : ' warn');
 
     let cum = 0;
@@ -1597,6 +3884,8 @@ function viewDetail(id) {
           h('h3', { class: 'preview-block-title', text: (i + 1) + '. ' + (b.nadpis || 'Blok ' + (i + 1)) })
         ),
         b.body.length ? h('ul', { class: 'exam-points' }, b.body.map((pt) => h('li', null, renderRich(pt)))) : null,
+        guide ? renderBlockInlineVisual(guide, i, id, 'inline-fig-prev') : null,
+        renderBlockCodeCards(q, i),
         b.priklady.length ? h('div', { class: 'exam-examples' },
           h('div', { class: 'exam-examples-label', text: 'Příklady a důkazy:' }),
           h('ul', { class: 'exam-examples-list' }, b.priklady.map((ex) => h('li', null, renderRich(ex))))
@@ -1638,11 +3927,11 @@ function viewDetail(id) {
 
       const minIn = h('input', {
         class: 'input block-min-input', id: 'block-min-' + i, type: 'number',
-        min: '0.5', max: '15', step: '0.5', value: String(b.minuty),
+        min: '0.5', max: String(targetMin), step: '0.5', value: String(b.minuty),
         'aria-label': 'Minuty pro blok ' + (i + 1),
         onchange: (ev) => {
           const val = parseFloat(ev.target.value);
-          b.minuty = isFinite(val) && val >= 0.5 ? Math.min(15, Math.round(val * 2) / 2) : 0.5;
+          b.minuty = isFinite(val) && val >= 0.5 ? Math.min(targetMin, Math.round(val * 2) / 2) : 0.5;
           ev.target.value = String(b.minuty);
           commitEdit(data);
           renderBlocks();
@@ -1685,6 +3974,9 @@ function viewDetail(id) {
         ));
       });
 
+      const inlineFig = guide ? renderBlockInlineVisual(guide, i, id, 'inline-fig') : null;
+      const codeCards = renderBlockCodeCards(data, i);
+
       const card = h('article', { class: 'panel block-card', id: 'block-card-' + i, style: '--seg-h:' + hue },
         h('div', { class: 'block-head' },
           h('span', { class: 'tl-swatch', style: '--seg-h:' + hue, 'aria-hidden': 'true' }),
@@ -1722,6 +4014,8 @@ function viewDetail(id) {
           ),
           pointsList
         ),
+        inlineFig,
+        codeCards,
         h('div', { class: 'block-section' },
           h('div', { class: 'subhead-row' },
             h('h3', null, 'Příklady a důkazy ', h('span', { class: 'subhead-count', text: '(' + b.priklady.length + ')' })),
@@ -1811,11 +4105,12 @@ function viewDetail(id) {
     nextQ ? h('a', { class: 'btn', id: 'btn-next-question', href: '#/otazka/' + nextQ.id, text: pad2(nextQ.id) + '. ' + nextQ.nazev + ' →' }) : h('span')
   );
 
-  const guide = guideFor(id);
+  const prgIdeEl = activeSubjectKey() === 'prg' ? renderPrgIde(data) : null;
 
   main.appendChild(head);
   main.appendChild(timelineSec);
   if (guide) main.appendChild(renderUiGuide(guide));
+  if (prgIdeEl) main.appendChild(prgIdeEl);
   main.appendChild(previewPanel);
   main.appendChild(blocksWrap);
   main.appendChild(h('div', { class: 'add-block-row' }, addBlockBtn));
@@ -1864,7 +4159,7 @@ function examLeave() {
   examStopLoops();
   if (exam.rec && exam.rec.active) exam.rec.cancel();
   if (exam.previewUrl) { URL.revokeObjectURL(exam.previewUrl); exam.previewUrl = null; }
-  if (exam.phase !== 'prep' && exam.phase !== 'speech') exam = null;
+  if (exam.phase !== 'prep' && exam.phase !== 'speech' && exam.phase !== 'practical') exam = null;
   else {
     // Pokud uživatel odešel uprostřed zkoušky bez potvrzení, zastavíme časovač (při návratu na #/zkouska může pokračovat nebo začít znovu)
     exam.paused = true;
@@ -1880,6 +4175,7 @@ function viewExam(presetQid) {
   }
 
   const subjKey = activeSubjectKey();
+  const subjObj = curSubj();
   // Pokud běží zkouška a nepřišlo jiné presetQid, navážeme na ni
   if (!exam || exam.subject !== subjKey || exam.phase === 'saved' || (presetQid && baseQ(presetQid) && exam.qid !== presetQid && exam.phase === 'setup')) {
     const initId = (presetQid && baseQ(presetQid)) ? presetQid : drawQuestion();
@@ -1887,12 +4183,14 @@ function viewExam(presetQid) {
       subject: subjKey,
       phase: 'setup',
       qid: initId,
+      examMin: subjObj.defaultExamMin || 15,
       recordMic: false,
       paused: false,
       prepElapsed: 0,
       speechElapsed: 0,
       prepNotes: '',
       activeBlock: 0,
+      checkedChecklist: {},
       rec: null,
       recResult: null,
       recError: '',
@@ -1915,6 +4213,7 @@ function viewExam(presetQid) {
     if (exam.phase === 'setup') paintSetup();
     else if (exam.phase === 'prep') paintPrep();
     else if (exam.phase === 'speech') paintSpeech();
+    else if (exam.phase === 'practical') paintPractical();
     else if (exam.phase === 'followup') paintFollowup();
     else if (exam.phase === 'saved') paintSaved();
     fitAll(main);
@@ -1925,6 +4224,7 @@ function viewExam(presetQid) {
     const q = eff(exam.qid, true);
     const st = statusOf(q.id);
     const stats = qStats(q.id);
+    const isPractical = !!curSubj().isPractical;
 
     const selectQ = h('select', {
       class: 'input', id: 'exam-select-q', 'aria-label': 'Vybrat konkrétní otázku',
@@ -1934,17 +4234,110 @@ function viewExam(presetQid) {
       text: pad2(item.id) + '. ' + item.nazev + ' (' + statusLabel(statusOf(item.id)) + ')'
     })));
 
-    const recToggle = h('input', {
-      type: 'checkbox', id: 'exam-rec-toggle', checked: exam.recordMic,
-      onchange: (ev) => { exam.recordMic = ev.target.checked; }
-    });
-
     main.appendChild(h('section', { class: 'page-head' },
       h('div', { class: 'page-head-copy' },
-        h('p', { class: 'eyebrow', text: 'Simulace maturitní zkoušky · ' + curSubj().name }),
-        h('h1', { text: 'Zkouška nanečisto' })
+        h('p', { class: 'eyebrow', text: (isPractical ? 'Praktická maturitní zkouška u PC · ' : 'Simulace maturitní zkoušky · ') + curSubj().name }),
+        h('h1', { text: isPractical ? 'Praktická zkouška nanečisto' : 'Zkouška nanečisto' })
       )
     ));
+
+    let extraCtrl = null;
+    let actionBtns = null;
+
+    if (isPractical) {
+      const presets = [
+        { min: 120, label: '120 min (2 h)' },
+        { min: 180, label: '180 min (3 h)' },
+        { min: 240, label: '240 min (4 h)' }
+      ];
+      let startBtnRef = null;
+      const customIn = h('input', {
+        class: 'input exam-custom-min', id: 'exam-custom-min', type: 'number',
+        min: '15', max: '360', step: '15', value: String(exam.examMin || 240),
+        'aria-label': 'Vlastní délka zkoušky v minutách',
+        oninput: (ev) => {
+          const val = parseInt(ev.target.value, 10);
+          if (isFinite(val) && val >= 5 && val <= 480) {
+            exam.examMin = val;
+            presets.forEach((p) => {
+              const b = $('#exam-dur-' + p.min);
+              if (b) b.classList.toggle('active', exam.examMin === p.min);
+            });
+            if (startBtnRef) startBtnRef.textContent = 'Zahájit praktickou zkoušku (' + exam.examMin + ' min)';
+          }
+        }
+      });
+      const presetBtns = presets.map((p) => h('button', {
+        class: 'chip' + ((exam.examMin || 240) === p.min ? ' active' : ''),
+        id: 'exam-dur-' + p.min, type: 'button',
+        onclick: () => {
+          exam.examMin = p.min;
+          customIn.value = String(p.min);
+          presets.forEach((x) => {
+            const b = $('#exam-dur-' + x.min);
+            if (b) b.classList.toggle('active', x.min === p.min);
+          });
+          if (startBtnRef) startBtnRef.textContent = 'Zahájit praktickou zkoušku (' + exam.examMin + ' min)';
+        }
+      }, p.label));
+
+      extraCtrl = h('div', { class: 'exam-dur-box', id: 'exam-dur-box' },
+        h('span', { class: 'field-label', text: 'Časový limit praktické práce u PC:' }),
+        h('div', { class: 'exam-dur-row' },
+          h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Předvolby délky zkoušky' }, presetBtns),
+          h('label', { class: 'min-wrap', for: 'exam-custom-min' },
+            customIn,
+            h('span', { class: 'min-unit', text: 'min' })
+          )
+        )
+      );
+
+      startBtnRef = h('button', {
+        class: 'btn btn-primary btn-lg', id: 'btn-exam-start-practical', type: 'button',
+        onclick: () => {
+          exam.phase = 'practical';
+          exam.prepElapsed = 0;
+          exam.speechElapsed = 0;
+          exam.activeBlock = 0;
+          exam.paused = false;
+          exam.checkedChecklist = {};
+          paint();
+        }
+      }, 'Zahájit praktickou zkoušku (' + (exam.examMin || 240) + ' min)');
+      actionBtns = h('div', { class: 'exam-actions' }, startBtnRef);
+    } else {
+      const recToggle = h('input', {
+        type: 'checkbox', id: 'exam-rec-toggle', checked: exam.recordMic,
+        onchange: (ev) => { exam.recordMic = ev.target.checked; }
+      });
+      extraCtrl = h('label', { class: 'check-row', for: 'exam-rec-toggle' },
+        recToggle,
+        h('span', null,
+          h('strong', { text: 'Nahrávat mluvenou část mikrofonem' }),
+          h('small', { text: 'Zvuková stopa se uloží offline do záložky Nahrávky pro zpětný poslech.' })
+        )
+      );
+      actionBtns = h('div', { class: 'exam-actions' },
+        h('button', {
+          class: 'btn btn-primary btn-lg', id: 'btn-exam-start-prep', type: 'button',
+          onclick: () => {
+            exam.phase = 'prep';
+            exam.prepElapsed = 0;
+            exam.speechElapsed = 0;
+            exam.prepNotes = '';
+            exam.paused = false;
+            exam.recResult = null;
+            exam.recError = '';
+            exam.savedRecId = null;
+            paint();
+          }
+        }, 'Zahájit přípravu (15:00)'),
+        h('button', {
+          class: 'btn btn-lg', id: 'btn-exam-start-speech', type: 'button',
+          onclick: () => startSpeechPhase()
+        }, 'Přeskočit přípravu a začít mluvit')
+      );
+    }
 
     main.appendChild(h('section', { class: 'panel exam-draw-panel', id: 'exam-setup-panel' },
       h('div', { class: 'exam-draw-head' },
@@ -1964,39 +4357,15 @@ function viewExam(presetQid) {
         h('label', { for: 'exam-select-q', text: 'Nebo vyber konkrétní číslo:' }),
         selectQ
       ),
-      h('label', { class: 'check-row', for: 'exam-rec-toggle' },
-        recToggle,
-        h('span', null,
-          h('strong', { text: 'Nahrávat mluvenou část mikrofonem' }),
-          h('small', { text: 'Zvuková stopa se uloží offline do záložky Nahrávky pro zpětný poslech.' })
-        )
-      ),
-      h('div', { class: 'exam-actions' },
-        h('button', {
-          class: 'btn btn-primary btn-lg', id: 'btn-exam-start-prep', type: 'button',
-          onclick: () => {
-            exam.phase = 'prep';
-            exam.prepElapsed = 0;
-            exam.speechElapsed = 0;
-            exam.prepNotes = '';
-            exam.paused = false;
-            exam.recResult = null;
-            exam.recError = '';
-            exam.savedRecId = null;
-            paint();
-          }
-        }, 'Zahájit přípravu (15:00)'),
-        h('button', {
-          class: 'btn btn-lg', id: 'btn-exam-start-speech', type: 'button',
-          onclick: () => startSpeechPhase()
-        }, 'Přeskočit přípravu a začít mluvit')
-      )
+      extraCtrl,
+      actionBtns
     ));
   }
 
   /* ---- 2. Příprava na potítku (15:00) ---- */
   function paintPrep() {
     const q = eff(exam.qid, true);
+    const guide = guideFor(q.id);
     const timerEl = h('div', { class: 'exam-clock', id: 'exam-timer', text: fmtClock(TOTAL_SEC - exam.prepElapsed) });
     const barFill = h('div', { class: 'exam-bar-fill' });
     const pauseBtn = h('button', {
@@ -2020,9 +4389,11 @@ function viewExam(presetQid) {
 
     const outlinePeek = h('details', { class: 'panel peek-panel', id: 'exam-prep-outline-peek' },
       h('summary', { id: 'exam-prep-outline-summary', text: 'Nahlédnout do osnovy (nápověda při nácviku)' }),
-      h('ul', { class: 'peek-list' }, q.bloky.map((b) => h('li', { class: 'peek-block' },
+      h('ul', { class: 'peek-list' }, q.bloky.map((b, bi) => h('li', { class: 'peek-block' },
         h('strong', { class: 'peek-block-title', text: b.nadpis + ' (' + fmtMin(b.minuty) + ')' }),
         b.body.length ? h('ul', { class: 'peek-points' }, b.body.map((pt) => h('li', null, renderRich(pt)))) : null,
+        guide ? renderBlockInlineVisual(guide, bi, q.id, 'inline-fig-prep') : null,
+        renderBlockCodeCards(q, bi),
         b.priklady.length ? h('div', { class: 'peek-examples' },
           h('span', { class: 'peek-ex-label', text: 'Příklady:' }),
           h('ul', { class: 'peek-ex-list' }, b.priklady.map((ex) => h('li', null, renderRich(ex))))
@@ -2109,6 +4480,7 @@ function viewExam(presetQid) {
   /* ---- 3. Ústní projev (15:00) ---- */
   function paintSpeech() {
     const q = eff(exam.qid, true);
+    const guide = guideFor(q.id);
     const bloky = q.bloky.length ? q.bloky : [{ nadpis: 'Výklad', minuty: 15, body: [], priklady: [] }];
     const ranges = [];
     let cum = 0;
@@ -2184,6 +4556,8 @@ function viewExam(presetQid) {
           h('span', { class: 'exam-block-badge', id: 'exam-block-badge-' + i })
         ),
         b.body.length ? h('ul', { class: 'exam-points' }, b.body.map((pt) => h('li', null, renderRich(pt)))) : null,
+        guide ? renderBlockInlineVisual(guide, i, q.id, 'inline-fig-exam') : null,
+        renderBlockCodeCards(q, i),
         b.priklady.length ? h('div', { class: 'exam-examples' },
           h('div', { class: 'exam-examples-label', text: 'Příklady a důkazy:' }),
           h('ul', { class: 'exam-examples-list' }, b.priklady.map((ex) => h('li', null, renderRich(ex))))
@@ -2295,6 +4669,231 @@ function viewExam(presetQid) {
     exam.raf = requestAnimationFrame(tickLoop);
   }
 
+  /* ---- 3b. Praktická zkouška u PC (PRG, kontinuální čas) ---- */
+  function paintPractical() {
+    const q = eff(exam.qid, true);
+    const guide = guideFor(q.id);
+    const totalPracticalSec = Math.max(60, (Number(exam.examMin) || 240) * 60);
+    const bloky = q.bloky.length ? q.bloky : [{ nadpis: 'Praktická realizace', minuty: exam.examMin || 240, body: [], priklady: [] }];
+    const rawSumMin = Math.max(1, totalMin(bloky));
+    const scale = totalPracticalSec / (rawSumMin * 60);
+
+    const ranges = [];
+    let cumSec = 0;
+    bloky.forEach((b) => {
+      const s = cumSec;
+      const dur = Math.max(1, (Number(b.minuty) || 0) * 60 * scale);
+      cumSec += dur;
+      ranges.push({ start: s, end: cumSec, dur: dur });
+    });
+
+    const timerEl = h('div', { class: 'exam-clock', id: 'exam-timer', text: fmtClockFull(totalPracticalSec) });
+    const elapsedEl = h('div', { class: 'exam-elapsed', id: 'exam-elapsed', text: 'Uplynulo: 0:00 / ' + fmtClockFull(totalPracticalSec) });
+    const paceEl = h('div', { class: 'pace-banner pace-ok', id: 'exam-pace', role: 'status', text: 'Jsi v tempu' });
+    const playhead = h('div', { class: 'tl-playhead', id: 'exam-playhead' });
+
+    const pauseBtn = h('button', {
+      class: 'btn', id: 'btn-exam-pause', type: 'button',
+      text: exam.paused ? 'Pokračovat' : 'Pozastavit',
+      onclick: () => {
+        exam.paused = !exam.paused;
+        exam.lastTs = performance.now();
+        pauseBtn.textContent = exam.paused ? 'Pokračovat' : 'Pozastavit';
+        timerEl.classList.toggle('is-paused', exam.paused);
+      }
+    });
+
+    const finishBtn = h('button', {
+      class: 'btn btn-primary', id: 'btn-exam-finish-practical', type: 'button',
+      onclick: () => finishSpeechPhase()
+    }, 'Ukončit práci a přejít k obhajobě →');
+
+    function selectPracticalBlock(nextIdx) {
+      exam.activeBlock = Math.max(0, Math.min(bloky.length - 1, nextIdx));
+      const det = $('#exam-block-' + exam.activeBlock);
+      if (det) det.open = true;
+      updatePracticalUI();
+    }
+
+    const prevBlkBtn = h('button', {
+      class: 'btn btn-sm', id: 'btn-exam-prev-block', type: 'button',
+      onclick: () => { if (exam.activeBlock > 0) selectPracticalBlock(exam.activeBlock - 1); }
+    }, '← Předchozí fáze');
+    const nextBlkBtn = h('button', {
+      class: 'btn btn-sm btn-primary', id: 'btn-exam-next-block', type: 'button',
+      onclick: () => { if (exam.activeBlock < bloky.length - 1) selectPracticalBlock(exam.activeBlock + 1); }
+    }, 'Další fáze →');
+
+    const tlBar = h('div', { class: 'timeline-bar exam-tl-bar', id: 'exam-timeline-bar' },
+      bloky.map((b, i) => {
+        const m = Number(b.minuty) || 0;
+        return h('button', {
+          class: 'tl-seg' + (m <= 5 ? ' tl-seg-narrow' : ''), id: 'exam-tl-seg-' + i, type: 'button',
+          title: fmtClockFull(ranges[i].start) + '–' + fmtClockFull(ranges[i].end) + ' · ' + b.nadpis,
+          style: 'flex-grow:' + Math.max(m, 0.2) + ';--seg-h:' + blockHue(i, bloky.length),
+          onclick: () => selectPracticalBlock(i)
+        }, h('span', { class: 'tl-seg-num', text: String(i + 1) }), h('span', { class: 'tl-seg-min', text: Math.round(ranges[i].dur / 60) + 'm' }));
+      }),
+      playhead
+    );
+
+    const checklistItems = Array.isArray(q.checklist) ? q.checklist : [];
+    const chkCountBadge = h('span', { class: 'tag', id: 'exam-chk-count' });
+    function paintChkCount() {
+      const done = checklistItems.filter((_, i) => !!exam.checkedChecklist[i]).length;
+      chkCountBadge.textContent = done + ' / ' + checklistItems.length + ' splněno';
+    }
+    paintChkCount();
+
+    const checklistSection = checklistItems.length ? h('section', { class: 'panel', id: 'exam-prg-checklist' },
+      h('div', { class: 'panel-head' },
+        h('h2', { text: 'Checklist povinných požadavků zadání' }),
+        chkCountBadge
+      ),
+      h('div', { class: 'exam-prg-checklist' }, checklistItems.map((itemText, ci) => {
+        const cb = h('input', {
+          type: 'checkbox', id: 'exam-chk-' + ci, checked: !!exam.checkedChecklist[ci],
+          onchange: (ev) => { exam.checkedChecklist[ci] = ev.target.checked; paintChkCount(); }
+        });
+        return h('label', { class: 'followup-card', for: 'exam-chk-' + ci },
+          cb,
+          h('span', { class: 'followup-text' }, renderRich(itemText, { leadIn: false }))
+        );
+      }))
+    ) : null;
+
+    const ideEl = renderPrgIde(q, { inExam: true });
+
+    const blockCards = bloky.map((b, i) => {
+      const r = ranges[i];
+      const hue = blockHue(i, bloky.length);
+      return h('details', {
+        class: 'panel exam-block exam-prg-block', id: 'exam-block-' + i,
+        open: i === exam.activeBlock
+      },
+        h('summary', {
+          onclick: () => { exam.activeBlock = i; updatePracticalUI(); }
+        },
+          h('span', { class: 'tl-swatch', style: '--seg-h:' + hue, 'aria-hidden': 'true' }),
+          h('span', { class: 'block-time', text: fmtClockFull(r.start) + '–' + fmtClockFull(r.end) }),
+          h('h2', { class: 'exam-prg-block-title', text: (i + 1) + '. ' + b.nadpis }),
+          h('span', { class: 'exam-block-badge', id: 'exam-block-badge-' + i })
+        ),
+        h('div', { class: 'exam-prg-block-body' },
+          b.body.length ? h('ul', { class: 'exam-points' }, b.body.map((pt) => h('li', null, renderRich(pt)))) : null,
+          guide ? renderBlockInlineVisual(guide, i, q.id, 'inline-fig-exam') : null,
+          renderBlockCodeCards(q, i),
+          b.priklady.length ? h('div', { class: 'exam-examples' },
+            h('div', { class: 'exam-examples-label', text: 'Příklady a postupy:' }),
+            h('ul', { class: 'exam-examples-list' }, b.priklady.map((ex) => h('li', null, renderRich(ex))))
+          ) : null
+        )
+      );
+    });
+
+    main.appendChild(h('section', { class: 'exam-stage', id: 'exam-practical-stage' },
+      h('div', { class: 'exam-top-meta' },
+        h('span', { class: 'tag tag-num', text: 'Praktická zkouška u PC · Otázka ' + pad2(q.id) }),
+        h('span', { class: 'tag tag-group', text: q.skupina }),
+        h('span', { class: 'tag', text: exam.examMin + ' min' })
+      ),
+      h('h1', { class: 'exam-h1', text: q.nazev }),
+      h('div', { class: 'panel timer-panel' },
+        h('div', { class: 'timer-split' },
+          h('div', null,
+            h('div', { class: 'timer-caption', text: 'Zbývající čas u PC' }),
+            timerEl,
+            elapsedEl
+          ),
+          paceEl
+        ),
+        tlBar,
+        h('div', { class: 'timer-controls' },
+          prevBlkBtn,
+          nextBlkBtn,
+          pauseBtn,
+          finishBtn,
+          h('button', { class: 'btn btn-quiet', id: 'btn-exam-abort', type: 'button', onclick: abortExam }, 'Ukončit')
+        )
+      ),
+      checklistSection,
+      ideEl,
+      h('div', { class: 'exam-blocks-list', id: 'exam-blocks-list' }, blockCards)
+    ));
+
+    function clockBlockIdx(t) {
+      for (let i = 0; i < ranges.length; i++) {
+        if (t < ranges[i].end) return i;
+      }
+      return ranges.length - 1;
+    }
+
+    function updatePracticalUI() {
+      const t = exam.speechElapsed;
+      const rem = Math.max(0, totalPracticalSec - t);
+      timerEl.textContent = fmtClockFull(rem);
+      elapsedEl.textContent = 'Uplynulo: ' + fmtClockFull(t) + ' / ' + fmtClockFull(totalPracticalSec);
+      playhead.style.left = Math.min(100, (t / totalPracticalSec) * 100) + '%';
+
+      const cur = ranges[exam.activeBlock] || ranges[0];
+      const clkIdx = clockBlockIdx(t);
+      const tol = Math.max(60, Math.round(totalPracticalSec * 0.02));
+
+      if (t > cur.end + tol) {
+        paceEl.className = 'pace-banner pace-behind';
+        paceEl.textContent = 'Jsi pozadu o ' + fmtClockFull(t - cur.end) + ' (podle harmonogramu fáze ' + (clkIdx + 1) + ')';
+      } else if (t < cur.start - tol) {
+        paceEl.className = 'pace-banner pace-ahead';
+        paceEl.textContent = 'Předbíháš o ' + fmtClockFull(cur.start - t) + ' (fáze ' + (exam.activeBlock + 1) + ' začíná v ' + fmtClockFull(cur.start) + ')';
+      } else {
+        paceEl.className = 'pace-banner pace-ok';
+        paceEl.textContent = 'Jsi v tempu · fáze ' + (exam.activeBlock + 1) + ' z ' + bloky.length;
+      }
+
+      prevBlkBtn.disabled = exam.activeBlock <= 0;
+      nextBlkBtn.disabled = exam.activeBlock >= bloky.length - 1;
+
+      bloky.forEach((_, i) => {
+        const card = $('#exam-block-' + i);
+        const seg = $('#exam-tl-seg-' + i);
+        const badge = $('#exam-block-badge-' + i);
+        const isCurrent = i === exam.activeBlock;
+        const isClock = i === clkIdx;
+        if (card) {
+          card.classList.toggle('is-active', isCurrent);
+          card.classList.toggle('is-done', i < exam.activeBlock);
+          card.classList.toggle('is-clock', isClock && !isCurrent);
+        }
+        if (seg) seg.classList.toggle('is-active', isCurrent);
+        if (badge) {
+          badge.textContent = isCurrent ? 'Aktuální fáze' : isClock ? 'Podle času' : i < exam.activeBlock ? 'Hotovo' : '';
+        }
+      });
+    }
+    updatePracticalUI();
+
+    exam.lastTs = performance.now();
+    function tickLoop(now) {
+      if (!exam || exam.phase !== 'practical') return;
+      if (!exam.paused) {
+        const dt = Math.min(0.25, Math.max(0, (now - exam.lastTs) / 1000)) * SPEED;
+        exam.speechElapsed += dt;
+        if (exam.speechElapsed >= totalPracticalSec) {
+          exam.speechElapsed = totalPracticalSec;
+          updatePracticalUI();
+          beep(3, 880);
+          toast('Čas praktické zkoušky vypršel. Následuje obhajoba.');
+          finishSpeechPhase();
+          return;
+        }
+        updatePracticalUI();
+      }
+      exam.lastTs = now;
+      exam.raf = requestAnimationFrame(tickLoop);
+    }
+    exam.raf = requestAnimationFrame(tickLoop);
+  }
+
   async function finishSpeechPhase() {
     examStopLoops();
     if (exam.rec && exam.rec.active) {
@@ -2382,12 +4981,13 @@ function viewExam(presetQid) {
       onchange: (ev) => { nextSt = ev.target.value; }
     }, STATUSES.map((s) => h('option', { value: s.key, selected: s.key === nextStDefault, text: s.label })));
 
+    const isPractical = !!curSubj().isPractical;
     main.appendChild(h('section', { class: 'exam-stage', id: 'exam-followup-stage' },
       h('div', { class: 'exam-top-meta' },
         h('span', { class: 'tag tag-num', text: 'Otázka ' + pad2(q.id) }),
-        h('span', { class: 'tag', text: 'Délka projevu: ' + fmtClock(durSec) })
+        h('span', { class: 'tag', text: (isPractical ? 'Délka praktické části: ' : 'Délka projevu: ') + fmtClockFull(durSec) })
       ),
-      h('h1', { text: 'Doplňující otázky a sebehodnocení' }),
+      h('h1', { text: isPractical ? 'Obhajoba (doplňující otázky) a sebehodnocení' : 'Doplňující otázky a sebehodnocení' }),
       h('p', { class: 'muted-hint', text: q.nazev }),
 
       exam.previewUrl ? h('section', { class: 'panel' },
@@ -2447,7 +5047,7 @@ function viewExam(presetQid) {
     const qid = q.id;
     main.appendChild(h('section', { class: 'panel empty', id: 'exam-saved-panel' },
       h('h1', { text: 'Zkouška uložena' }),
-      h('p', { text: 'Otázka ' + pad2(qid) + ' (' + q.nazev + ') · hodnocení ' + exam.rating + '/5 · délka ' + fmtClock(exam.speechElapsed) + '.' }),
+      h('p', { text: 'Otázka ' + pad2(qid) + ' (' + q.nazev + ') · hodnocení ' + exam.rating + '/5 · délka ' + fmtClockFull(exam.speechElapsed) + '.' }),
       h('div', { class: 'exam-actions' },
         h('button', {
           class: 'btn btn-primary', id: 'btn-exam-again', type: 'button',
@@ -2467,8 +5067,8 @@ function viewExam(presetQid) {
    ====================================================================== */
 function isValidBackupObject(o) {
   if (!o || typeof o !== 'object') return false;
-  if (o.subjects && typeof o.subjects === 'object' && (o.subjects.os || o.subjects.as)) return true;
-  if (o.progress || o.attempts || o.edits || o.notes || o.quiz) return true;
+  if (o.subjects && typeof o.subjects === 'object' && (o.subjects.os || o.subjects.as || o.subjects.prg)) return true;
+  if (o.progress || o.attempts || o.edits || o.notes || o.quiz || o.code) return true;
   return false;
 }
 
@@ -2488,7 +5088,7 @@ function viewProgress() {
         }
         const ok = await confirmDialog({
           title: 'Obnovit data ze zálohy?',
-          text: 'Aktuální úpravy osnov, poznámky, stavy, historie pokusů a výsledky kvízů (OS i AS) budou nahrazeny daty ze souboru „' + file.name + '“. Zvukové nahrávky zůstanou nedotčené.',
+          text: 'Aktuální úpravy osnov, poznámky, uložený kód, stavy, historie pokusů a výsledky kvízů (OS, AS i PRG) budou nahrazeny daty ze souboru „' + file.name + '“. Zvukové nahrávky zůstanou nedotčené.',
           ok: 'Importovat',
           danger: true
         });
@@ -2541,7 +5141,7 @@ function viewProgress() {
     main.appendChild(h('section', { class: 'panel backup-panel', id: 'backup-panel' },
       h('div', { class: 'backup-copy' },
         h('h2', { text: 'Záloha a přenos dat (JSON)' }),
-        h('p', { class: 'muted-hint', text: 'Exportuje všechny vlastní úpravy osnov, poznámky, stavy otázek, historii pokusů a pokrok v kvízu pro oba předměty (OS i AS). Hlasové nahrávky se do JSON neukládají.' })
+        h('p', { class: 'muted-hint', text: 'Exportuje všechny vlastní úpravy osnov, poznámky, rozpracovaný kód, stavy otázek, historii pokusů a pokrok v kvízu pro všechny předměty (OS, AS i PRG). Hlasové nahrávky se do JSON neukládají.' })
       ),
       h('div', { class: 'backup-actions' },
         h('button', {
@@ -2563,7 +5163,7 @@ function viewProgress() {
           onclick: async () => {
             const ok = await confirmDialog({
               title: 'Vymazat všechna uložená data?',
-              text: 'Smaže úpravy osnov, poznámky, stavy, historii pokusů a výsledky kvízů u obou předmětů (OS i AS). Hlasové nahrávky zůstávají v záložce Nahrávky.',
+              text: 'Smaže úpravy osnov, poznámky, uložený kód, stavy, historii pokusů a výsledky kvízů u všech předmětů (OS, AS i PRG). Hlasové nahrávky zůstávají v záložce Nahrávky.',
               ok: 'Vymazat vše',
               danger: true
             });
