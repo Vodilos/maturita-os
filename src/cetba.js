@@ -1898,6 +1898,9 @@
 
           var acHighlight = -1;
           var acMatches = [];
+          var blurTimer = 0;
+          var rowDisposed = false;
+          var userTyped = false;
 
           function hideAc() {
             acList.hidden = true;
@@ -1906,7 +1909,10 @@
           }
 
           function selectCatalogWork(w) {
+            rowDisposed = true;
+            if (blurTimer) { clearTimeout(blurTimer); blurTimer = 0; }
             hideAc();
+            searchIn.value = formatWorkInputLabel(w);
             slot.workId = w.id;
             slot.custom = null;
             openCustomRows[rowIdx] = false;
@@ -1916,6 +1922,8 @@
           }
 
           function openCustomForRow(prefillText) {
+            rowDisposed = true;
+            if (blurTimer) { clearTimeout(blurTimer); blurTimer = 0; }
             hideAc();
             slot.workId = null;
             var curC = slot.custom || { autor: '', nazev: '', lz: '', k: '' };
@@ -1946,7 +1954,9 @@
                   type: 'button',
                   role: 'option',
                   'aria-selected': mIdx === acHighlight ? 'true' : 'false',
-                  onmousedown: function (ev) { ev.preventDefault(); selectCatalogWork(w); }
+                  onpointerdown: function (ev) { ev.preventDefault(); },
+                  onmousedown: function (ev) { ev.preventDefault(); },
+                  onclick: function (ev) { ev.preventDefault(); selectCatalogWork(w); }
                 },
                   h('span', { class: 'cj-ac-item-main' },
                     h('span', { class: 'cj-ac-title', text: w.autor + ' – ' + w.nazev }),
@@ -1973,7 +1983,9 @@
               h('button', {
                 class: 'cj-ac-item cj-ac-custom',
                 type: 'button',
-                onmousedown: function (ev) { ev.preventDefault(); openCustomForRow(searchIn.value); }
+                onpointerdown: function (ev) { ev.preventDefault(); },
+                onmousedown: function (ev) { ev.preventDefault(); },
+                onclick: function (ev) { ev.preventDefault(); openCustomForRow(searchIn.value); }
               }, '+ Zadat vlastní dílo (mimo školní seznam)')
             ));
 
@@ -1999,6 +2011,7 @@
           });
 
           searchIn.addEventListener('input', function () {
+            userTyped = true;
             renderAcItems(searchIn.value);
             activeDropdownCleanup = hideAc;
           });
@@ -2028,9 +2041,12 @@
           });
 
           searchIn.addEventListener('blur', function () {
-            setTimeout(function () {
+            if (blurTimer) clearTimeout(blurTimer);
+            blurTimer = setTimeout(function () {
+              blurTimer = 0;
+              if (rowDisposed || !searchIn.isConnected) return;
               hideAc();
-              if (!searchIn.value.trim() && (slot.workId != null || slot.custom)) {
+              if (userTyped && !searchIn.value.trim() && (slot.workId != null || slot.custom)) {
                 slot.workId = null;
                 slot.custom = null;
                 openCustomRows[rowIdx] = false;
@@ -2040,7 +2056,7 @@
               } else if (curWork && searchIn.value !== formatWorkInputLabel(curWork)) {
                 searchIn.value = formatWorkInputLabel(curWork);
               }
-            }, 140);
+            }, 150);
           });
 
           var badgesEl = h('div', { class: 'cj-row-badges', id: 'cj-row-badges-' + rowNum });
