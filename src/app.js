@@ -646,7 +646,9 @@ function emptyCjStore() {
     trida: '',
     odevzdano: false,
     seznam: emptyCjSeznam(),
-    vynatky: {}
+    vynatky: {},
+    quizDifficulty: 'easy',
+    customRozbory: {}
   };
 }
 function sanitizeCjCustom(c) {
@@ -671,6 +673,7 @@ function sanitizeCjStore(raw) {
   if (typeof raw.jmeno === 'string') s.jmeno = raw.jmeno;
   if (typeof raw.trida === 'string') s.trida = raw.trida;
   s.odevzdano = Boolean(raw.odevzdano);
+  s.quizDifficulty = (raw.quizDifficulty === 'normal' || raw.quizDifficulty === 'hard') ? raw.quizDifficulty : 'easy';
   if (Array.isArray(raw.seznam)) {
     const seznam = emptyCjSeznam();
     for (let i = 0; i < 20; i++) {
@@ -689,6 +692,25 @@ function sanitizeCjStore(raw) {
       const v = raw.vynatky[k];
       if (!v || typeof v !== 'object') return;
       s.vynatky[String(k)] = clone(v);
+    });
+  }
+  if (raw.customRozbory && typeof raw.customRozbory === 'object' && !Array.isArray(raw.customRozbory)) {
+    Object.keys(raw.customRozbory).forEach((k) => {
+      const key = String(k).trim();
+      const entry = raw.customRozbory[k];
+      if (!key || !entry || typeof entry !== 'object' || Array.isArray(entry)) return;
+      const cleanEntry = clone(entry);
+      if (entry.parsed !== undefined) {
+        cleanEntry.parsed = (entry.parsed && typeof entry.parsed === 'object' && !Array.isArray(entry.parsed)) ? clone(entry.parsed) : null;
+      }
+      if (entry.corrected !== undefined) {
+        cleanEntry.corrected = (entry.corrected && typeof entry.corrected === 'object' && !Array.isArray(entry.corrected)) ? clone(entry.corrected) : null;
+      }
+      cleanEntry.useCanonicalCorrections = entry.useCanonicalCorrections !== false;
+      cleanEntry.warnings = Array.isArray(entry.warnings) ? clone(entry.warnings).filter((w) => w != null) : [];
+      cleanEntry.updatedAt = typeof entry.updatedAt === 'string' ? entry.updatedAt : '';
+      cleanEntry.fileName = typeof entry.fileName === 'string' ? entry.fileName : '';
+      s.customRozbory[key] = cleanEntry;
     });
   }
   return s;
@@ -1129,12 +1151,25 @@ function baseQuizFor(qid) { return BASE_QUIZ_BY_QID()[qid] || []; }
 function quizTypeLabel(typ) {
   if (typ === 'abcd') return 'ABCD';
   if (typ === 'pn') return 'Pravda / Nepravda';
+  if (typ === 'rozbor-normal') return 'Skládání pojmů';
+  if (typ === 'rozbor-hard') return 'Rozbor zpaměti';
   return 'Kartička';
 }
 function quizCorrectText(item) {
   if (!item) return '';
   if (item.typ === 'abcd') return (item.moznosti && item.moznosti[item.spravne]) || '';
   if (item.typ === 'pn') return item.spravne ? 'Pravda' : 'Nepravda';
+  if (item.typ === 'rozbor-normal') {
+    return (Array.isArray(item.chips) ? item.chips : [])
+      .filter((c) => c && c.correct)
+      .map((c) => c.text)
+      .join(', ');
+  }
+  if (item.typ === 'rozbor-hard') {
+    return (Array.isArray(item.fields) ? item.fields : [])
+      .map((f) => (f.label ? f.label + ': ' : '') + (f.canonical || ''))
+      .join(' · ');
+  }
   return item.odpoved || '';
 }
 function effQuizItems(qid) {
@@ -1175,8 +1210,10 @@ function quizStat(id) {
   return st ? { box: Number(st.box) || 0, due: st.due || null, seen: Number(st.seen) || 0, wrong: Number(st.wrong) || 0 } : { box: 0, due: null, seen: 0, wrong: 0 };
 }
 function recordQuizAnswer(id, isCorrect) {
+  if (id == null || id === '') return null;
+  const key = String(id);
   const today = localDateStr();
-  const st = quizStat(id);
+  const st = quizStat(key);
   if (isCorrect) {
     st.box = Math.min(5, st.box + 1);
     st.due = addDays(today, LEITNER_INTERVALS[st.box]);
@@ -1187,9 +1224,61 @@ function recordQuizAnswer(id, isCorrect) {
     st.seen += 1;
     st.wrong += 1;
   }
-  subjStore().quiz.stats[id] = st;
+  subjStore().quiz.stats[key] = st;
   saveNow();
   return st;
+}
+function renderRozborReportInto(importBoxEl, workId, onAction) {
+  if (!importBoxEl) return;
+  clear(importBoxEl);
+  if (typeof window.cjRenderRozborImportReport !== 'function') {
+    importBoxEl.hidden = true;
+    return;
+  }
+  window.cjRenderRozborImportReport(importBoxEl, workId, function (actionInfo, payload) {
+    if (typeof onAction === 'function') onAction(actionInfo, workId, payload);
+  });
+  importBoxEl.hidden = !importBoxEl.firstChild;
+}
+async function handleRozborDocxUpload(file, importBoxEl, opts) {
+  if (!file) return;
+  if (
+    typeof window.cjParseRozborDocx !== 'function' ||
+    typeof window.cjCheckRozborMistakes !== 'function' ||
+    typeof window.cjApplyRozborImport !== 'function'
+  ) {
+    toast('Modul pro kontrolu rozborů .docx (src/cetba.js) není načtený.', 'error');
+    return;
+  }
+  try {
+    const buf = await file.arrayBuffer();
+    const parsed = await window.cjParseRozborDocx(buf, file.name);
+    if (!parsed) {
+      toast('Soubor „' + file.name + '“ se nepodařilo přečíst.', 'error');
+      return;
+    }
+    if (!parsed.workId && opts && opts.fallbackWorkId) {
+      parsed.workId = opts.fallbackWorkId;
+    }
+    if (!parsed.workId) {
+      toast('V dokumentu „' + file.name + '“ se nepodařilo automaticky rozpoznat dílo ze seznamu 117 děl.', 'error');
+      return;
+    }
+    const mistakes = window.cjCheckRozborMistakes(parsed, parsed.workId);
+    window.cjApplyRozborImport(parsed, { useCanonicalCorrections: true });
+    if (importBoxEl) {
+      renderRozborReportInto(importBoxEl, parsed.workId, opts && opts.onReportAction);
+    }
+    if (opts && typeof opts.onApplied === 'function') {
+      opts.onApplied(parsed.workId, mistakes);
+    }
+    const w = baseQ(parsed.workId, 'cj') || CJ_DILO_BY_ID[parsed.workId];
+    const wLabel = w ? w.nazev : ('Dílo #' + parsed.workId);
+    const warnCount = mistakes && Array.isArray(mistakes.warnings) ? mistakes.warnings.length : 0;
+    toast('Rozbor díla „' + wLabel + '“ byl nahrán' + (warnCount ? ' (nalezeno ' + warnCount + ' upozornění ke kontrole).' : ' bez nalezených chyb.'));
+  } catch (err) {
+    toast('Import rozboru .docx selhal: ' + (err && err.message ? err.message : String(err)), 'error');
+  }
 }
 function shuffleArr(arr) {
   const a = arr.slice();
@@ -1413,9 +1502,16 @@ function beep(times, freq) {
 let cleanups = [];
 function onLeave(fn) { cleanups.push(fn); }
 function parseRoute() {
-  const hash = (location.hash || '#/').replace(/^#\/?/, '');
-  const parts = hash.split('/').filter(Boolean);
-  return { name: parts[0] || 'prehled', arg: parts[1], sub: parts[2] };
+  const rawHash = (location.hash || '#/').replace(/^#\/?/, '');
+  const qIdx = rawHash.indexOf('?');
+  const pathOnly = qIdx !== -1 ? rawHash.slice(0, qIdx) : rawHash;
+  const queryStr = qIdx !== -1 ? rawHash.slice(qIdx + 1) : '';
+  const parts = pathOnly.split('/').filter(Boolean);
+  let params = null;
+  if (queryStr) {
+    try { params = new URLSearchParams(queryStr); } catch (e) { params = null; }
+  }
+  return { name: parts[0] || 'prehled', arg: parts[1], sub: parts[2], query: queryStr, params: params };
 }
 const main = $('#app');
 let routeName = '';
@@ -1506,8 +1602,10 @@ function route() {
   cleanups.forEach((f) => { try { f(); } catch (e) { /* ignore */ } });
   cleanups = [];
   const r = parseRoute();
+  const argClean = r.arg ? String(r.arg).split('?')[0] : undefined;
+  const isRozborRoute = r.name === 'kviz' && typeof argClean === 'string' && argClean.indexOf('rozbor-') === 0;
   if (prev === 'zkouska' && r.name !== 'zkouska') examLeave();
-  if ((r.name === 'cetba' || r.name === 'trener') && activeSubjectKey() !== 'cj') {
+  if ((r.name === 'cetba' || r.name === 'trener' || isRozborRoute) && activeSubjectKey() !== 'cj') {
     store.activeSubject = 'cj';
     saveSoon();
     paintSubjectUI();
@@ -1522,9 +1620,9 @@ function route() {
   clear(main);
   main.className = 'main view-' + r.name;
   try {
-    if (r.name === 'otazka') viewDetail(parseInt(r.arg, 10));
-    else if (r.name === 'zkouska') viewExam(r.arg ? parseInt(r.arg, 10) : null);
-    else if (r.name === 'editor') viewEditor(r.arg ? parseInt(r.arg, 10) : null);
+    if (r.name === 'otazka') viewDetail(parseInt(argClean, 10));
+    else if (r.name === 'zkouska') viewExam(argClean ? parseInt(argClean, 10) : null);
+    else if (r.name === 'editor') viewEditor(argClean ? parseInt(argClean, 10) : null);
     else if (r.name === 'cetba') {
       if (typeof window.viewCetba === 'function') {
         window.viewCetba(main);
@@ -1541,7 +1639,7 @@ function route() {
       }
     }
     else if (r.name === 'trener') {
-      const tid = r.arg ? parseInt(r.arg, 10) : null;
+      const tid = argClean ? parseInt(argClean, 10) : null;
       if (typeof window.viewTrener === 'function') {
         window.viewTrener(main, isFinite(tid) && tid > 0 ? tid : null);
       } else if (document.readyState === 'loading') {
@@ -1557,10 +1655,24 @@ function route() {
       }
     }
     else if (r.name === 'kviz') {
-      if (!r.arg) viewQuizLobby();
-      else if (r.arg === 'mix' || r.arg === 'chyby' || r.arg === 'seznam' || r.arg === 'teorie') viewQuizPlay(r.arg);
-      else if (r.sub === 'sprava') viewQuizManage(parseInt(r.arg, 10));
-      else viewQuizPlay(parseInt(r.arg, 10));
+      const diffParam = r.params ? String(r.params.get('diff') || '').trim().toLowerCase() : '';
+      if (diffParam === 'easy' || diffParam === 'normal' || diffParam === 'hard') {
+        if (!store.cj) store.cj = emptyCjStore();
+        if (store.cj.quizDifficulty !== diffParam) {
+          store.cj.quizDifficulty = diffParam;
+          saveNow();
+        }
+      }
+      if (!argClean) viewQuizLobby();
+      else if (
+        argClean === 'mix' ||
+        argClean === 'chyby' ||
+        argClean === 'seznam' ||
+        argClean === 'teorie' ||
+        argClean.indexOf('rozbor-') === 0
+      ) viewQuizPlay(argClean);
+      else if (r.sub === 'sprava') viewQuizManage(parseInt(argClean, 10));
+      else viewQuizPlay(parseInt(argClean, 10));
     }
     else if (r.name === 'pokrok') viewProgress();
     else if (r.name === 'nahravky') viewRecordings();
@@ -6609,7 +6721,7 @@ function viewDetail(id) {
 
   /* Karta literárního díla (pouze ČJ díla 1–117) */
   let cjWorkCard = null;
-  if (isLit && dilo) {
+  if (isLit && dilo && id >= 1 && id <= 117) {
     const toggleWrap = h('div', { class: 'cj-work-actions' });
     function paintWorkCardToggle() {
       clear(toggleWrap);
@@ -6678,6 +6790,40 @@ function viewDetail(id) {
     metaItems.push({ label: 'LŽ (literární druh/žánr)', val: dilo.lz + (cjLzLabel(dilo.lz) ? ' – ' + cjLzLabel(dilo.lz) : '') });
     metaItems.push({ label: 'K (období)', val: dilo.k + ' · ' + base.skupina });
 
+    const detailImportBox = h('div', { class: 'cj-detail-import-box', id: 'cj-detail-import-box', hidden: true });
+    const detailUploadInput = h('input', {
+      type: 'file',
+      id: 'cj-detail-upload-rozbor-input',
+      accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      hidden: true,
+      onchange: async (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        ev.target.value = '';
+        await handleRozborDocxUpload(file, detailImportBox, { fallbackWorkId: id });
+      }
+    });
+    const detailUploadBtn = h('button', {
+      class: 'btn btn-quiet btn-sm',
+      id: 'btn-cj-detail-upload-rozbor',
+      type: 'button',
+      onclick: () => detailUploadInput.click()
+    }, 'Nahrát rozbor .docx');
+
+    const workQuizRow = h('div', { class: 'cj-work-quiz-row', id: 'cj-work-quiz-row' },
+      h('span', { class: 'cj-work-quiz-label', text: 'Rozbor díla (I.–III. část):' }),
+      h('div', { class: 'cj-work-quiz-btns' },
+        h('a', { class: 'btn btn-sm', id: 'btn-cj-detail-quiz-easy', href: '#/kviz/rozbor-' + id + '?diff=easy', text: 'Kvíz Easy' }),
+        h('a', { class: 'btn btn-sm', id: 'btn-cj-detail-quiz-normal', href: '#/kviz/rozbor-' + id + '?diff=normal', text: 'Normal' }),
+        h('a', { class: 'btn btn-sm', id: 'btn-cj-detail-quiz-hard', href: '#/kviz/rozbor-' + id + '?diff=hard', text: 'Hard' }),
+        detailUploadBtn,
+        detailUploadInput
+      )
+    );
+
+    if (store.cj && store.cj.customRozbory && store.cj.customRozbory[id] && typeof window.cjRenderRozborImportReport === 'function') {
+      renderRozborReportInto(detailImportBox, id);
+    }
+
     cjWorkCard = h('section', { class: 'panel cj-work-card', id: 'cj-work-card', 'aria-labelledby': 'cj-work-card-heading' },
       h('div', { class: 'panel-head' },
         h('h2', { id: 'cj-work-card-heading', text: 'Karta literárního díla' }),
@@ -6688,7 +6834,9 @@ function viewDetail(id) {
           h('dt', { text: m.label }),
           h('dd', { text: m.val })
         ))
-      )
+      ),
+      workQuizRow,
+      detailImportBox
     );
     paintWorkCardToggle();
   }
@@ -8608,6 +8756,123 @@ function viewQuizLobby() {
     )
   );
 
+  let cjRozborPanel = null;
+  if (isLit) {
+    if (!store.cj) store.cj = emptyCjStore();
+    if (!store.cj.customRozbory || typeof store.cj.customRozbory !== 'object') store.cj.customRozbory = {};
+    const diffMeta = {
+      easy: {
+        title: 'Easy',
+        sub: 'Klikací základ I.–III. části: ABCD / P-N',
+        desc: 'Easy testuje základní body I.–III. části (literární druh vs. žánr, vypravěč v ich-/er-formě, hlavní postavy, časoprostor, směr a století) formou rychlých výběrových otázek ABCD a Pravda/Nepravda.'
+      },
+      normal: {
+        title: 'Normal',
+        sub: 'Kompletní I.–III. část + skládání z banky pojmů',
+        desc: 'Normal prověří kompletní I.–III. část rozboru: kombinuje náročnější výběrové otázky a interaktivní karty, ve kterých z banky pojmů vybereš všechny správné prvky (motivy, postavy, jazyk, tropy, současníky).'
+      },
+      hard: {
+        title: 'Hard',
+        sub: 'Psaní rozboru zpaměti + kontrola klíčových slov',
+        desc: 'Hard simuluje ostrý maturitní rozbor z hlavy: do strukturovaných polí I.–III. části vlastními slovy zapíšeš druh, žánr, téma, kompozici, vypravěče, postavy i kontext a systém zkontroluje klíčová slova.'
+      }
+    };
+    let curDiff = (store.cj.quizDifficulty === 'normal' || store.cj.quizDifficulty === 'hard') ? store.cj.quizDifficulty : 'easy';
+    const diffDescEl = h('p', { class: 'cj-diff-desc', id: 'cj-quiz-diff-desc', text: diffMeta[curDiff].desc });
+    const diffBadgeEl = h('span', { class: 'tag tag-cj-my', id: 'cj-quiz-diff-badge', text: 'Aktivní režim: ' + diffMeta[curDiff].title });
+
+    function setLobbyDifficulty(nextDiff) {
+      curDiff = (nextDiff === 'normal' || nextDiff === 'hard') ? nextDiff : 'easy';
+      if (!store.cj) store.cj = emptyCjStore();
+      store.cj.quizDifficulty = curDiff;
+      saveNow();
+      ['easy', 'normal', 'hard'].forEach((k) => {
+        const btn = $('#cj-quiz-diff-' + k);
+        if (btn) {
+          btn.classList.toggle('active', k === curDiff);
+          btn.setAttribute('aria-pressed', k === curDiff ? 'true' : 'false');
+        }
+      });
+      diffDescEl.textContent = diffMeta[curDiff].desc;
+      diffBadgeEl.textContent = 'Aktivní režim: ' + diffMeta[curDiff].title;
+    }
+
+    const diffSwitch = h('div', { class: 'cj-diff-switch', role: 'group', 'aria-label': 'Obtížnost maturitního rozboru' },
+      ['easy', 'normal', 'hard'].map((k) => h('button', {
+        class: 'cj-diff-btn' + (curDiff === k ? ' active' : ''),
+        id: 'cj-quiz-diff-' + k,
+        type: 'button',
+        'aria-pressed': curDiff === k ? 'true' : 'false',
+        onclick: () => setLobbyDifficulty(k)
+      },
+        h('span', { class: 'cj-diff-title', text: diffMeta[k].title }),
+        h('span', { class: 'cj-diff-sub', text: diffMeta[k].sub })
+      ))
+    );
+
+    const quizImportBox = h('div', { class: 'cj-quiz-import-box', id: 'cj-quiz-import-box', hidden: true });
+    const quizUploadInput = h('input', {
+      type: 'file',
+      id: 'cj-quiz-upload-rozbor-input',
+      accept: '.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      hidden: true
+    });
+    const launchRow = h('div', { class: 'cj-rozbor-launch-row' });
+
+    function paintRozborLaunchRow() {
+      clear(launchRow);
+      const customCount = Object.keys((store.cj && store.cj.customRozbory) || {}).length;
+      launchRow.appendChild(h('a', {
+        class: 'btn btn-primary',
+        id: 'cj-start-rozbor-seznam',
+        href: '#/kviz/rozbor-seznam',
+        text: 'Spustit rozbor: Můj seznam 20 děl'
+      }));
+      launchRow.appendChild(h('a', {
+        class: 'btn',
+        id: 'cj-start-rozbor-all',
+        href: '#/kviz/rozbor-all',
+        text: 'Spustit rozbor: Všech 117 děl'
+      }));
+      if (customCount > 0) {
+        launchRow.appendChild(h('a', {
+          class: 'btn',
+          id: 'cj-start-rozbor-custom',
+          href: '#/kviz/rozbor-custom',
+          text: 'Nahrané rozbory (' + customCount + ')'
+        }));
+      }
+      launchRow.appendChild(h('button', {
+        class: 'btn',
+        id: 'cj-quiz-upload-rozbor-btn',
+        type: 'button',
+        onclick: () => quizUploadInput.click()
+      }, 'Nahrát vlastní rozbor díla (.docx)'));
+      launchRow.appendChild(quizUploadInput);
+    }
+
+    quizUploadInput.addEventListener('change', async (ev) => {
+      const file = ev.target.files && ev.target.files[0];
+      ev.target.value = '';
+      await handleRozborDocxUpload(file, quizImportBox, {
+        onApplied: () => paintRozborLaunchRow()
+      });
+    });
+
+    paintRozborLaunchRow();
+
+    cjRozborPanel = h('section', { class: 'panel cj-quiz-diff-panel', id: 'cj-quiz-diff-panel', 'aria-labelledby': 'cj-quiz-diff-heading' },
+      h('div', { class: 'panel-head' },
+        h('h2', { id: 'cj-quiz-diff-heading', text: 'Maturitní kvíz rozborů děl (I.–III. část) – 3 režimy obtížnosti' }),
+        diffBadgeEl
+      ),
+      diffSwitch,
+      diffDescEl,
+      launchRow,
+      quizImportBox
+    );
+  }
+
   const quickCards = [
     h('article', { class: 'panel quiz-quick-card', id: 'quiz-card-mix' },
       h('div', { class: 'quiz-quick-copy' },
@@ -8767,6 +9032,7 @@ function viewQuizLobby() {
       const metaParts = [plural(qz.total, ['otázka', 'otázky', 'otázek'])];
       if (qz.totalSeen > 0) metaParts.push('Úspěšnost: ' + qz.accuracy + ' %');
       const inMyList = isLit && myWorkIds.has(qid);
+      const isWorkCard = isLit && qid <= 117;
 
       topicGrid.appendChild(h('article', { class: 'panel quiz-topic-card', id: 'quiz-topic-card-' + qid },
         h('div', { class: 'quiz-topic-head' },
@@ -8786,6 +9052,9 @@ function viewQuizLobby() {
           qz.total > 0
             ? h('a', { class: 'btn btn-primary btn-sm', id: 'quiz-topic-start-' + qid, href: '#/kviz/' + qid, text: 'Spustit kvíz' })
             : h('button', { class: 'btn btn-primary btn-sm', id: 'quiz-topic-start-' + qid, type: 'button', disabled: true, text: 'Spustit kvíz' }),
+          isWorkCard
+            ? h('a', { class: 'btn btn-sm', id: 'quiz-topic-rozbor-' + qid, href: '#/kviz/rozbor-' + qid, text: 'Rozbor I.–III. část' })
+            : null,
           h('a', { class: 'btn btn-quiet btn-sm', id: 'quiz-topic-manage-' + qid, href: '#/kviz/' + qid + '/sprava', text: 'Upravit otázky' })
         )
       ));
@@ -8830,6 +9099,7 @@ function viewQuizLobby() {
   main.appendChild(header);
   main.appendChild(summary);
   main.appendChild(lenPanel);
+  if (cjRozborPanel) main.appendChild(cjRozborPanel);
   main.appendChild(quickGrid);
   if (emptyWarn) main.appendChild(emptyWarn);
   if (quizFilterPanel) main.appendChild(quizFilterPanel);
@@ -8838,6 +9108,30 @@ function viewQuizLobby() {
 }
 
 function viewQuizPlay(mode) {
+  const isRozborMode = typeof mode === 'string' && mode.indexOf('rozbor-') === 0;
+  let rozborScope = null;
+  let rozborWorkId = null;
+  if (isRozborMode) {
+    const rawScope = mode.slice(7);
+    if (rawScope === 'seznam' || rawScope === 'all' || rawScope === 'custom') {
+      rozborScope = rawScope;
+    } else if (/^\d+$/.test(rawScope)) {
+      const wid = parseInt(rawScope, 10);
+      if (isFinite(wid) && wid >= 1 && wid <= 117) {
+        rozborScope = wid;
+        rozborWorkId = wid;
+      }
+    }
+  }
+  if (isRozborMode && rozborScope == null) {
+    setTitle('Rozbor nenalezen');
+    main.appendChild(h('section', { class: 'panel empty', id: 'quiz-notfound' },
+      h('h1', { text: 'Režim rozboru nebyl nalezen' }),
+      h('a', { class: 'btn btn-primary', id: 'quiz-notfound-back', href: '#/kviz', text: 'Zpět na kvíz' })
+    ));
+    return;
+  }
+
   const isTopic = typeof mode === 'number';
   const topicBase = isTopic ? baseQ(mode) : null;
   if (isTopic && (!isFinite(mode) || (!topicBase && effQuizItems(mode).length === 0))) {
@@ -8852,18 +9146,42 @@ function viewQuizPlay(mode) {
   subjStore().quiz.last.mode = String(mode);
   saveSoon();
 
+  const rozborWorkBase = rozborWorkId ? (baseQ(rozborWorkId, 'cj') || CJ_DILO_BY_ID[rozborWorkId]) : null;
   const topicCount = allQuizQids().length || BASE().length;
-  const modeTitle = mode === 'mix'
-    ? (topicCount ? 'Mix všech ' + topicCount + ' okruhů' : 'Mix všech okruhů')
-    : mode === 'chyby'
-      ? 'Jen moje chyby'
-      : mode === 'seznam'
-        ? 'Můj seznam (20 děl)'
-        : mode === 'teorie'
-          ? 'Literární teorie'
-          : (topicBase ? pad2(topicBase.id) + '. ' + topicBase.nazev : 'Okruh ' + pad2(mode));
+  const modeTitle = isRozborMode
+    ? (rozborScope === 'seznam'
+      ? 'Rozbor děl · Můj seznam (20 děl)'
+      : rozborScope === 'all'
+        ? 'Rozbor děl · Všech 117 děl'
+        : rozborScope === 'custom'
+          ? 'Rozbor děl · Nahrané rozbory'
+          : 'Rozbor díla · ' + (rozborWorkBase ? pad2(rozborWorkId) + '. ' + rozborWorkBase.nazev : 'Dílo ' + pad2(rozborWorkId)))
+    : mode === 'mix'
+      ? (topicCount ? 'Mix všech ' + topicCount + ' okruhů' : 'Mix všech okruhů')
+      : mode === 'chyby'
+        ? 'Jen moje chyby'
+        : mode === 'seznam'
+          ? 'Můj seznam (20 děl)'
+          : mode === 'teorie'
+            ? 'Literární teorie'
+            : (topicBase ? pad2(topicBase.id) + '. ' + topicBase.nazev : 'Okruh ' + pad2(mode));
 
   setTitle('Kvíz · ' + modeTitle);
+
+  function getCurDifficulty() {
+    const d = store.cj && store.cj.quizDifficulty;
+    return (d === 'normal' || d === 'hard') ? d : 'easy';
+  }
+
+  function buildRozborDeck(len) {
+    if (typeof window.cjBuildRozborQuizDeck !== 'function') return [];
+    const deck = window.cjBuildRozborQuizDeck({
+      difficulty: getCurDifficulty(),
+      scope: rozborScope,
+      len: len
+    });
+    return Array.isArray(deck) ? deck : [];
+  }
 
   function getPool() {
     if (mode === 'mix') return allEffQuizItems();
@@ -8873,45 +9191,121 @@ function viewQuizPlay(mode) {
     return effQuizItems(mode);
   }
 
-  const initialPool = getPool();
-  if (!initialPool.length) {
-    let emptyMsg = 'Pro tento výběr zatím nejsou k dispozici žádné kvízové otázky.';
-    let extraAction = null;
-    if (mode === 'chyby') {
-      emptyMsg = 'Zatím nemáš žádné chybné odpovědi k procvičení.';
-    } else if (mode === 'seznam') {
-      if (!curSubj().isLiterature) {
-        emptyMsg = 'Režim „Můj seznam (20 děl)“ je dostupný v předmětu Český jazyk a literatura.';
-      } else if (getCjMyWorkIdSet().size === 0) {
-        emptyMsg = 'Tvůj seznam četby je zatím prázdný. Vyber si nejprve díla v záložce Četba.';
-        extraAction = h('a', { class: 'btn', id: 'quiz-empty-cetba', href: '#/cetba', text: 'Vybrat 20 děl v Četbě' });
-      } else {
-        emptyMsg = 'Pro díla ve tvém seznamu zatím nejsou k dispozici žádné kvízové otázky.';
+  const qzInitLast = subjStore().quiz.last;
+  const initLen = qzInitLast && QUIZ_LENGTHS.includes(qzInitLast.len) ? qzInitLast.len : 10;
+  let initialDeck = null;
+  if (isRozborMode) {
+    initialDeck = buildRozborDeck(initLen);
+  } else {
+    const initialPool = getPool();
+    if (!initialPool.length) {
+      let emptyMsg = 'Pro tento výběr zatím nejsou k dispozici žádné kvízové otázky.';
+      let extraAction = null;
+      if (mode === 'chyby') {
+        emptyMsg = 'Zatím nemáš žádné chybné odpovědi k procvičení.';
+      } else if (mode === 'seznam') {
+        if (!curSubj().isLiterature) {
+          emptyMsg = 'Režim „Můj seznam (20 děl)“ je dostupný v předmětu Český jazyk a literatura.';
+        } else if (getCjMyWorkIdSet().size === 0) {
+          emptyMsg = 'Tvůj seznam četby je zatím prázdný. Vyber si nejprve díla v záložce Četba.';
+          extraAction = h('a', { class: 'btn', id: 'quiz-empty-cetba', href: '#/cetba', text: 'Vybrat 20 děl v Četbě' });
+        } else {
+          emptyMsg = 'Pro díla ve tvém seznamu zatím nejsou k dispozici žádné kvízové otázky.';
+        }
+      } else if (mode === 'teorie') {
+        emptyMsg = curSubj().isLiterature
+          ? 'Pro okruhy literární teorie zatím nejsou k dispozici žádné kvízové otázky.'
+          : 'Režim „Literární teorie“ je dostupný v předmětu Český jazyk a literatura.';
+      } else if (isTopic && topicBase) {
+        extraAction = h('a', { class: 'btn', id: 'quiz-empty-manage', href: '#/kviz/' + mode + '/sprava', text: 'Přidat vlastní otázky' });
       }
-    } else if (mode === 'teorie') {
-      emptyMsg = curSubj().isLiterature
-        ? 'Pro okruhy literární teorie zatím nejsou k dispozici žádné kvízové otázky.'
-        : 'Režim „Literární teorie“ je dostupný v předmětu Český jazyk a literatura.';
-    } else if (isTopic && topicBase) {
-      extraAction = h('a', { class: 'btn', id: 'quiz-empty-manage', href: '#/kviz/' + mode + '/sprava', text: 'Přidat vlastní otázky' });
+      main.appendChild(h('section', { class: 'panel empty', id: 'quiz-play-empty' },
+        h('h1', { text: modeTitle }),
+        h('p', { text: emptyMsg }),
+        h('div', { class: 'exam-actions quiz-empty-actions' },
+          h('a', { class: 'btn btn-primary', id: 'quiz-empty-back', href: '#/kviz', text: 'Zpět na kvíz' }),
+          extraAction
+        )
+      ));
+      return;
+    }
+  }
+
+  let session = null;
+
+  function renderPlayDiffBar() {
+    if (!isRozborMode) return null;
+    const diff = getCurDifficulty();
+    const opts = [
+      { key: 'easy', label: 'Easy' },
+      { key: 'normal', label: 'Normal' },
+      { key: 'hard', label: 'Hard' }
+    ];
+    return h('div', { class: 'quiz-play-diff-bar', id: 'quiz-play-diff-bar', role: 'group', 'aria-label': 'Obtížnost rozboru' },
+      h('span', { class: 'quiz-play-diff-lbl', text: 'Obtížnost:' }),
+      h('div', { class: 'quiz-play-diff-btns' },
+        opts.map((o) => h('button', {
+          class: 'chip' + (diff === o.key ? ' active' : ''),
+          id: 'quiz-play-diff-' + o.key,
+          type: 'button',
+          'aria-pressed': diff === o.key ? 'true' : 'false',
+          onclick: () => {
+            if (!store.cj) store.cj = emptyCjStore();
+            if (store.cj.quizDifficulty === o.key && session && session.phase === 'play' && session.idx === 0 && !session.answered) return;
+            store.cj.quizDifficulty = o.key;
+            saveNow();
+            try {
+              if (location.hash.indexOf('?diff=') !== -1 && window.history && typeof window.history.replaceState === 'function') {
+                const baseHash = '#/' + (location.hash || '').replace(/^#\/?/, '').split('?')[0];
+                window.history.replaceState(null, '', baseHash + '?diff=' + o.key);
+              }
+            } catch (e) { /* ignore */ }
+            startSession(null);
+          }
+        }, o.label))
+      )
+    );
+  }
+
+  function renderRozborEmptyState() {
+    clear(main);
+    let emptyMsg = 'Pro vybraný rozsah zatím nejsou k dispozici žádné otázky rozboru.';
+    let extraAction = null;
+    if (typeof window.cjBuildRozborQuizDeck !== 'function') {
+      emptyMsg = 'Engine rozborů děl (src/cetba.js) není načtený.';
+    } else if (rozborScope === 'seznam') {
+      emptyMsg = 'Tvůj seznam četby je zatím prázdný. Vyber si nejprve díla v záložce Četba nebo nahraj vlastní rozbor (.docx) v lobby kvízu.';
+      extraAction = h('a', { class: 'btn', id: 'quiz-empty-cetba', href: '#/cetba', text: 'Vybrat 20 děl v Četbě' });
+    } else if (rozborScope === 'custom') {
+      emptyMsg = 'Zatím nemáš nahraný žádný vlastní rozbor (.docx). Nahraj ho v lobby Kvízu nebo v Trenérovi.';
     }
     main.appendChild(h('section', { class: 'panel empty', id: 'quiz-play-empty' },
       h('h1', { text: modeTitle }),
+      renderPlayDiffBar(),
       h('p', { text: emptyMsg }),
       h('div', { class: 'exam-actions quiz-empty-actions' },
         h('a', { class: 'btn btn-primary', id: 'quiz-empty-back', href: '#/kviz', text: 'Zpět na kvíz' }),
         extraAction
       )
     ));
+  }
+
+  if (isRozborMode && (!initialDeck || !initialDeck.length)) {
+    renderRozborEmptyState();
     return;
   }
 
-  let session = null;
   function startSession(customDeck) {
     const qzLast = subjStore().quiz.last;
     const len = qzLast && QUIZ_LENGTHS.includes(qzLast.len) ? qzLast.len : 10;
-    const deck = customDeck && customDeck.length ? customDeck.slice() : selectQuizItems(getPool(), len);
+    const deck = customDeck && customDeck.length
+      ? customDeck.slice()
+      : (isRozborMode ? buildRozborDeck(len) : selectQuizItems(getPool(), len));
     if (!deck.length) {
+      if (isRozborMode) {
+        renderRozborEmptyState();
+        return;
+      }
       toast('Nejsou dostupné žádné otázky pro nový kvíz.', 'error');
       location.hash = '#/kviz';
       return;
@@ -8924,6 +9318,10 @@ function viewQuizPlay(mode) {
       revealed: false,
       chosen: null,
       isCorrect: null,
+      selectedChips: new Set(),
+      hardValues: {},
+      hardEval: null,
+      normalEval: null,
       phase: 'play'
     };
     paint();
@@ -8990,6 +9388,88 @@ function viewQuizPlay(mode) {
     paint();
   }
 
+  function submitRozborNormal() {
+    if (!session || session.phase !== 'play' || session.answered) return;
+    const item = session.deck[session.idx];
+    if (!item || item.typ !== 'rozbor-normal') return;
+    const chips = Array.isArray(item.chips) ? item.chips : [];
+    const chosenTexts = [];
+    const missedTexts = [];
+    const wrongTexts = [];
+    let correctCount = 0;
+    let selectedCorrectCount = 0;
+    chips.forEach((chip, i) => {
+      const sel = session.selectedChips.has(i);
+      if (sel) chosenTexts.push(chip.text);
+      if (chip && chip.correct) {
+        correctCount++;
+        if (sel) selectedCorrectCount++;
+        else missedTexts.push(chip.text);
+      } else if (sel && chip) {
+        wrongTexts.push(chip.text);
+      }
+    });
+    const allExact = correctCount > 0 && selectedCorrectCount === correctCount && wrongTexts.length === 0;
+    session.answered = true;
+    session.isCorrect = allExact;
+    session.normalEval = { missedTexts: missedTexts, wrongTexts: wrongTexts };
+    recordQuizAnswer(item.id, allExact);
+    session.results.push({
+      item: item,
+      isCorrect: allExact,
+      userAnswerText: chosenTexts.length ? chosenTexts.join(', ') : '(nic nevybráno)',
+      correctAnswerText: quizCorrectText(item)
+    });
+    paint();
+  }
+
+  function submitRozborHard() {
+    if (!session || session.phase !== 'play' || session.answered) return;
+    const item = session.deck[session.idx];
+    if (!item || item.typ !== 'rozbor-hard') return;
+    const fields = Array.isArray(item.fields) ? item.fields : [];
+    const userValues = {};
+    fields.forEach((f) => {
+      const fKey = String(f.key || '');
+      const el = document.getElementById('quiz-hard-in-' + fKey);
+      const val = el ? el.value : (session.hardValues[fKey] || '');
+      session.hardValues[fKey] = val;
+      userValues[fKey] = val;
+    });
+    let evalRes;
+    if (typeof window.cjEvaluateHardCard === 'function') {
+      evalRes = window.cjEvaluateHardCard(item, userValues);
+    } else {
+      const fieldResults = {};
+      let okCount = 0;
+      fields.forEach((f) => {
+        const val = String(userValues[f.key] || '').trim().toLowerCase();
+        const kws = Array.isArray(f.keywords) ? f.keywords : [];
+        const matched = kws.filter((kw) => val.includes(String(kw).toLowerCase()));
+        const missing = kws.filter((kw) => !val.includes(String(kw).toLowerCase()));
+        const st = kws.length > 0 && matched.length === kws.length ? 'ok' : matched.length > 0 ? 'partial' : 'wrong';
+        if (st === 'ok') okCount++;
+        fieldResults[f.key] = { status: st, matched: matched, missing: missing, canonical: f.canonical || '' };
+      });
+      const totalFields = fields.length || 1;
+      const scorePct = Math.round((okCount / totalFields) * 100);
+      evalRes = { isCorrect: scorePct >= 65, okCount: okCount, partialCount: 0, totalFields: fields.length, scorePct: scorePct, fieldResults: fieldResults };
+    }
+    const scorePct = evalRes && typeof evalRes.scorePct === 'number' ? evalRes.scorePct : 0;
+    const isCorrect = evalRes && typeof evalRes.isCorrect === 'boolean' ? evalRes.isCorrect : scorePct >= 65;
+    session.answered = true;
+    session.isCorrect = isCorrect;
+    session.hardEval = evalRes;
+    recordQuizAnswer(item.id, isCorrect);
+    session.results.push({
+      item: item,
+      isCorrect: isCorrect,
+      userAnswerText: fields.map((f) => (f.label || f.key) + ': ' + (String(userValues[f.key] || '').trim() || '—')).join(' · '),
+      correctAnswerText: quizCorrectText(item)
+    });
+    paint();
+  }
+
   function nextStep() {
     if (!session || session.phase !== 'play' || !session.answered) return;
     if (session.idx + 1 < session.deck.length) {
@@ -8998,6 +9478,10 @@ function viewQuizPlay(mode) {
       session.revealed = false;
       session.chosen = null;
       session.isCorrect = null;
+      session.selectedChips = new Set();
+      session.hardValues = {};
+      session.hardEval = null;
+      session.normalEval = null;
       paint();
     } else {
       session.phase = 'result';
@@ -9010,11 +9494,19 @@ function viewQuizPlay(mode) {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const target = ev.target;
     const tag = target && target.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (target && target.isContentEditable)) return;
     const item = session.deck[session.idx];
     if (!item) return;
 
     if (!session.answered) {
+      if (item.typ === 'rozbor-hard') return;
+      if (tag === 'BUTTON' && (ev.key === ' ' || ev.key === 'Enter')) {
+        if (item.typ === 'karta' && !session.revealed && target.id === 'quiz-reveal-btn') {
+          ev.preventDefault();
+          revealKarta();
+        }
+        return;
+      }
       if (item.typ === 'abcd' && ev.key >= '1' && ev.key <= '4') {
         ev.preventDefault();
         answerAbcd(Number(ev.key) - 1);
@@ -9032,7 +9524,8 @@ function viewQuizPlay(mode) {
         }
       }
     } else {
-      if (ev.key === 'ArrowRight' || (ev.key === 'Enter' && tag !== 'A' && (!target || target.id !== 'quiz-show-topic'))) {
+      if (ev.key === ' ') return;
+      if (ev.key === 'ArrowRight' || (ev.key === 'Enter' && tag !== 'A' && tag !== 'SUMMARY' && (!target || target.id !== 'quiz-show-topic'))) {
         if (tag === 'BUTTON' && target.id !== 'quiz-next-btn' && ev.key === 'Enter') return;
         ev.preventDefault();
         nextStep();
@@ -9057,8 +9550,9 @@ function viewQuizPlay(mode) {
     const total = session.deck.length;
     const curNum = session.idx + 1;
     const pct = Math.round(((session.answered ? curNum : curNum - 1) / total) * 100);
-    const qBase = baseQ(item.qid);
+    const qBase = baseQ(item.qid, isRozborMode ? 'cj' : undefined);
     const blockObj = qBase && item.blok != null && qBase.bloky[item.blok] ? qBase.bloky[item.blok] : null;
+    const partBadgeText = item.partLabel || item.rozborPart || '';
 
     const head = h('section', { class: 'quiz-play-head' },
       h('a', { class: 'back-link', id: 'quiz-back-lobby', href: '#/kviz', text: '← Zpět na kvíz' }),
@@ -9066,6 +9560,7 @@ function viewQuizPlay(mode) {
         h('h1', { text: modeTitle }),
         h('span', { class: 'quiz-counter', id: 'quiz-counter', text: curNum + ' / ' + total })
       ),
+      renderPlayDiffBar(),
       h('div', {
         class: 'quiz-progress', id: 'quiz-progress-bar',
         role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(total), 'aria-valuenow': String(session.answered ? curNum : curNum - 1)
@@ -9075,10 +9570,22 @@ function viewQuizPlay(mode) {
     );
 
     const tags = h('div', { class: 'quiz-card-tags' },
-      h('span', { class: 'tag tag-group', text: qBase ? pad2(qBase.id) + ' · ' + qBase.skupina : 'Okruh ' + pad2(item.qid) }),
+      h('span', { class: 'tag tag-group', text: qBase ? pad2(qBase.id) + ' · ' + (qBase.nazev && isRozborMode ? qBase.nazev : qBase.skupina) : 'Okruh ' + pad2(item.qid) }),
       h('span', { class: 'tag', text: quizTypeLabel(item.typ) }),
+      partBadgeText ? h('span', { class: 'tag tag-cj-part', id: 'quiz-part-badge', text: partBadgeText }) : null,
       blockObj ? h('span', { class: 'tag', text: blockObj.nadpis }) : null
     );
+
+    let excerptEl = null;
+    if (item.vynatek && String(item.vynatek).trim()) {
+      const paras = String(item.vynatek).trim().split(/\n\s*\n/).filter(Boolean);
+      excerptEl = h('details', { class: 'quiz-excerpt-box', id: 'quiz-excerpt-box', open: true },
+        h('summary', { class: 'quiz-excerpt-summary', text: 'Výňatek z díla' }),
+        h('div', { class: 'quiz-excerpt-text' },
+          paras.map((p) => h('p', { text: p.trim() }))
+        )
+      );
+    }
 
     const promptEl = h('div', { class: 'quiz-prompt', id: 'quiz-prompt' }, renderRich(item.otazka, { leadIn: false }));
 
@@ -9127,6 +9634,128 @@ function viewQuizPlay(mode) {
         ));
       });
       interaction.appendChild(pnWrap);
+    } else if (item.typ === 'rozbor-normal') {
+      const chips = Array.isArray(item.chips) ? item.chips : [];
+      const bankWrap = h('div', { class: 'quiz-chip-bank', id: 'quiz-chip-bank', role: 'group', 'aria-label': 'Banka pojmů pro rozbor' });
+      chips.forEach((chip, i) => {
+        const isSel = session.selectedChips.has(i);
+        let cls = 'quiz-chip-opt';
+        if (!session.answered) {
+          if (isSel) cls += ' is-selected';
+        } else {
+          if (chip.correct && isSel) cls += ' is-correct';
+          else if (chip.correct && !isSel) cls += ' is-missed';
+          else if (!chip.correct && isSel) cls += ' is-wrong';
+        }
+        const chipBtn = h('button', {
+          class: cls,
+          id: 'quiz-chip-' + i,
+          type: 'button',
+          disabled: session.answered,
+          'aria-pressed': isSel ? 'true' : 'false',
+          onclick: () => {
+            if (session.answered) return;
+            if (session.selectedChips.has(i)) {
+              session.selectedChips.delete(i);
+              chipBtn.classList.remove('is-selected');
+              chipBtn.setAttribute('aria-pressed', 'false');
+            } else {
+              session.selectedChips.add(i);
+              chipBtn.classList.add('is-selected');
+              chipBtn.setAttribute('aria-pressed', 'true');
+            }
+          }
+        }, chip.text);
+        bankWrap.appendChild(chipBtn);
+      });
+      interaction.appendChild(bankWrap);
+      if (!session.answered) {
+        interaction.appendChild(h('div', { class: 'quiz-normal-actions' },
+          h('button', {
+            class: 'btn btn-primary',
+            id: 'quiz-normal-submit',
+            type: 'button',
+            onclick: submitRozborNormal
+          }, 'Vyhodnotit výběr')
+        ));
+      }
+    } else if (item.typ === 'rozbor-hard') {
+      const fields = Array.isArray(item.fields) ? item.fields : [];
+      const formEl = h('form', {
+        class: 'quiz-hard-form',
+        id: 'quiz-hard-form',
+        onsubmit: (ev) => {
+          ev.preventDefault();
+          submitRozborHard();
+        }
+      });
+      fields.forEach((f) => {
+        const fKey = String(f.key || '');
+        const val = session.hardValues[fKey] || '';
+        const ta = h('textarea', {
+          class: 'input auto quiz-hard-input',
+          id: 'quiz-hard-in-' + fKey,
+          rows: '2',
+          value: val,
+          placeholder: f.placeholder || '',
+          disabled: session.answered,
+          oninput: (ev) => {
+            session.hardValues[fKey] = ev.target.value;
+            autosize(ev.target);
+          }
+        });
+        formEl.appendChild(h('div', { class: 'quiz-hard-field' },
+          h('label', { class: 'field-label', for: 'quiz-hard-in-' + fKey, text: f.label || fKey }),
+          ta
+        ));
+      });
+      if (!session.answered) {
+        formEl.appendChild(h('div', { class: 'quiz-hard-actions' },
+          h('button', {
+            class: 'btn btn-primary',
+            id: 'quiz-hard-submit',
+            type: 'submit'
+          }, 'Vyhodnotit odpovědi zpaměti')
+        ));
+      }
+      interaction.appendChild(formEl);
+
+      if (session.answered && session.hardEval) {
+        const evRes = session.hardEval;
+        const resBox = h('div', { class: 'quiz-hard-res', id: 'quiz-hard-res' });
+        resBox.appendChild(h('div', { class: 'quiz-hard-res-head' },
+          h('strong', { text: 'Vyhodnocení klíčových slov: ' + evRes.scorePct + ' %' }),
+          h('span', {
+            class: 'tag ' + (evRes.scorePct >= 65 ? 'tag-status-umim' : 'tag-edited'),
+            text: evRes.okCount + ' / ' + evRes.totalFields + ' bodů splněno'
+          })
+        ));
+        fields.forEach((f) => {
+          const fKey = String(f.key || '');
+          const fr = (evRes.fieldResults && evRes.fieldResults[fKey]) || { status: 'wrong', matched: [], missing: [], canonical: f.canonical || '' };
+          const st = (fr.status === 'ok' || fr.status === 'partial') ? fr.status : 'wrong';
+          const stLabel = st === 'ok' ? 'Splněno' : st === 'partial' ? 'Částečně' : 'Chybí pojmy';
+          resBox.appendChild(h('article', { class: 'quiz-hard-field-res is-' + st, id: 'quiz-hard-res-' + fKey },
+            h('div', { class: 'quiz-hard-field-res-head' },
+              h('strong', { text: f.label || fKey }),
+              h('span', { class: 'tag quiz-hard-st-tag is-' + st, text: stLabel })
+            ),
+            fr.matched && fr.matched.length ? h('p', { class: 'quiz-hard-kw-line is-matched' },
+              h('strong', { text: 'Zapsaná klíčová slova: ' }),
+              fr.matched.join(', ')
+            ) : null,
+            fr.missing && fr.missing.length ? h('p', { class: 'quiz-hard-kw-line is-missing' },
+              h('strong', { text: 'Chybějící klíčová slova: ' }),
+              fr.missing.join(', ')
+            ) : null,
+            h('p', { class: 'quiz-hard-canonical' },
+              h('strong', { text: 'Ověřený rozbor: ' }),
+              fr.canonical || f.canonical || ''
+            )
+          ));
+        });
+        interaction.appendChild(resBox);
+      }
     } else {
       if (!session.revealed) {
         interaction.appendChild(h('div', { class: 'quiz-karta-start' },
@@ -9172,15 +9801,26 @@ function viewQuizPlay(mode) {
     let feedbackEl = null;
     if (session.answered) {
       const ok = session.isCorrect;
+      const feedbackTitle = ok
+        ? (item.typ === 'rozbor-hard' && session.hardEval ? 'Výborně! (' + session.hardEval.scorePct + ' %)' : 'Správně!')
+        : (item.typ === 'karta'
+          ? 'Označeno k zopakování'
+          : item.typ === 'rozbor-hard' && session.hardEval
+            ? 'Doplň klíčové pojmy (' + session.hardEval.scorePct + ' %)'
+            : 'Špatná odpověď');
       feedbackEl = h('section', {
         class: 'quiz-feedback ' + (ok ? 'is-ok' : 'is-wrong'),
         id: 'quiz-feedback',
         role: 'status'
       },
-        h('div', { class: 'quiz-feedback-title', id: 'quiz-feedback-title', text: ok ? 'Správně!' : (item.typ === 'karta' ? 'Označeno k zopakování' : 'Špatná odpověď') }),
-        !ok && item.typ !== 'karta' ? h('p', { class: 'quiz-feedback-correct' },
+        h('div', { class: 'quiz-feedback-title', id: 'quiz-feedback-title', text: feedbackTitle }),
+        !ok && item.typ !== 'karta' && item.typ !== 'rozbor-hard' ? h('p', { class: 'quiz-feedback-correct' },
           h('strong', { text: 'Správná odpověď: ' }),
           renderRich(quizCorrectText(item), { leadIn: false })
+        ) : null,
+        item.typ === 'rozbor-normal' && session.normalEval && session.normalEval.wrongTexts.length ? h('p', { class: 'quiz-feedback-correct' },
+          h('strong', { text: 'Navíc vybrané nesprávné pojmy: ' }),
+          session.normalEval.wrongTexts.join(', ')
         ) : null,
         item.vysvetleni ? h('p', { class: 'quiz-feedback-exp', id: 'quiz-feedback-exp' }, renderRich(item.vysvetleni)) : null,
         h('div', { class: 'quiz-feedback-actions' },
@@ -9196,6 +9836,7 @@ function viewQuizPlay(mode) {
     main.appendChild(head);
     main.appendChild(h('article', { class: 'panel quiz-card', id: 'quiz-question-card' },
       tags,
+      excerptEl,
       promptEl,
       interaction,
       feedbackEl
@@ -9211,7 +9852,8 @@ function viewQuizPlay(mode) {
     main.appendChild(h('section', { class: 'quiz-play-head' },
       h('a', { class: 'back-link', id: 'quiz-result-top-back', href: '#/kviz', text: '← Zpět na kvíz' }),
       h('p', { class: 'eyebrow', text: modeTitle }),
-      h('h1', { text: 'Výsledek kvízu' })
+      h('h1', { text: 'Výsledek kvízu' }),
+      renderPlayDiffBar()
     ));
 
     main.appendChild(h('section', { class: 'panel quiz-result-summary', id: 'quiz-result-summary' },
@@ -9252,7 +9894,7 @@ function viewQuizPlay(mode) {
         h('h2', { class: 'quiz-missed-heading', text: 'Přehled chybných odpovědí (' + missed.length + ')' })
       );
       missed.forEach((m, i) => {
-        const qb = baseQ(m.item.qid);
+        const qb = baseQ(m.item.qid, isRozborMode ? 'cj' : undefined);
         list.appendChild(h('article', { class: 'panel quiz-missed-card', id: 'quiz-missed-' + i },
           h('div', { class: 'quiz-card-tags' },
             h('span', { class: 'tag tag-group', text: qb ? pad2(qb.id) + ' · ' + qb.skupina : 'Okruh ' + pad2(m.item.qid) }),
@@ -9282,7 +9924,7 @@ function viewQuizPlay(mode) {
     }
   }
 
-  startSession(null);
+  startSession(initialDeck);
 }
 
 function viewQuizManage(topicId) {
@@ -9721,22 +10363,27 @@ route();
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => {
     const r = parseRoute();
-    if (r.name === 'cetba' || r.name === 'trener' || activeSubjectKey() === 'cj') {
+    const isRozbor = r.name === 'kviz' && typeof r.arg === 'string' && r.arg.indexOf('rozbor-') === 0;
+    if (r.name === 'cetba' || r.name === 'trener' || isRozbor || activeSubjectKey() === 'cj') {
       route();
     }
   });
 } else {
   const initRoute = parseRoute();
+  const isInitRozbor = initRoute.name === 'kviz' && typeof initRoute.arg === 'string' && initRoute.arg.indexOf('rozbor-') === 0;
   if (
     (initRoute.name === 'cetba' && typeof window.viewCetba !== 'function') ||
     (initRoute.name === 'trener' && typeof window.viewTrener !== 'function') ||
-    (activeSubjectKey() === 'cj' && typeof window.cjValidateSeznam !== 'function')
+    (isInitRozbor && typeof window.cjBuildRozborQuizDeck !== 'function') ||
+    (activeSubjectKey() === 'cj' && (typeof window.cjValidateSeznam !== 'function' || typeof window.cjBuildRozborQuizDeck !== 'function'))
   ) {
     Promise.resolve().then(() => {
       const r = parseRoute();
+      const isRozbor = r.name === 'kviz' && typeof r.arg === 'string' && r.arg.indexOf('rozbor-') === 0;
       if (
         (r.name === 'cetba' && typeof window.viewCetba === 'function') ||
         (r.name === 'trener' && typeof window.viewTrener === 'function') ||
+        (isRozbor && typeof window.cjBuildRozborQuizDeck === 'function') ||
         (activeSubjectKey() === 'cj' && typeof window.cjValidateSeznam === 'function')
       ) {
         route();
