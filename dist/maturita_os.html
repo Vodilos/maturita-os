@@ -44,7 +44,6 @@
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --topbar-h: 58px;
   --sticky-offset: var(--topbar-h);
-  --read-font-size: 15.5px;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-serif: Georgia, 'Times New Roman', Charter, serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
@@ -775,50 +774,32 @@ textarea.input { resize: vertical; overflow-y: hidden; }
 .detail-mode-tools {
   display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
 }
-.mode-switch,
-.read-font-switch {
+.mode-switch {
   display: inline-flex; align-items: center; gap: 3px;
   padding: 3px; border-radius: 10px;
   background: var(--bg-muted); border: 1px solid var(--line);
   max-width: 100%;
 }
 .mode-switch button,
-.mode-switch-btn,
-.read-font-switch button,
-.read-font-btn {
+.mode-switch-btn {
   min-height: 36px; padding: 6px 13px;
   border: none; border-radius: 7px;
   background: transparent; color: var(--ink-2);
   font-size: 13.5px; font-weight: 640; cursor: pointer;
   transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease, box-shadow var(--dur-fast) ease;
 }
-.read-font-switch button,
-.read-font-btn {
-  min-width: 38px; padding: 6px 10px;
-  font-size: 13px; font-weight: 680;
-}
 .mode-switch button:hover:not(.active):not([aria-pressed="true"]),
-.mode-switch-btn:hover:not(.active):not([aria-pressed="true"]),
-.read-font-switch button:hover:not(.active):not([aria-pressed="true"]),
-.read-font-btn:hover:not(.active):not([aria-pressed="true"]) {
+.mode-switch-btn:hover:not(.active):not([aria-pressed="true"]) {
   color: var(--ink);
   background: color-mix(in srgb, var(--bg-elev) 65%, transparent);
 }
 .mode-switch button.active,
 .mode-switch button[aria-pressed="true"],
 .mode-switch-btn.active,
-.mode-switch-btn[aria-pressed="true"],
-.read-font-switch button.active,
-.read-font-switch button[aria-pressed="true"],
-.read-font-btn.active,
-.read-font-btn[aria-pressed="true"] {
+.mode-switch-btn[aria-pressed="true"] {
   background: var(--bg-elev); color: var(--accent);
   box-shadow: var(--shadow-sm); font-weight: 720;
 }
-
-[data-read-size="sm"] { --read-font-size: 14px; }
-[data-read-size="md"] { --read-font-size: 15.5px; }
-[data-read-size="lg"] { --read-font-size: 18px; }
 
 #detail-read-view, .detail-read-view {
   display: flex; flex-direction: column; gap: 14px;
@@ -837,7 +818,7 @@ textarea.input { resize: vertical; overflow-y: hidden; }
 }
 .read-points {
   margin: 2px 0 0; padding-left: 20px; max-width: 70ch;
-  font-size: var(--read-font-size); line-height: 1.66; color: var(--ink); overflow-wrap: break-word;
+  font-size: 15.5px; line-height: 1.66; color: var(--ink); overflow-wrap: break-word;
 }
 .read-points li + li { margin-top: 7px; }
 .read-notes-card, .read-followups-card {
@@ -846,13 +827,13 @@ textarea.input { resize: vertical; overflow-y: hidden; }
 }
 .read-notes-body {
   margin: 0; white-space: pre-wrap; max-width: 70ch;
-  font-size: var(--read-font-size); line-height: 1.62; color: var(--ink);
+  font-size: 15px; line-height: 1.62; color: var(--ink);
   padding: 12px 14px; border-radius: var(--radius-sm);
   background: var(--bg); border: 1px solid var(--line); overflow-wrap: break-word;
 }
 .read-followups-list {
   margin: 0; padding-left: 22px; max-width: 70ch;
-  font-size: var(--read-font-size); line-height: 1.6;
+  font-size: 15px; line-height: 1.6;
   display: flex; flex-direction: column; gap: 7px; overflow-wrap: break-word;
 }
 
@@ -886,7 +867,7 @@ textarea.input { resize: vertical; overflow-y: hidden; }
   border-radius: var(--radius-sm);
   border: 1.5px dashed var(--line-strong);
   background: var(--bg-muted); color: var(--ink);
-  font-size: var(--read-font-size); line-height: 1.58;
+  font-size: 15.2px; line-height: 1.58;
   overflow-wrap: break-word;
   cursor: pointer;
   transition: background-color var(--dur-fast) ease,
@@ -2604,7 +2585,7 @@ body.has-ide-fullscreen { overflow: hidden; }
 .cj-read-excerpt {
   margin: 6px 0 0;
   padding: 12px 15px;
-  font-size: var(--read-font-size);
+  font-size: 1rem;
   border-radius: var(--radius-sm);
   background: var(--bg);
   border: 1px solid var(--line);
@@ -3133,13 +3114,11 @@ body.has-ide-fullscreen { overflow: hidden; }
   }
   .heat-cell { min-height: 46px; }
   .detail-mode-bar, .detail-mode-tools { gap: 8px; }
-  .mode-switch, .read-font-switch, .quiz-style-switch {
+  .mode-switch, .quiz-style-switch {
     gap: 8px; flex-wrap: wrap;
   }
   .mode-switch button,
   .mode-switch-btn,
-  .read-font-switch button,
-  .read-font-btn,
   .quiz-style-switch button,
   .quiz-style-btn {
     min-height: 44px; min-width: 44px;
@@ -58578,8 +58557,7 @@ function emptyStore() {
     activeSubject: 'os',
     subjects: { os: emptySubjectStore(), as: emptySubjectStore(), prg: emptySubjectStore(), cj: emptySubjectStore() },
     sandbox: emptySandboxStore(),
-    cj: emptyCjStore(),
-    ui: { readFontSize: 'md' }
+    cj: emptyCjStore()
   };
 }
 function sanitizeQuizStat(st) {
@@ -58718,10 +58696,6 @@ function sanitizeStore(o) {
   }
   s.sandbox = sanitizeSandboxStore(o.sandbox);
   s.cj = sanitizeCjStore(o.cj);
-  const rawReadSize = o.ui && typeof o.ui === 'object' ? o.ui.readFontSize : null;
-  s.ui = {
-    readFontSize: (rawReadSize === 'sm' || rawReadSize === 'lg') ? rawReadSize : 'md'
-  };
   return s;
 }
 let store;
@@ -65265,15 +65239,10 @@ function viewDetail(id) {
     });
   }
 
-  /* Přepínač Čtecí / Zpaměti / Editační režim + velikost písma */
-  if (!store.ui || typeof store.ui !== 'object') store.ui = { readFontSize: 'md' };
-  const readSizeVal = (store.ui.readFontSize === 'sm' || store.ui.readFontSize === 'lg') ? store.ui.readFontSize : 'md';
-  store.ui.readFontSize = readSizeVal;
-
+  /* Přepínač Čtecí / Zpaměti / Editační režim */
   const readViewEl = h('div', {
     class: 'detail-read-view',
     id: 'detail-read-view',
-    'data-read-size': readSizeVal,
     hidden: false
   });
   const editWrapEl = h('div', { class: 'detail-edit-wrap', id: 'detail-edit-wrap', hidden: true });
@@ -65300,46 +65269,12 @@ function viewDetail(id) {
     onclick: () => setDetailMode('edit')
   }, 'Upravit osnovu');
 
-  const fontDefs = [
-    { key: 'sm', id: 'btn-font-sm', label: 'A-', title: 'Menší písmo pro čtení' },
-    { key: 'md', id: 'btn-font-md', label: 'A', title: 'Výchozí velikost písma' },
-    { key: 'lg', id: 'btn-font-lg', label: 'A+', title: 'Větší písmo pro čtení' }
-  ];
-  const fontSwitch = h('div', {
-    class: 'mode-switch read-font-switch',
-    id: 'read-font-switch',
-    role: 'group',
-    'aria-label': 'Velikost písma při čtení'
-  }, fontDefs.map((fd) => h('button', {
-    class: 'mode-switch-btn read-font-btn' + (store.ui.readFontSize === fd.key ? ' active' : ''),
-    id: fd.id,
-    type: 'button',
-    title: fd.title,
-    'aria-label': fd.title,
-    'aria-pressed': store.ui.readFontSize === fd.key ? 'true' : 'false',
-    onclick: () => {
-      if (!store.ui || typeof store.ui !== 'object') store.ui = { readFontSize: 'md' };
-      store.ui.readFontSize = fd.key;
-      readViewEl.dataset.readSize = fd.key;
-      saveSoon();
-      fontDefs.forEach((x) => {
-        const b = $('#' + x.id, fontSwitch);
-        if (b) {
-          const on = x.key === fd.key;
-          b.classList.toggle('active', on);
-          b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        }
-      });
-    }
-  }, fd.label)));
-
   const modeBar = h('div', { class: 'detail-mode-bar', id: 'detail-mode-bar' },
     h('div', { class: 'mode-switch', role: 'group', 'aria-label': 'Režim zobrazení osnovy' },
       modeReadBtn,
       modeRecallBtn,
       modeEditBtn
-    ),
-    h('div', { class: 'detail-mode-tools' }, fontSwitch)
+    )
   );
 
   function setDetailMode(nextMode) {
@@ -65361,7 +65296,6 @@ function viewDetail(id) {
 
     readViewEl.hidden = isEdit;
     editWrapEl.hidden = !isEdit;
-    fontSwitch.hidden = isEdit;
     if (cjRozborPanel) cjRozborPanel.hidden = isRecall;
 
     if (!isEdit) {

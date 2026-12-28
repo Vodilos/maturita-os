@@ -745,8 +745,7 @@ function emptyStore() {
     activeSubject: 'os',
     subjects: { os: emptySubjectStore(), as: emptySubjectStore(), prg: emptySubjectStore(), cj: emptySubjectStore() },
     sandbox: emptySandboxStore(),
-    cj: emptyCjStore(),
-    ui: { readFontSize: 'md' }
+    cj: emptyCjStore()
   };
 }
 function sanitizeQuizStat(st) {
@@ -885,10 +884,6 @@ function sanitizeStore(o) {
   }
   s.sandbox = sanitizeSandboxStore(o.sandbox);
   s.cj = sanitizeCjStore(o.cj);
-  const rawReadSize = o.ui && typeof o.ui === 'object' ? o.ui.readFontSize : null;
-  s.ui = {
-    readFontSize: (rawReadSize === 'sm' || rawReadSize === 'lg') ? rawReadSize : 'md'
-  };
   return s;
 }
 let store;
@@ -7432,15 +7427,10 @@ function viewDetail(id) {
     });
   }
 
-  /* Přepínač Čtecí / Zpaměti / Editační režim + velikost písma */
-  if (!store.ui || typeof store.ui !== 'object') store.ui = { readFontSize: 'md' };
-  const readSizeVal = (store.ui.readFontSize === 'sm' || store.ui.readFontSize === 'lg') ? store.ui.readFontSize : 'md';
-  store.ui.readFontSize = readSizeVal;
-
+  /* Přepínač Čtecí / Zpaměti / Editační režim */
   const readViewEl = h('div', {
     class: 'detail-read-view',
     id: 'detail-read-view',
-    'data-read-size': readSizeVal,
     hidden: false
   });
   const editWrapEl = h('div', { class: 'detail-edit-wrap', id: 'detail-edit-wrap', hidden: true });
@@ -7467,46 +7457,12 @@ function viewDetail(id) {
     onclick: () => setDetailMode('edit')
   }, 'Upravit osnovu');
 
-  const fontDefs = [
-    { key: 'sm', id: 'btn-font-sm', label: 'A-', title: 'Menší písmo pro čtení' },
-    { key: 'md', id: 'btn-font-md', label: 'A', title: 'Výchozí velikost písma' },
-    { key: 'lg', id: 'btn-font-lg', label: 'A+', title: 'Větší písmo pro čtení' }
-  ];
-  const fontSwitch = h('div', {
-    class: 'mode-switch read-font-switch',
-    id: 'read-font-switch',
-    role: 'group',
-    'aria-label': 'Velikost písma při čtení'
-  }, fontDefs.map((fd) => h('button', {
-    class: 'mode-switch-btn read-font-btn' + (store.ui.readFontSize === fd.key ? ' active' : ''),
-    id: fd.id,
-    type: 'button',
-    title: fd.title,
-    'aria-label': fd.title,
-    'aria-pressed': store.ui.readFontSize === fd.key ? 'true' : 'false',
-    onclick: () => {
-      if (!store.ui || typeof store.ui !== 'object') store.ui = { readFontSize: 'md' };
-      store.ui.readFontSize = fd.key;
-      readViewEl.dataset.readSize = fd.key;
-      saveSoon();
-      fontDefs.forEach((x) => {
-        const b = $('#' + x.id, fontSwitch);
-        if (b) {
-          const on = x.key === fd.key;
-          b.classList.toggle('active', on);
-          b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        }
-      });
-    }
-  }, fd.label)));
-
   const modeBar = h('div', { class: 'detail-mode-bar', id: 'detail-mode-bar' },
     h('div', { class: 'mode-switch', role: 'group', 'aria-label': 'Režim zobrazení osnovy' },
       modeReadBtn,
       modeRecallBtn,
       modeEditBtn
-    ),
-    h('div', { class: 'detail-mode-tools' }, fontSwitch)
+    )
   );
 
   function setDetailMode(nextMode) {
@@ -7528,7 +7484,6 @@ function viewDetail(id) {
 
     readViewEl.hidden = isEdit;
     editWrapEl.hidden = !isEdit;
-    fontSwitch.hidden = isEdit;
     if (cjRozborPanel) cjRozborPanel.hidden = isRecall;
 
     if (!isEdit) {
