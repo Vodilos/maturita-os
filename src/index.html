@@ -6,7 +6,7 @@
 <title>Maturita (OS, AS, PRG a ČJ) – příprava a zkouška nanečisto</title>
 <meta name="description" content="Offline příprava na maturitní zkoušku (Operační systémy, Aplikační software, Programování a Český jazyk a literatura): okruhy OS, AS, praktické úlohy PRG s editorem kódu, 117 literárních děl a 10 okruhů teorie ČJ, zkouška nanečisto, kvíz a sledování pokroku.">
 <meta name="color-scheme" content="light dark">
-<script>try{var t=localStorage.getItem('mos.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var d=document.documentElement,t=localStorage.getItem('mos.theme'),r=localStorage.getItem('mos.v1')||localStorage.getItem('mos.data.v1'),s=r?JSON.parse(r):null;if(t!=='light'&&t!=='dark'&&s&&(s.theme==='light'||s.theme==='dark'))t=s.theme;if(t==='light'||t==='dark')d.dataset.theme=t;var sb=s&&s.activeSubject;d.dataset.subject=(sb==='os'||sb==='as'||sb==='prg'||sb==='cj')?sb:'os'}catch(e){try{document.documentElement.dataset.subject='os'}catch(e2){}}</script>
 <style>
 <!--CSS-->
 </style>
@@ -26,21 +26,58 @@
       <button class="subject-btn" id="subj-btn-cj" type="button" data-subj="cj" aria-pressed="false" title="Český jazyk a literatura">ČJ</button>
     </div>
     <nav class="nav" id="main-nav" aria-label="Hlavní navigace">
-      <a class="nav-link" id="nav-prehled" href="#/" data-route="prehled">Přehled</a>
-      <a class="nav-link" id="nav-zkouska" href="#/zkouska" data-route="zkouska">Zkouška</a>
-      <a class="nav-link" id="nav-kviz" href="#/kviz" data-route="kviz">Kvíz</a>
-      <a class="nav-link" id="nav-editor" href="#/editor" data-route="editor">Editor</a>
-      <a class="nav-link" id="nav-cetba" href="#/cetba" data-route="cetba" hidden>Četba</a>
-      <a class="nav-link" id="nav-pokrok" href="#/pokrok" data-route="pokrok">Pokrok</a>
-      <a class="nav-link" id="nav-nahravky" href="#/nahravky" data-route="nahravky">Nahrávky</a>
+      <a class="nav-link" id="nav-prehled" href="#/" data-route="prehled"><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span class="nav-lbl">Přehled</span></a>
+      <a class="nav-link" id="nav-kviz" href="#/kviz" data-route="kviz"><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 10-12h-7z"/></svg><span class="nav-lbl">Kvíz</span></a>
+      <a class="nav-link" id="nav-zkouska" href="#/zkouska" data-route="zkouska"><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9.5 3h5"/><path d="M12 3v2"/></svg><span class="nav-lbl">Zkouška</span></a>
+      <a class="nav-link" id="nav-prikazy" href="#/prikazy" data-route="prikazy"><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7.5 9.5 3 2.5-3 2.5"/><path d="M12.5 14.5h4"/></svg><span class="nav-lbl">Příkazy</span></a>
+      <a class="nav-link" id="nav-pruvodce" href="#/pruvodce" data-route="pruvodce" hidden><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.2 8.8-2 5.2-4.4 1.2 2-5.2z"/></svg><span class="nav-lbl">Průvodce</span></a>
+      <a class="nav-link" id="nav-editor" href="#/editor" data-route="editor" hidden><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m14 5-4 14"/></svg><span class="nav-lbl">Editor</span></a>
+      <a class="nav-link" id="nav-cetba" href="#/cetba" data-route="cetba" hidden><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.5 5 8 4 4 4a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1c4 0 6.5 1 8 2.5 1.5-1.5 4-2.5 8-2.5a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1c-4 0-6.5 1-8 2.5Z"/><path d="M12 6.5v15"/></svg><span class="nav-lbl">Četba</span></a>
+      <a class="nav-link" id="nav-pokrok" href="#/pokrok" data-route="pokrok"><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="16" y="4" width="4" height="16" rx="1"/></svg><span class="nav-lbl">Pokrok</span></a>
+      <a class="nav-link" id="nav-nahravky" href="#/nahravky" data-route="nahravky"><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M8.5 21h7"/></svg><span class="nav-lbl">Nahrávky</span></a>
     </nav>
     <button class="icon-btn theme-toggle" id="theme-toggle" type="button" aria-label="Přepnout motiv">
+      <svg class="theme-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="theme-ico-moon" d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/><g class="theme-ico-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m4.93 19.07 1.41-1.41"/><path d="m17.66 6.34 1.41-1.41"/></g></svg>
       <span class="theme-toggle-label" id="theme-toggle-label">Tmavý</span>
     </button>
   </div>
 </header>
 <div class="speed-banner" id="speed-banner" role="status" hidden></div>
 <main class="main" id="app" tabindex="-1"></main>
+<nav class="bottom-nav" id="bottom-nav" aria-label="Mobilní navigace">
+  <a class="bottom-nav-link" id="bnav-prehled" href="#/" data-route="prehled">
+    <span class="bnav-pill"><svg class="bnav-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="ico-fill" x="3" y="3" width="8" height="8" rx="2"/><rect class="ico-fill" x="13" y="3" width="8" height="8" rx="2"/><rect class="ico-fill" x="3" y="13" width="8" height="8" rx="2"/><rect class="ico-fill" x="13" y="13" width="8" height="8" rx="2"/></svg></span>
+    <span class="bnav-lbl">Přehled</span>
+  </a>
+  <a class="bottom-nav-link" id="bnav-kviz" href="#/kviz" data-route="kviz">
+    <span class="bnav-pill"><svg class="bnav-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ico-fill" d="M13 2 4 14h7l-1 8 10-12h-7z"/></svg><span class="bnav-badge" id="bnav-badge-kviz" hidden></span></span>
+    <span class="bnav-lbl">Kvíz</span>
+  </a>
+  <a class="bottom-nav-link is-center" id="bnav-zkouska" href="#/zkouska" data-route="zkouska">
+    <span class="bnav-pill"><svg class="bnav-ico" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="ico-fill" cx="12" cy="13" r="8"/><path class="ico-cut" d="M12 9v4l2.5 2"/><path class="ico-stroke" d="M9.5 3h5"/><path class="ico-stroke" d="M12 3v2"/></svg><span class="bnav-live-dot" id="bnav-badge-zkouska" hidden></span></span>
+    <span class="bnav-lbl">Zkouška</span>
+  </a>
+  <a class="bottom-nav-link" id="bnav-prikazy" href="#/prikazy" data-route="prikazy">
+    <span class="bnav-pill"><svg class="bnav-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="ico-fill" x="3" y="4" width="18" height="16" rx="2.5"/><path class="ico-cut" d="m7.5 9.5 3 2.5-3 2.5"/><path class="ico-cut" d="M12.5 14.5h4"/></svg></span>
+    <span class="bnav-lbl">Příkazy</span>
+  </a>
+  <a class="bottom-nav-link" id="bnav-pruvodce" href="#/pruvodce" data-route="pruvodce" hidden>
+    <span class="bnav-pill"><svg class="bnav-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="ico-fill" cx="12" cy="12" r="9"/><path class="ico-cut" d="m15.2 8.8-2 5.2-4.4 1.2 2-5.2z"/></svg></span>
+    <span class="bnav-lbl">Průvodce</span>
+  </a>
+  <a class="bottom-nav-link" id="bnav-editor" href="#/editor" data-route="editor" hidden>
+    <span class="bnav-pill"><svg class="bnav-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ico-stroke" d="m8 8-4 4 4 4"/><path class="ico-stroke" d="m16 8 4 4-4 4"/><path class="ico-stroke" d="m14 5-4 14"/></svg></span>
+    <span class="bnav-lbl">Editor</span>
+  </a>
+  <a class="bottom-nav-link" id="bnav-cetba" href="#/cetba" data-route="cetba" hidden>
+    <span class="bnav-pill"><svg class="bnav-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ico-fill" d="M12 6.5C10.5 5 8 4 4 4a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1c4 0 6.5 1 8 2.5 1.5-1.5 4-2.5 8-2.5a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1c-4 0-6.5 1-8 2.5Z"/><path class="ico-cut" d="M12 6.5v15"/></svg><span class="bnav-badge" id="bnav-badge-cetba" hidden></span></span>
+    <span class="bnav-lbl">Četba</span>
+  </a>
+  <a class="bottom-nav-link" id="bnav-pokrok" href="#/pokrok" data-route="pokrok">
+    <span class="bnav-pill"><svg class="bnav-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="ico-fill" x="4" y="12" width="4" height="8" rx="1"/><rect class="ico-fill" x="10" y="7" width="4" height="13" rx="1"/><rect class="ico-fill" x="16" y="4" width="4" height="16" rx="1"/></svg></span>
+    <span class="bnav-lbl">Pokrok</span>
+  </a>
+</nav>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <!--JS-->
 </body>

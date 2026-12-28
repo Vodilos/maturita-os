@@ -6,36 +6,42 @@
 <title>Maturita (OS, AS, PRG a ČJ) – příprava a zkouška nanečisto</title>
 <meta name="description" content="Offline příprava na maturitní zkoušku (Operační systémy, Aplikační software, Programování a Český jazyk a literatura): okruhy OS, AS, praktické úlohy PRG s editorem kódu, 117 literárních děl a 10 okruhů teorie ČJ, zkouška nanečisto, kvíz a sledování pokroku.">
 <meta name="color-scheme" content="light dark">
-<script>try{var t=localStorage.getItem('mos.theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script>try{var d=document.documentElement,t=localStorage.getItem('mos.theme'),r=localStorage.getItem('mos.v1')||localStorage.getItem('mos.data.v1'),s=r?JSON.parse(r):null;if(t!=='light'&&t!=='dark'&&s&&(s.theme==='light'||s.theme==='dark'))t=s.theme;if(t==='light'||t==='dark')d.dataset.theme=t;var sb=s&&s.activeSubject;d.dataset.subject=(sb==='os'||sb==='as'||sb==='prg'||sb==='cj')?sb:'os'}catch(e){try{document.documentElement.dataset.subject='os'}catch(e2){}}</script>
 <style>
-/* Maturita OS – designový systém (HSL tokeny, světlý i tmavý motiv, responsivní od 360px) */
+/* Maturita – designový systém (offline editorial HSL tokeny, světlý i tmavý motiv, předmětové akcenty os/as/prg/cj, responzivní od 360px) */
 :root {
-  --bg: hsl(40 24% 96%);
-  --bg-elev: hsl(40 30% 98.5%);
-  --bg-muted: hsl(38 16% 92%);
-  --ink: hsl(220 24% 14%);
-  --ink-2: hsl(220 14% 37%);
-  --ink-3: hsl(220 10% 53%);
-  --line: hsl(220 15% 86%);
-  --line-strong: hsl(220 15% 74%);
-  --accent: hsl(206 78% 39%);
-  --accent-hover: hsl(206 80% 33%);
+  --bg: hsl(38 28% 96%);
+  --bg-elev: hsl(40 38% 98.5%);
+  --bg-muted: hsl(36 20% 91.5%);
+  --ink: hsl(220 24% 13%);
+  --ink-2: hsl(220 14% 34%);
+  --ink-3: hsl(220 11% 43%);
+  --line: hsl(34 14% 85%);
+  --line-strong: hsl(34 12% 72%);
+
+  /* Výchozí předmětový akcent: OS (ocelově modrá) */
+  --accent: hsl(206 78% 36%);
+  --accent-hover: hsl(206 82% 30%);
   --accent-ink: hsl(0 0% 100%);
-  --accent-soft: hsl(206 68% 93%);
-  --ok: hsl(154 58% 33%);
+  --accent-soft: hsl(206 62% 92%);
+  --focus: 0 0 0 3px hsla(206 78% 36% / 0.34);
+
+  --ok: hsl(154 62% 28%);
   --ok-soft: hsl(154 44% 92%);
-  --warn: hsl(34 84% 40%);
+  --warn: hsl(32 86% 30%);
   --warn-soft: hsl(36 82% 92%);
-  --danger: hsl(6 72% 45%);
+  --danger: hsl(6 72% 43%);
   --danger-soft: hsl(6 72% 93%);
-  --highlight: hsla(0 0% 100% / 0.7);
+
+  --highlight: hsla(0 0% 100% / 0.72);
   --shadow-sm: 0 1px 2px hsla(220 24% 14% / 0.05), 0 1px 3px hsla(220 24% 14% / 0.04);
-  --shadow-md: 0 6px 18px -4px hsla(220 24% 14% / 0.08), 0 2px 6px hsla(220 24% 14% / 0.04);
+  --shadow-md: 0 8px 22px -6px hsla(220 24% 14% / 0.1), 0 2px 6px hsla(220 24% 14% / 0.04);
   --radius: 12px;
   --radius-sm: 8px;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-serif: Georgia, 'Times New Roman', Charter, serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
-  --focus: 0 0 0 3px hsla(206 78% 39% / 0.35);
+
   --code-bg: hsla(215 28% 36% / 0.085);
   --code-border: hsla(215 28% 36% / 0.16);
   --code-ink: hsl(214 48% 22%);
@@ -51,38 +57,71 @@
   --ide-sel: hsla(206 78% 50% / 0.24);
   --ide-line-active: hsla(206 68% 50% / 0.12);
   --ide-line-err: hsla(6 72% 48% / 0.16);
-  --term-bg: hsl(38 16% 92%);
-  --term-in-bg: hsla(206 78% 39% / 0.12);
-  --term-in-ink: hsl(206 82% 31%);
+  --term-bg: hsl(36 20% 91.5%);
+  --term-in-bg: hsla(206 78% 36% / 0.12);
+  --term-in-ink: hsl(206 82% 30%);
   --term-wait-ink: hsl(32 86% 26%);
   --term-ok-ink: hsl(154 62% 24%);
   --term-err-ink: hsl(6 75% 34%);
 }
 
+html[data-subject="os"] {
+  --accent: hsl(206 78% 36%);
+  --accent-hover: hsl(206 82% 30%);
+  --accent-ink: hsl(0 0% 100%);
+  --accent-soft: hsl(206 62% 92%);
+  --focus: 0 0 0 3px hsla(206 78% 36% / 0.34);
+}
+html[data-subject="as"] {
+  --accent: hsl(158 76% 27%);
+  --accent-hover: hsl(158 80% 22%);
+  --accent-ink: hsl(0 0% 100%);
+  --accent-soft: hsl(156 46% 91%);
+  --focus: 0 0 0 3px hsla(158 76% 27% / 0.34);
+}
+html[data-subject="prg"] {
+  --accent: hsl(24 84% 36%);
+  --accent-hover: hsl(24 86% 30%);
+  --accent-ink: hsl(0 0% 100%);
+  --accent-soft: hsl(26 72% 92%);
+  --focus: 0 0 0 3px hsla(24 84% 36% / 0.34);
+}
+html[data-subject="cj"] {
+  --accent: hsl(348 68% 37%);
+  --accent-hover: hsl(348 72% 31%);
+  --accent-ink: hsl(0 0% 100%);
+  --accent-soft: hsl(348 58% 93%);
+  --focus: 0 0 0 3px hsla(348 68% 37% / 0.34);
+}
+
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: hsl(216 20% 10%);
-    --bg-elev: hsl(216 18% 13.5%);
-    --bg-muted: hsl(216 17% 17.5%);
-    --ink: hsl(40 16% 93%);
-    --ink-2: hsl(216 12% 73%);
-    --ink-3: hsl(216 10% 55%);
-    --line: hsl(216 14% 22%);
-    --line-strong: hsl(216 14% 31%);
-    --accent: hsl(198 74% 52%);
-    --accent-hover: hsl(198 78% 60%);
-    --accent-ink: hsl(216 26% 9%);
-    --accent-soft: hsl(198 40% 19%);
-    --ok: hsl(154 52% 48%);
+    --bg: hsl(215 22% 10%);
+    --bg-elev: hsl(215 20% 13.5%);
+    --bg-muted: hsl(215 18% 17.5%);
+    --ink: hsl(40 18% 93%);
+    --ink-2: hsl(215 13% 75%);
+    --ink-3: hsl(215 11% 60%);
+    --line: hsl(215 15% 22%);
+    --line-strong: hsl(215 14% 32%);
+
+    --accent: hsl(200 76% 58%);
+    --accent-hover: hsl(200 82% 65%);
+    --accent-ink: hsl(215 30% 9%);
+    --accent-soft: hsl(202 42% 20%);
+    --focus: 0 0 0 3px hsla(200 76% 58% / 0.38);
+
+    --ok: hsl(154 54% 52%);
     --ok-soft: hsl(154 30% 18%);
-    --warn: hsl(36 82% 56%);
+    --warn: hsl(36 84% 58%);
     --warn-soft: hsl(36 42% 19%);
-    --danger: hsl(6 74% 58%);
-    --danger-soft: hsl(6 40% 20%);
+    --danger: hsl(6 82% 68%);
+    --danger-soft: hsl(6 38% 18%);
+
     --highlight: hsla(0 0% 100% / 0.045);
-    --shadow-sm: 0 1px 2px hsla(0 0% 0% / 0.32);
-    --shadow-md: 0 10px 26px -6px hsla(0 0% 0% / 0.45);
-    --focus: 0 0 0 3px hsla(198 74% 52% / 0.4);
+    --shadow-sm: 0 1px 2px hsla(0 0% 0% / 0.34);
+    --shadow-md: 0 12px 28px -8px hsla(0 0% 0% / 0.48);
+
     --code-bg: hsla(198 46% 68% / 0.13);
     --code-border: hsla(198 46% 68% / 0.24);
     --code-ink: hsl(196 80% 82%);
@@ -98,38 +137,70 @@
     --ide-sel: hsla(198 78% 55% / 0.30);
     --ide-line-active: hsla(198 74% 52% / 0.16);
     --ide-line-err: hsla(6 74% 58% / 0.22);
-    --term-bg: hsl(216 22% 11%);
+    --term-bg: hsl(215 24% 11%);
     --term-in-bg: hsla(198 74% 52% / 0.16);
     --term-in-ink: hsl(198 85% 68%);
     --term-wait-ink: hsl(38 90% 66%);
-    --term-ok-ink: hsl(154 60% 62%);
-    --term-err-ink: hsl(6 85% 74%);
+    --term-ok-ink: hsl(154 60% 64%);
+    --term-err-ink: hsl(6 85% 76%);
+  }
+  :root:not([data-theme="light"])[data-subject="os"] {
+    --accent: hsl(200 76% 58%);
+    --accent-hover: hsl(200 82% 65%);
+    --accent-ink: hsl(215 30% 9%);
+    --accent-soft: hsl(202 42% 20%);
+    --focus: 0 0 0 3px hsla(200 76% 58% / 0.38);
+  }
+  :root:not([data-theme="light"])[data-subject="as"] {
+    --accent: hsl(156 58% 52%);
+    --accent-hover: hsl(156 64% 59%);
+    --accent-ink: hsl(160 32% 8%);
+    --accent-soft: hsl(156 34% 18%);
+    --focus: 0 0 0 3px hsla(156 58% 52% / 0.38);
+  }
+  :root:not([data-theme="light"])[data-subject="prg"] {
+    --accent: hsl(28 84% 58%);
+    --accent-hover: hsl(28 88% 65%);
+    --accent-ink: hsl(24 35% 9%);
+    --accent-soft: hsl(26 44% 19%);
+    --focus: 0 0 0 3px hsla(28 84% 58% / 0.38);
+  }
+  :root:not([data-theme="light"])[data-subject="cj"] {
+    --accent: hsl(352 78% 68%);
+    --accent-hover: hsl(352 84% 74%);
+    --accent-ink: hsl(352 35% 9%);
+    --accent-soft: hsl(352 38% 18.5%);
+    --focus: 0 0 0 3px hsla(352 78% 68% / 0.38);
   }
 }
 
 :root[data-theme="dark"] {
-  --bg: hsl(216 20% 10%);
-  --bg-elev: hsl(216 18% 13.5%);
-  --bg-muted: hsl(216 17% 17.5%);
-  --ink: hsl(40 16% 93%);
-  --ink-2: hsl(216 12% 73%);
-  --ink-3: hsl(216 10% 55%);
-  --line: hsl(216 14% 22%);
-  --line-strong: hsl(216 14% 31%);
-  --accent: hsl(198 74% 52%);
-  --accent-hover: hsl(198 78% 60%);
-  --accent-ink: hsl(216 26% 9%);
-  --accent-soft: hsl(198 40% 19%);
-  --ok: hsl(154 52% 48%);
+  --bg: hsl(215 22% 10%);
+  --bg-elev: hsl(215 20% 13.5%);
+  --bg-muted: hsl(215 18% 17.5%);
+  --ink: hsl(40 18% 93%);
+  --ink-2: hsl(215 13% 75%);
+  --ink-3: hsl(215 11% 60%);
+  --line: hsl(215 15% 22%);
+  --line-strong: hsl(215 14% 32%);
+
+  --accent: hsl(200 76% 58%);
+  --accent-hover: hsl(200 82% 65%);
+  --accent-ink: hsl(215 30% 9%);
+  --accent-soft: hsl(202 42% 20%);
+  --focus: 0 0 0 3px hsla(200 76% 58% / 0.38);
+
+  --ok: hsl(154 54% 52%);
   --ok-soft: hsl(154 30% 18%);
-  --warn: hsl(36 82% 56%);
+  --warn: hsl(36 84% 58%);
   --warn-soft: hsl(36 42% 19%);
-  --danger: hsl(6 74% 58%);
-  --danger-soft: hsl(6 40% 20%);
+  --danger: hsl(6 82% 68%);
+  --danger-soft: hsl(6 38% 18%);
+
   --highlight: hsla(0 0% 100% / 0.045);
-  --shadow-sm: 0 1px 2px hsla(0 0% 0% / 0.32);
-  --shadow-md: 0 10px 26px -6px hsla(0 0% 0% / 0.45);
-  --focus: 0 0 0 3px hsla(198 74% 52% / 0.4);
+  --shadow-sm: 0 1px 2px hsla(0 0% 0% / 0.34);
+  --shadow-md: 0 12px 28px -8px hsla(0 0% 0% / 0.48);
+
   --code-bg: hsla(198 46% 68% / 0.13);
   --code-border: hsla(198 46% 68% / 0.24);
   --code-ink: hsl(196 80% 82%);
@@ -145,16 +216,44 @@
   --ide-sel: hsla(198 78% 55% / 0.30);
   --ide-line-active: hsla(198 74% 52% / 0.16);
   --ide-line-err: hsla(6 74% 58% / 0.22);
-  --term-bg: hsl(216 22% 11%);
+  --term-bg: hsl(215 24% 11%);
   --term-in-bg: hsla(198 74% 52% / 0.16);
   --term-in-ink: hsl(198 85% 68%);
   --term-wait-ink: hsl(38 90% 66%);
-  --term-ok-ink: hsl(154 60% 62%);
-  --term-err-ink: hsl(6 85% 74%);
+  --term-ok-ink: hsl(154 60% 64%);
+  --term-err-ink: hsl(6 85% 76%);
+}
+:root[data-theme="dark"][data-subject="os"] {
+  --accent: hsl(200 76% 58%);
+  --accent-hover: hsl(200 82% 65%);
+  --accent-ink: hsl(215 30% 9%);
+  --accent-soft: hsl(202 42% 20%);
+  --focus: 0 0 0 3px hsla(200 76% 58% / 0.38);
+}
+:root[data-theme="dark"][data-subject="as"] {
+  --accent: hsl(156 58% 52%);
+  --accent-hover: hsl(156 64% 59%);
+  --accent-ink: hsl(160 32% 8%);
+  --accent-soft: hsl(156 34% 18%);
+  --focus: 0 0 0 3px hsla(156 58% 52% / 0.38);
+}
+:root[data-theme="dark"][data-subject="prg"] {
+  --accent: hsl(28 84% 58%);
+  --accent-hover: hsl(28 88% 65%);
+  --accent-ink: hsl(24 35% 9%);
+  --accent-soft: hsl(26 44% 19%);
+  --focus: 0 0 0 3px hsla(28 84% 58% / 0.38);
+}
+:root[data-theme="dark"][data-subject="cj"] {
+  --accent: hsl(352 78% 68%);
+  --accent-hover: hsl(352 84% 74%);
+  --accent-ink: hsl(352 35% 9%);
+  --accent-soft: hsl(352 38% 18.5%);
+  --focus: 0 0 0 3px hsla(352 78% 68% / 0.38);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; overflow-x: clip; max-width: 100%; }
 body {
   margin: 0;
   font-family: var(--font);
@@ -163,9 +262,11 @@ body {
   color: var(--ink);
   background-color: var(--bg);
   background-image:
-    radial-gradient(900px 420px at 12% -6%, hsla(206 60% 55% / 0.07), transparent 65%),
-    radial-gradient(760px 380px at 92% 4%, hsla(154 45% 45% / 0.05), transparent 60%);
+    radial-gradient(920px 440px at 10% -8%, color-mix(in srgb, var(--accent) 6.5%, transparent), transparent 65%),
+    radial-gradient(760px 380px at 94% 2%, color-mix(in srgb, var(--accent) 4%, transparent), transparent 60%);
   min-height: 100vh;
+  overflow-x: clip;
+  max-width: 100%;
 }
 [hidden] { display: none !important; }
 .sr-only {
@@ -175,6 +276,7 @@ body {
 
 a { color: inherit; }
 button, input, select, textarea { font: inherit; color: inherit; }
+img, svg, pre, table { max-width: 100%; }
 :focus-visible { outline: none; box-shadow: var(--focus); }
 
 .skip-link {
@@ -187,28 +289,30 @@ button, input, select, textarea { font: inherit; color: inherit; }
 /* ---------- Horní lišta ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 100;
-  background: color-mix(in srgb, var(--bg-elev) 90%, transparent);
-  backdrop-filter: blur(10px);
+  background: color-mix(in srgb, var(--bg-elev) 91%, transparent);
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--line);
 }
 .topbar-inner {
-  max-width: 1080px; margin: 0 auto;
-  padding: 10px 16px;
-  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  max-width: 1100px; margin: 0 auto;
+  padding: 8px 16px;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
 }
 .brand {
-  display: inline-flex; align-items: center; gap: 10px;
+  display: inline-flex; align-items: center; gap: 9px;
   text-decoration: none; min-width: 0;
   min-height: 44px; padding: 2px 4px; border-radius: var(--radius-sm);
 }
 .brand-mark {
   width: 34px; height: 34px; border-radius: 9px; flex: 0 0 auto;
   display: grid; place-items: center;
-  background: var(--ink); color: var(--bg-elev);
+  background: var(--accent); color: var(--accent-ink);
   font-weight: 800; font-size: 13px; letter-spacing: 0.04em;
+  transition: background-color 180ms ease, color 180ms ease, transform 150ms ease;
 }
-.brand-text { display: flex; flex-direction: column; line-height: 1.15; font-weight: 700; font-size: 15px; min-width: 0; }
-.brand-text small { font-weight: 500; font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand:hover .brand-mark { transform: translateY(-1px); }
+.brand-text { display: flex; flex-direction: column; line-height: 1.15; font-weight: 740; font-size: 15px; min-width: 0; letter-spacing: -0.01em; }
+.brand-text small { font-weight: 520; font-size: 11px; color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .subject-switch {
   display: inline-flex; align-items: center; gap: 2px;
@@ -217,41 +321,55 @@ button, input, select, textarea { font: inherit; color: inherit; }
   margin-right: auto; flex: 0 0 auto;
 }
 .subject-btn {
-  min-height: 36px; min-width: 40px; padding: 0 11px;
+  min-height: 36px; min-width: 38px; padding: 0 10px;
   border: none; border-radius: 7px;
   background: transparent; color: var(--ink-2);
-  font-size: 13px; font-weight: 750; letter-spacing: 0.04em;
+  font-size: 12.5px; font-weight: 760; letter-spacing: 0.04em;
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 120ms ease;
 }
 .subject-btn:hover:not([aria-pressed="true"]) {
   color: var(--ink);
-  background: color-mix(in srgb, var(--bg-elev) 60%, transparent);
+  background: color-mix(in srgb, var(--bg-elev) 65%, transparent);
 }
+.subject-btn:active { transform: scale(0.96); }
 .subject-btn[aria-pressed="true"] {
   background: var(--bg-elev);
   color: var(--accent);
   box-shadow: var(--shadow-sm);
 }
 
-.nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.nav { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
 .nav-link {
-  text-decoration: none; font-size: 14px; font-weight: 600;
-  padding: 9px 11px; min-height: 44px; white-space: nowrap;
-  display: inline-flex; align-items: center;
+  text-decoration: none; font-size: 13.5px; font-weight: 620;
+  padding: 8px 10px; min-height: 40px; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 6px;
   border-radius: var(--radius-sm); color: var(--ink-2);
   transition: background-color 140ms ease, color 140ms ease;
 }
+.nav-ico { flex: 0 0 auto; transition: transform 150ms ease; }
 .nav-link:hover { background: var(--bg-muted); color: var(--ink); }
-.nav-link.active { background: var(--accent-soft); color: var(--accent); }
+.nav-link:hover .nav-ico { transform: translateY(-1px); }
+.nav-link.active { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
 
 .theme-toggle {
-  min-height: 44px; padding: 0 13px; border-radius: var(--radius-sm);
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 0 12px; border-radius: var(--radius-sm);
   border: 1px solid var(--line); background: var(--bg-elev);
-  font-size: 13px; font-weight: 600; cursor: pointer; flex: 0 0 auto;
-  transition: background-color 140ms ease, border-color 140ms ease;
+  color: var(--ink-2); font-size: 13px; font-weight: 620; cursor: pointer; flex: 0 0 auto;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
-.theme-toggle:hover { background: var(--bg-muted); border-color: var(--line-strong); }
+.theme-toggle:hover { background: var(--bg-muted); border-color: var(--line-strong); color: var(--ink); }
+.theme-ico { flex: 0 0 auto; transition: transform 200ms ease; }
+.theme-toggle:hover .theme-ico { transform: rotate(-12deg); }
+.theme-ico-sun { display: none; }
+.theme-ico-moon { display: block; }
+:root[data-theme="dark"] .theme-ico-sun { display: block; }
+:root[data-theme="dark"] .theme-ico-moon { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .theme-ico-sun { display: block; }
+  :root:not([data-theme="light"]) .theme-ico-moon { display: none; }
+}
 
 .speed-banner {
   background: var(--warn-soft); color: var(--warn);
@@ -260,7 +378,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 }
 
 /* ---------- Hlavní kontejner & typografie ---------- */
-.main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
+.main { max-width: 1100px; margin: 0 auto; padding: 24px 16px 64px; min-width: 0; }
 .main > h1:focus, h1:focus, h1:focus-visible { outline: none; box-shadow: none; }
 h1 {
   margin: 0; font-size: clamp(1.45rem, 2.5vw, 2.05rem);
@@ -390,7 +508,24 @@ textarea.input { resize: vertical; overflow-y: hidden; }
 }
 .page-head-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 
-.overview-summary { margin-bottom: 18px; }
+.overview-summary, .overview-strip { margin-bottom: 18px; }
+.overview-strip { display: flex; flex-direction: column; gap: 12px; }
+.overview-strip-top {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 14px; flex-wrap: wrap;
+}
+.overview-strip .summary-metrics {
+  display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: baseline; flex: 1 1 300px;
+}
+.overview-strip .metric { flex-direction: row; align-items: baseline; gap: 6px; }
+.overview-strip .metric-val { font-size: 1.35rem; }
+.overview-strip .meter { margin-top: 0; height: 8px; }
+.overview-strip .cj-overview-banner {
+  margin-bottom: 0; padding: 11px 13px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--bg); box-shadow: none;
+}
+
 .summary-metrics, .stats-grid {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px;
 }
@@ -410,29 +545,60 @@ textarea.input { resize: vertical; overflow-y: hidden; }
 .meter-nacvicuji { background: var(--warn); }
 
 .filters { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
-.filter-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.search-input { flex: 1 1 260px; }
+.filter-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.search-input { flex: 1 1 240px; min-width: 0; }
 .filter-count { margin: 0; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .filter-rows { display: flex; flex-direction: column; gap: 8px; }
-.chip-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.chip-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.quick-chips {
+  display: flex; gap: 6px; flex-wrap: wrap; align-items: center; min-width: 0;
+}
+.filter-toggle-btn, #btn-toggle-filters {
+  display: inline-flex; align-items: center; gap: 6px; flex: 0 0 auto;
+}
+#btn-toggle-filters[aria-expanded="true"] {
+  background: var(--accent-soft); border-color: var(--accent); color: var(--accent);
+}
+.filter-badge {
+  display: inline-grid; place-items: center;
+  min-width: 19px; height: 19px; padding: 0 5px; border-radius: 999px;
+  background: var(--accent); color: var(--accent-ink);
+  font-family: var(--mono); font-size: 11px; font-weight: 800; line-height: 1;
+}
+.filter-drawer {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 12px 14px; border-radius: var(--radius-sm);
+  background: var(--bg-elev); border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+}
+.filter-drawer-group { display: flex; flex-direction: column; gap: 6px; }
+.filter-drawer-label {
+  font-size: 11.5px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.05em; color: var(--ink-3);
+}
 .chip {
-  min-height: 38px; padding: 6px 12px; border-radius: 999px;
+  min-height: 36px; padding: 5px 12px; border-radius: 999px;
   border: 1px solid var(--line); background: var(--bg-elev);
   color: var(--ink-2); font-size: 13px; font-weight: 600; cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+  transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease, transform 120ms ease;
 }
 .chip:hover { background: var(--bg-muted); color: var(--ink); }
+.chip:active { transform: scale(0.97); }
 .chip.active { background: var(--ink); color: var(--bg-elev); border-color: var(--ink); }
 
 .q-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .q-item {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
   background: var(--bg-elev); border: 1px solid var(--line);
-  border-radius: var(--radius); padding: 12px 14px;
+  border-radius: var(--radius); padding: 13px 15px; min-width: 0;
   box-shadow: inset 0 1px 0 var(--highlight), var(--shadow-sm);
   transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
 }
-.q-item:hover { border-color: var(--line-strong); box-shadow: inset 0 1px 0 var(--highlight), var(--shadow-md); }
+.q-item:hover {
+  border-color: var(--line-strong);
+  box-shadow: inset 0 1px 0 var(--highlight), var(--shadow-md);
+  transform: translateY(-1px);
+}
 .q-main {
   display: flex; align-items: flex-start; gap: 12px; flex: 1 1 auto; min-width: 0;
   text-decoration: none; padding: 2px 0;
@@ -446,10 +612,33 @@ textarea.input { resize: vertical; overflow-y: hidden; }
 }
 .q-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .q-tags { display: flex; gap: 6px; flex-wrap: wrap; }
-.q-title { font-weight: 680; font-size: 15.5px; line-height: 1.35; color: var(--ink); }
+.q-title { font-weight: 680; font-size: 15.5px; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
 .q-main:hover .q-title { color: var(--accent); }
 .q-meta { font-size: 12.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
 .q-side { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+
+@media (min-width: 760px) {
+  .q-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: stretch;
+  }
+  .q-list > .empty { grid-column: 1 / -1; }
+  .q-item {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px 15px;
+  }
+  .q-side {
+    justify-content: space-between;
+    padding-left: 50px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+}
 
 /* ---------- Detail otázky ---------- */
 .back-link {
@@ -461,6 +650,68 @@ textarea.input { resize: vertical; overflow-y: hidden; }
 .detail-head { margin-bottom: 18px; }
 .detail-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
 .detail-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 14px; }
+
+.mode-switch {
+  display: inline-flex; align-items: center; gap: 3px;
+  padding: 3px; border-radius: 10px;
+  background: var(--bg-muted); border: 1px solid var(--line);
+  max-width: 100%;
+}
+.mode-switch button,
+.mode-switch-btn {
+  min-height: 36px; padding: 6px 13px;
+  border: none; border-radius: 7px;
+  background: transparent; color: var(--ink-2);
+  font-size: 13.5px; font-weight: 640; cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+.mode-switch button:hover:not(.active):not([aria-pressed="true"]),
+.mode-switch-btn:hover:not(.active):not([aria-pressed="true"]) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--bg-elev) 65%, transparent);
+}
+.mode-switch button.active,
+.mode-switch button[aria-pressed="true"],
+.mode-switch-btn.active,
+.mode-switch-btn[aria-pressed="true"] {
+  background: var(--bg-elev); color: var(--accent);
+  box-shadow: var(--shadow-sm); font-weight: 720;
+}
+
+#detail-read-view, .detail-read-view {
+  display: flex; flex-direction: column; gap: 14px;
+}
+.read-blocks { display: flex; flex-direction: column; gap: 14px; }
+.read-block-card {
+  margin-top: 0 !important;
+  border-left: 4px solid hsl(var(--seg-h, 200) 58% 45%);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.read-block-head {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.read-block-title {
+  margin: 0; font-size: 1.06rem; font-weight: 740; color: var(--ink); flex: 1 1 200px;
+}
+.read-points {
+  margin: 2px 0 0; padding-left: 20px;
+  font-size: 15.2px; line-height: 1.66; color: var(--ink); overflow-wrap: break-word;
+}
+.read-points li + li { margin-top: 7px; }
+.read-notes-card, .read-followups-card {
+  margin-top: 0 !important;
+  display: flex; flex-direction: column; gap: 10px;
+}
+.read-notes-body {
+  margin: 0; white-space: pre-wrap; font-size: 14.8px; line-height: 1.62; color: var(--ink);
+  padding: 12px 14px; border-radius: var(--radius-sm);
+  background: var(--bg); border: 1px solid var(--line); overflow-wrap: break-word;
+}
+.read-followups-list {
+  margin: 0; padding-left: 22px; font-size: 14.8px; line-height: 1.6;
+  display: flex; flex-direction: column; gap: 7px; overflow-wrap: break-word;
+}
+#detail-edit-wrap { display: flex; flex-direction: column; gap: 16px; }
 
 .timeline-panel { margin-bottom: 18px; }
 .total-badge {
@@ -479,7 +730,7 @@ textarea.input { resize: vertical; overflow-y: hidden; }
 .tl-seg {
   flex: 1 1 0; min-width: 22px; min-height: 36px;
   border: none; border-radius: 6px; cursor: pointer;
-  background: hsl(var(--seg-h, 200) 58% 42%);
+  background: hsl(var(--seg-h, 200) 64% 35%);
   color: hsl(0 0% 100%);
   display: flex; align-items: center; justify-content: center; gap: 3px;
   padding: 4px 3px; font-size: 12px; font-weight: 700;
@@ -493,7 +744,7 @@ textarea.input { resize: vertical; overflow-y: hidden; }
 
 .timeline-legend { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 10px; font-size: 12.5px; color: var(--ink-2); }
 .tl-leg-item { display: inline-flex; align-items: center; gap: 6px; }
-.tl-swatch { width: 10px; height: 10px; border-radius: 3px; background: hsl(var(--seg-h, 200) 58% 42%); flex: 0 0 auto; }
+.tl-swatch { width: 10px; height: 10px; border-radius: 3px; background: hsl(var(--seg-h, 200) 64% 35%); flex: 0 0 auto; }
 
 .detail-preview-panel { margin-bottom: 16px; }
 .detail-preview-panel summary {
@@ -672,14 +923,39 @@ textarea.input { resize: vertical; overflow-y: hidden; }
 .exam-status-pick select { width: auto; min-width: 170px; }
 
 /* ---------- Pokrok & Nahrávky ---------- */
+.prog-subnav {
+  display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px;
+  padding: 4px; border-radius: 11px;
+  background: var(--bg-muted); border: 1px solid var(--line);
+  margin-bottom: 18px; max-width: 100%;
+}
+.prog-subnav-link,
+.prog-subnav > a {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 7px 16px;
+  border-radius: 8px; border: 1px solid transparent;
+  text-decoration: none; font-size: 14px; font-weight: 650; color: var(--ink-2);
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+.prog-subnav-link:hover:not(.active),
+.prog-subnav > a:hover:not(.active) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--bg-elev) 65%, transparent);
+}
+.prog-subnav-link.active,
+.prog-subnav > a.active {
+  background: var(--bg-elev); color: var(--accent);
+  border-color: var(--line); box-shadow: var(--shadow-sm); font-weight: 720;
+}
+
 .backup-panel { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 16px 0; }
 .backup-copy { flex: 1 1 280px; }
 .backup-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .prog-list { display: flex; flex-direction: column; gap: 10px; }
 .prog-row { display: flex; flex-direction: column; gap: 10px; }
-.prog-main { display: flex; flex-direction: column; gap: 6px; }
-.prog-title { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 680; }
+.prog-main { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.prog-title { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 680; min-width: 0; }
 .prog-title:hover { color: var(--accent); }
 .prog-stats { display: flex; gap: 10px 16px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .prog-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -687,6 +963,17 @@ textarea.input { resize: vertical; overflow-y: hidden; }
 .attempt-row { padding: 8px 10px; border-radius: var(--radius-sm); background: var(--bg-muted); font-size: 13.5px; }
 .attempt-meta { display: flex; gap: 12px; flex-wrap: wrap; }
 .attempt-note { margin: 4px 0 0; }
+
+@media (min-width: 760px) {
+  .prog-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px 16px;
+  }
+  .prog-row .prog-actions { justify-content: flex-end; }
+  .prog-row .prog-history { grid-column: 1 / -1; }
+}
 
 .rec-studio { margin-bottom: 16px; }
 .rec-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
@@ -704,6 +991,46 @@ audio { width: 100%; max-width: 100%; margin-top: 4px; }
 /* ---------- Kvíz ---------- */
 .tag-quiz-acc { background: var(--ok-soft); color: var(--term-ok-ink); }
 .meter-wrong { background: var(--danger); }
+
+.quiz-top-strip {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; flex-wrap: wrap; margin-bottom: 16px;
+}
+.quiz-top-strip .stats-grid,
+.quiz-top-metrics {
+  display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: baseline; flex: 1 1 320px;
+}
+.quiz-top-strip .metric { flex-direction: row; align-items: baseline; gap: 6px; }
+.quiz-top-strip .metric-val { font-size: 1.35rem; }
+.quiz-top-len { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.quiz-top-len-label { font-size: 13px; font-weight: 680; color: var(--ink-2); white-space: nowrap; }
+
+.segmented-tabs {
+  display: inline-flex; flex-wrap: wrap; gap: 4px;
+  padding: 4px; border-radius: 11px;
+  background: var(--bg-muted); border: 1px solid var(--line);
+  margin-bottom: 16px; max-width: 100%;
+}
+.segmented-tab,
+.segmented-tabs > button {
+  min-height: 40px; padding: 7px 15px;
+  border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--ink-2);
+  font-size: 14px; font-weight: 650; cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+.segmented-tab:hover:not(.active):not([aria-selected="true"]),
+.segmented-tabs > button:hover:not(.active):not([aria-selected="true"]) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--bg-elev) 65%, transparent);
+}
+.segmented-tab.active,
+.segmented-tab[aria-selected="true"],
+.segmented-tabs > button.active,
+.segmented-tabs > button[aria-selected="true"] {
+  background: var(--bg-elev); color: var(--accent);
+  border-color: var(--line); box-shadow: var(--shadow-sm); font-weight: 720;
+}
 
 .quiz-len-panel { margin-top: 16px; }
 .quiz-len-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; }
@@ -1621,12 +1948,17 @@ body.has-ide-fullscreen { overflow: hidden; }
 /* Formulář četby (#/cetba), Trenér (#/trener) a pracovní list */
 #cj-student-panel, .cj-student-panel { margin-bottom: 16px; }
 .cj-form-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px;
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px;
 }
 .cj-field { display: flex; flex-direction: column; gap: 5px; min-width: 0; max-width: 100%; }
 .cj-field label { font-size: 13.5px; font-weight: 650; color: var(--ink-2); }
 .cj-check-wrap { margin-top: 12px; }
-.cj-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 16px 0; }
+.cj-toolbar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; margin: 16px 0; }
+.cj-toolbar-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1 1 260px; min-width: 0; max-width: 100%; }
+.cj-toolbar-lbl {
+  font-size: 11.5px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.05em; color: var(--ink-3); margin-right: 2px; flex: 0 0 auto;
+}
 .cj-toolbar .btn { flex: 0 1 auto; }
 .cj-rules-panel { margin: 16px 0; display: flex; flex-direction: column; gap: 12px; }
 .cj-rules-head {
@@ -1649,7 +1981,7 @@ body.has-ide-fullscreen { overflow: hidden; }
   border-color: color-mix(in srgb, var(--danger) 35%, var(--line));
 }
 .cj-rules-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 125px), 1fr)); gap: 8px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px;
 }
 .cj-rule-cell {
   display: flex; flex-direction: column; gap: 2px; padding: 8px 10px;
@@ -1749,10 +2081,29 @@ body.has-ide-fullscreen { overflow: hidden; }
 .cj-badge-warn { background: var(--warn-soft); color: var(--term-wait-ink); }
 .cj-badge-err { background: var(--danger-soft); color: var(--term-err-ink); }
 
-.cj-trener-top { display: flex; flex-direction: column; gap: 12px; }
+.cj-trener-head-nav { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-bottom: 6px; }
+.cj-trener-head-nav .back-link { margin-bottom: 0; }
+.cj-trener-work-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.cj-trener-top, .cj-trener-rozbor-card { display: flex; flex-direction: column; gap: 12px; }
+.cj-trener-rozbor-card { margin-top: 16px; }
 .cj-trener-work-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
 .cj-trener-work-row .cj-field { flex: 1 1 260px; min-width: 0; }
 .cj-trener-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.cj-trener-import-box { margin-top: 4px; min-width: 0; max-width: 100%; }
+.cj-rozbor-summary-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px; margin-top: 8px;
+}
+.cj-rozbor-part {
+  display: flex; flex-direction: column; gap: 6px;
+  padding: 10px 12px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line); background: var(--bg);
+}
+.cj-rozbor-part h3 { margin: 0; font-size: 14px; color: var(--accent); }
+.cj-rozbor-dl { margin: 0; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.cj-rozbor-dl div { display: flex; flex-direction: column; gap: 1px; }
+.cj-rozbor-dl dt { font-weight: 700; color: var(--ink-2); font-size: 12px; }
+.cj-rozbor-dl dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
 .cj-trener-steps { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
 .cj-trener-step { display: flex; flex-direction: column; gap: 8px; }
 .cj-trener-step.is-done { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
@@ -1778,6 +2129,54 @@ body.has-ide-fullscreen { overflow: hidden; }
 .cj-ws-item-lbl { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; }
 .cj-ws-item-lbl input { width: 19px; height: 19px; margin-top: 2px; flex: 0 0 auto; accent-color: var(--accent); }
 .cj-ws-item-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 14px; }
+
+/* Literární výňatky (editorial serif) */
+.quiz-excerpt-text,
+.cj-read-excerpt,
+.cj-trener-excerpt-read {
+  font-family: var(--font-serif);
+  font-size: 1rem;
+  line-height: 1.68;
+  letter-spacing: 0.004em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.cj-read-excerpt p,
+.cj-trener-excerpt-read p {
+  margin: 0;
+  white-space: pre-line;
+}
+.cj-read-excerpt p + p,
+.cj-trener-excerpt-read p + p {
+  margin-top: 10px;
+}
+.cj-read-excerpt {
+  margin: 6px 0 0;
+  padding: 12px 15px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--accent);
+}
+.cj-trener-excerpt-box {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  padding: 11px 14px;
+  min-width: 0;
+  max-width: 100%;
+}
+.cj-trener-excerpt-box .cj-read-excerpt,
+.quiz-excerpt-box .cj-read-excerpt {
+  margin: 8px 0 0;
+  padding: 10px 0 0;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  max-height: 280px;
+  overflow-y: auto;
+}
 
 /* Kvíz rozborů děl (I.–III. část) & kontrola .docx rozborů */
 .cj-work-quiz-row {
@@ -1889,7 +2288,6 @@ body.has-ide-fullscreen { overflow: hidden; }
 .quiz-excerpt-text {
   margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line);
   max-height: 230px; overflow-y: auto;
-  font-size: 14.5px; line-height: 1.62; color: var(--ink); overflow-wrap: anywhere;
 }
 .quiz-excerpt-text p { margin: 0; white-space: pre-line; }
 .quiz-excerpt-text p + p { margin-top: 8px; }
@@ -1968,6 +2366,159 @@ body.has-ide-fullscreen { overflow: hidden; }
 .quiz-hard-kw-line.is-matched strong { color: var(--term-ok-ink); }
 .quiz-hard-kw-line.is-missing strong { color: var(--term-err-ink); }
 
+/* ---------- OS Příkazy (#/prikazy) & AS Průvodce (#/pruvodce) ---------- */
+.cmd-toolbar, .guide-toolbar {
+  display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;
+}
+
+.cmd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+}
+.cmd-card {
+  margin-top: 0 !important;
+  display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+  padding: 14px 16px; min-width: 0;
+  transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+.cmd-card:hover {
+  border-color: var(--line-strong);
+  box-shadow: inset 0 1px 0 var(--highlight), var(--shadow-md);
+  transform: translateY(-1px);
+}
+.cmd-card-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  min-height: 28px;
+}
+.cmd-card-meta {
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0;
+}
+.cmd-code-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.cmd-code {
+  font-family: var(--mono); font-size: 13.5px; font-weight: 700;
+  padding: 7px 10px; border-radius: var(--radius-sm);
+  background: var(--code-bg); border: 1px solid var(--code-border); color: var(--code-ink);
+  overflow-wrap: anywhere; word-break: break-word; flex: 1 1 auto; min-width: 0;
+}
+.cmd-kbd { flex: 0 0 auto; }
+.cmd-desc { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink); overflow-wrap: break-word; }
+.cmd-note {
+  margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--ink-2);
+  padding: 7px 10px; border-radius: var(--radius-sm);
+  background: var(--bg); border: 1px solid var(--line); overflow-wrap: anywhere;
+}
+.cmd-card-foot {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding-top: 8px; border-top: 1px solid var(--line); font-size: 12.5px;
+}
+
+.recall-cover {
+  position: relative;
+  display: grid; align-items: center; width: 100%; text-align: left;
+  padding: 4px; border-radius: var(--radius-sm);
+  border: 1px dashed var(--line-strong);
+  background: var(--bg-muted); color: var(--ink-2);
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+.recall-cover:not(.is-revealed) { user-select: none; }
+.recall-cover .recall-content,
+.recall-cover .recall-blur {
+  grid-area: 1 / 1;
+  transition: filter 180ms ease, opacity 180ms ease;
+}
+.recall-cover:not(.is-revealed) .recall-content,
+.recall-cover:not(.is-revealed) .recall-blur {
+  filter: blur(6px); opacity: 0.24; pointer-events: none;
+}
+.recall-cover:hover:not(.is-revealed) {
+  background: var(--accent-soft); border-color: var(--accent); color: var(--accent);
+}
+.recall-cover.is-revealed {
+  padding: 0; border-color: transparent;
+  background: transparent; color: var(--ink); cursor: pointer;
+}
+.recall-cover.is-revealed .recall-content,
+.recall-cover.is-revealed .recall-blur {
+  filter: none; opacity: 1;
+}
+.recall-hint {
+  grid-area: 1 / 1; justify-self: center; z-index: 1;
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 11px; border-radius: 999px;
+  background: var(--bg-elev); border: 1px solid var(--line-strong);
+  box-shadow: var(--shadow-sm);
+  font-size: 12.5px; font-weight: 660; color: inherit;
+  text-align: center; max-width: calc(100% - 12px);
+}
+.recall-cover.is-revealed .recall-hint { display: none; }
+
+.as-guide-tabs {
+  display: inline-flex; flex-wrap: wrap; gap: 4px;
+  padding: 4px; border-radius: 11px;
+  background: var(--bg-muted); border: 1px solid var(--line);
+  margin-bottom: 16px; max-width: 100%;
+}
+.as-guide-tabs > button,
+.as-guide-tab {
+  min-height: 40px; padding: 7px 15px;
+  border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--ink-2);
+  font-size: 14px; font-weight: 650; cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+}
+.as-guide-tabs > button:hover:not(.active):not([aria-selected="true"]),
+.as-guide-tab:hover:not(.active):not([aria-selected="true"]) {
+  color: var(--ink); background: color-mix(in srgb, var(--bg-elev) 65%, transparent);
+}
+.as-guide-tabs > button.active,
+.as-guide-tabs > button[aria-selected="true"],
+.as-guide-tab.active,
+.as-guide-tab[aria-selected="true"] {
+  background: var(--bg-elev); color: var(--accent);
+  border-color: var(--line); box-shadow: var(--shadow-sm); font-weight: 720;
+}
+.as-guide-picker {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px;
+}
+.as-guide-picker select { flex: 1 1 280px; min-width: 0; }
+
+.kbd-cheat-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 10px; list-style: none; margin: 0; padding: 0;
+}
+.kbd-cheat-item {
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 13px 15px; border-radius: var(--radius);
+  background: var(--bg-elev); border: 1px solid var(--line); min-width: 0;
+  box-shadow: inset 0 1px 0 var(--highlight), var(--shadow-sm);
+}
+.kbd-cheat-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+}
+.kbd-cheat-path {
+  font-family: var(--mono); font-size: 12.5px; color: var(--code-ink);
+  padding: 4px 8px; border-radius: 6px;
+  background: var(--code-bg); border: 1px solid var(--code-border);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Mobilní spodní dock (.bottom-nav) ---------- */
+.bottom-nav { display: none; }
+
+@keyframes bnavPop {
+  0% { transform: scale(1) translateY(0); }
+  38% { transform: scale(0.88) translateY(1px); }
+  72% { transform: scale(1.08) translateY(-2px); }
+  100% { transform: scale(1) translateY(0); }
+}
+@keyframes bnavPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.28); opacity: 0.72; }
+}
+
 /* ---------- Dialog & Toasty ---------- */
 .dialog {
   border: 1px solid var(--line-strong); border-radius: var(--radius);
@@ -1986,6 +2537,7 @@ body.has-ide-fullscreen { overflow: hidden; }
 .toasts {
   position: fixed; right: 16px; bottom: 16px; z-index: 300;
   display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
 }
 .toast {
   padding: 11px 14px; border-radius: var(--radius-sm);
@@ -1993,32 +2545,135 @@ body.has-ide-fullscreen { overflow: hidden; }
   font-size: 13.5px; font-weight: 600; box-shadow: var(--shadow-md);
   opacity: 0; transform: translateY(8px);
   transition: opacity 180ms ease, transform 180ms ease;
+  pointer-events: auto;
 }
 .toast.in { opacity: 1; transform: translateY(0); }
-.toast-error { background: var(--danger); color: hsl(0 0% 100%); }
+.toast-error { background: hsl(6 70% 44%); color: hsl(0 0% 100%); }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-danger,
+  :root:not([data-theme="light"]) .ide-diag-line-badge {
+    background: hsl(6 68% 45%); border-color: hsl(6 68% 45%); color: hsl(0 0% 100%);
+  }
+  :root:not([data-theme="light"]) .quiz-opt.is-correct .quiz-key,
+  :root:not([data-theme="light"]) .quiz-opt.is-wrong .quiz-key {
+    color: var(--accent-ink);
+  }
+}
+:root[data-theme="dark"] .btn-danger,
+:root[data-theme="dark"] .ide-diag-line-badge {
+  background: hsl(6 68% 45%); border-color: hsl(6 68% 45%); color: hsl(0 0% 100%);
+}
+:root[data-theme="dark"] .quiz-opt.is-correct .quiz-key,
+:root[data-theme="dark"] .quiz-opt.is-wrong .quiz-key {
+  color: var(--accent-ink);
+}
 
 /* ---------- Responsivita od 360px ---------- */
+@media (max-width: 1040px) and (min-width: 681px) {
+  .nav {
+    order: 3; width: 100%; justify-content: flex-start;
+    padding-top: 6px; border-top: 1px solid var(--line);
+  }
+}
 @media (max-width: 860px) {
   .ide-workbench { grid-template-columns: minmax(0, 1fr); }
 }
+
 @media (max-width: 680px) {
-  .topbar-inner { padding: 8px 10px; gap: 6px; }
-  .brand { gap: 7px; padding: 2px; flex: 1 1 0; min-width: 0; }
+  .topbar-inner { flex-wrap: nowrap; padding: 7px 10px; gap: 6px; }
+  .brand { gap: 7px; padding: 2px; flex: 1 1 0; min-width: 0; min-height: 40px; }
   .brand-mark { width: 28px; height: 28px; font-size: 11px; border-radius: 7px; }
   .brand-text { font-size: 13.5px; }
   .brand-text small { font-size: 10px; }
-  .subject-switch { padding: 2px; gap: 2px; margin-right: 0; max-width: 100%; }
-  .subject-btn { min-height: 32px; min-width: 32px; padding: 0 7px; font-size: 12px; }
-  .theme-toggle { min-height: 38px; padding: 0 9px; font-size: 12px; }
-  .nav { order: 3; width: 100%; justify-content: flex-start; gap: 4px; }
-  .nav-link { padding: 7px 9px; font-size: 13px; min-height: 40px; }
-  .main { padding: 16px 12px 56px; }
+  .subject-switch { padding: 2px; gap: 2px; margin-right: 0; flex: 0 0 auto; }
+  .subject-btn { min-height: 32px; min-width: 31px; padding: 0 6.5px; font-size: 12px; }
+  .theme-toggle { min-height: 36px; padding: 0 9px; font-size: 12px; flex: 0 0 auto; }
+  .nav { display: none; }
+
+  .bottom-nav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 150;
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: end;
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: color-mix(in srgb, var(--bg-elev) 94%, transparent);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -4px 18px -6px hsla(220 24% 12% / 0.14);
+  }
+  .bottom-nav-link {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-width: 0; min-height: 48px; padding: 2px 2px;
+    text-decoration: none; color: var(--ink-2); position: relative;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .bnav-pill {
+    position: relative; display: inline-flex; align-items: center; justify-content: center;
+    width: 48px; height: 30px; border-radius: 999px;
+    transition: background-color 180ms ease, color 180ms ease, transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 180ms ease;
+  }
+  .bnav-ico { flex: 0 0 auto; }
+  .bnav-lbl {
+    font-size: 11px; font-weight: 600; line-height: 1.15;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  }
+  .bottom-nav-link.active { color: var(--accent); }
+  .bottom-nav-link.active .bnav-pill {
+    background: var(--accent-soft); color: var(--accent); --bnav-cut: var(--accent-soft);
+  }
+  .bottom-nav-link.active .bnav-lbl { font-weight: 740; color: var(--accent); }
+  .bottom-nav-link.active .ico-fill { fill: currentColor; }
+  .bottom-nav-link.active .ico-cut { stroke: var(--bnav-cut, var(--bg-elev)); }
+  .bottom-nav-link.active .ico-stroke { stroke-width: 2.25; }
+
+  .bottom-nav-link.is-center .bnav-pill {
+    width: 42px; height: 42px; border-radius: 999px;
+    margin-top: -10px;
+    background: var(--bg-elev);
+    border: 1.5px solid var(--line-strong);
+    color: var(--ink);
+    box-shadow: var(--shadow-sm);
+  }
+  .bottom-nav-link.is-center.active .bnav-pill {
+    background: var(--accent); border-color: var(--accent);
+    color: var(--accent-ink); --bnav-cut: var(--accent);
+    box-shadow: var(--shadow-md);
+  }
+
+  .bottom-nav-link.is-bouncing .bnav-pill {
+    animation: bnavPop 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .bnav-badge {
+    position: absolute; top: -3px; right: -4px;
+    min-width: 17px; height: 17px; padding: 0 4px; border-radius: 999px;
+    background: var(--accent); color: var(--accent-ink);
+    border: 1.5px solid var(--bg-elev);
+    font-family: var(--mono); font-size: 9.5px; font-weight: 800; line-height: 1;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none;
+  }
+  .bnav-live-dot {
+    position: absolute; top: 2px; right: 2px;
+    width: 9px; height: 9px; border-radius: 999px;
+    background: var(--danger); border: 1.5px solid var(--bg-elev);
+    animation: bnavPulse 1.6s ease-in-out infinite; pointer-events: none;
+  }
+
+  .toasts {
+    bottom: calc(78px + env(safe-area-inset-bottom, 0px));
+    right: 12px; left: 12px; max-width: none; align-items: stretch;
+  }
+  .main { padding: 16px 12px calc(88px + env(safe-area-inset-bottom, 0px)); }
   .panel { padding: 14px; }
   .preview-block, .peek-block { padding: 11px; }
   .exam-examples { padding: 9px 10px; }
   .edit-idx { min-width: 16px; font-size: 11px; }
   .q-item { flex-direction: column; align-items: stretch; }
   .q-side { justify-content: space-between; padding-left: 50px; }
+  .segmented-tabs, .as-guide-tabs, .prog-subnav {
+    width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .cj-rules-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cj-banner-actions { width: 100%; }
   .cj-banner-actions .btn { flex: 1 1 auto; }
   .cj-work-actions { width: 100%; }
@@ -2030,6 +2685,7 @@ body.has-ide-fullscreen { overflow: hidden; }
   .cj-row-num { width: 34px; height: 34px; font-size: 13px; }
   .cj-row-badges { grid-column: 1 / -1; padding-left: 0; }
   .cj-row-foot, .cj-custom-box { padding-left: 0; }
+  .cj-toolbar-group { width: 100%; }
   .cj-toolbar .btn { width: 100%; justify-content: center; }
   .tl-seg-min { display: none; }
   .quiz-pn-grid { grid-template-columns: 1fr; }
@@ -2052,17 +2708,24 @@ body.has-ide-fullscreen { overflow: hidden; }
   .prg-ide.is-fullscreen { padding: 10px 10px 16px; }
 }
 
+@media (max-width: 560px) {
+  .cj-form-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 460px) {
+  .brand-text small { display: none; }
+  .theme-toggle-label { display: none; }
+  .theme-toggle { padding: 0 9px; min-width: 36px; }
+}
+
 @media (max-width: 420px) {
   .topbar-inner { padding: 7px 8px; gap: 5px; }
   .brand { gap: 6px; }
   .brand-mark { width: 26px; height: 26px; font-size: 10.5px; border-radius: 6px; }
   .brand-text { font-size: 13px; }
-  .brand-text small { font-size: 9.5px; }
   .subject-switch { padding: 2px; gap: 1px; }
-  .subject-btn { min-height: 32px; min-width: 28px; padding: 0 5.5px; font-size: 11.5px; letter-spacing: 0.02em; }
-  .theme-toggle { min-height: 34px; padding: 0 8px; font-size: 11.5px; }
-  .nav { gap: 3px; }
-  .nav-link { padding: 6px 8px; font-size: 12.5px; min-height: 38px; }
+  .subject-btn { min-height: 32px; min-width: 29px; padding: 0 5.5px; font-size: 11.5px; letter-spacing: 0.02em; }
+  .theme-toggle { min-height: 34px; padding: 0 8px; }
   .q-side { padding-left: 0; flex-wrap: wrap; gap: 8px; }
   .cj-trener-actions, .cj-work-actions .btn { flex: 1 1 auto; }
   .detail-pager .btn { width: 100%; }
@@ -2072,6 +2735,16 @@ body.has-ide-fullscreen { overflow: hidden; }
   #btn-ide-layout { display: none; }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .bottom-nav-link.is-bouncing .bnav-pill,
+  .bnav-live-dot,
+  .ide-term-status.is-wait::before {
+    animation: none !important;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+  }
+}
 
 </style>
 </head>
@@ -2090,21 +2763,58 @@ body.has-ide-fullscreen { overflow: hidden; }
       <button class="subject-btn" id="subj-btn-cj" type="button" data-subj="cj" aria-pressed="false" title="Český jazyk a literatura">ČJ</button>
     </div>
     <nav class="nav" id="main-nav" aria-label="Hlavní navigace">
-      <a class="nav-link" id="nav-prehled" href="#/" data-route="prehled">Přehled</a>
-      <a class="nav-link" id="nav-zkouska" href="#/zkouska" data-route="zkouska">Zkouška</a>
-      <a class="nav-link" id="nav-kviz" href="#/kviz" data-route="kviz">Kvíz</a>
-      <a class="nav-link" id="nav-editor" href="#/editor" data-route="editor">Editor</a>
-      <a class="nav-link" id="nav-cetba" href="#/cetba" data-route="cetba" hidden>Četba</a>
-      <a class="nav-link" id="nav-pokrok" href="#/pokrok" data-route="pokrok">Pokrok</a>
-      <a class="nav-link" id="nav-nahravky" href="#/nahravky" data-route="nahravky">Nahrávky</a>
+      <a class="nav-link" id="nav-prehled" href="#/" data-route="prehled"><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg><span class="nav-lbl">Přehled</span></a>
+      <a class="nav-link" id="nav-kviz" href="#/kviz" data-route="kviz"><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 10-12h-7z"/></svg><span class="nav-lbl">Kvíz</span></a>
+      <a class="nav-link" id="nav-zkouska" href="#/zkouska" data-route="zkouska"><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2"/><path d="M9.5 3h5"/><path d="M12 3v2"/></svg><span class="nav-lbl">Zkouška</span></a>
+      <a class="nav-link" id="nav-prikazy" href="#/prikazy" data-route="prikazy"><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7.5 9.5 3 2.5-3 2.5"/><path d="M12.5 14.5h4"/></svg><span class="nav-lbl">Příkazy</span></a>
+      <a class="nav-link" id="nav-pruvodce" href="#/pruvodce" data-route="pruvodce" hidden><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.2 8.8-2 5.2-4.4 1.2 2-5.2z"/></svg><span class="nav-lbl">Průvodce</span></a>
+      <a class="nav-link" id="nav-editor" href="#/editor" data-route="editor" hidden><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 8-4 4 4 4"/><path d="m16 8 4 4-4 4"/><path d="m14 5-4 14"/></svg><span class="nav-lbl">Editor</span></a>
+      <a class="nav-link" id="nav-cetba" href="#/cetba" data-route="cetba" hidden><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.5 5 8 4 4 4a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1c4 0 6.5 1 8 2.5 1.5-1.5 4-2.5 8-2.5a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1c-4 0-6.5 1-8 2.5Z"/><path d="M12 6.5v15"/></svg><span class="nav-lbl">Četba</span></a>
+      <a class="nav-link" id="nav-pokrok" href="#/pokrok" data-route="pokrok"><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="16" y="4" width="4" height="16" rx="1"/></svg><span class="nav-lbl">Pokrok</span></a>
+      <a class="nav-link" id="nav-nahravky" href="#/nahravky" data-route="nahravky"><svg class="nav-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M8.5 21h7"/></svg><span class="nav-lbl">Nahrávky</span></a>
     </nav>
     <button class="icon-btn theme-toggle" id="theme-toggle" type="button" aria-label="Přepnout motiv">
+      <svg class="theme-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="theme-ico-moon" d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/><g class="theme-ico-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m4.93 19.07 1.41-1.41"/><path d="m17.66 6.34 1.41-1.41"/></g></svg>
       <span class="theme-toggle-label" id="theme-toggle-label">Tmavý</span>
     </button>
   </div>
 </header>
 <div class="speed-banner" id="speed-banner" role="status" hidden></div>
 <main class="main" id="app" tabindex="-1"></main>
+<nav class="bottom-nav" id="bottom-nav" aria-label="Mobilní navigace">
+  <a class="bottom-nav-link" id="bnav-prehled" href="#/" data-route="prehled">
+    <span class="bnav-pill"><svg class="bnav-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="ico-fill" x="3" y="3" width="8" height="8" rx="2"/><rect class="ico-fill" x="13" y="3" width="8" height="8" rx="2"/><rect class="ico-fill" x="3" y="13" width="8" height="8" rx="2"/><rect class="ico-fill" x="13" y="13" width="8" height="8" rx="2"/></svg></span>
+    <span class="bnav-lbl">Přehled</span>
+  </a>
+  <a class="bottom-nav-link" id="bnav-kviz" href="#/kviz" data-route="kviz">
+    <span class="bnav-pill"><svg class="bnav-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ico-fill" d="M13 2 4 14h7l-1 8 10-12h-7z"/></svg><span class="bnav-badge" id="bnav-badge-kviz" hidden></span></span>
+    <span class="bnav-lbl">Kvíz</span>
+  </a>
+  <a class="bottom-nav-link is-center" id="bnav-zkouska" href="#/zkouska" data-route="zkouska">
+    <span class="bnav-pill"><svg class="bnav-ico" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="ico-fill" cx="12" cy="13" r="8"/><path class="ico-cut" d="M12 9v4l2.5 2"/><path class="ico-stroke" d="M9.5 3h5"/><path class="ico-stroke" d="M12 3v2"/></svg><span class="bnav-live-dot" id="bnav-badge-zkouska" hidden></span></span>
+    <span class="bnav-lbl">Zkouška</span>
+  </a>
+  <a class="bottom-nav-link" id="bnav-prikazy" href="#/prikazy" data-route="prikazy">
+    <span class="bnav-pill"><svg class="bnav-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="ico-fill" x="3" y="4" width="18" height="16" rx="2.5"/><path class="ico-cut" d="m7.5 9.5 3 2.5-3 2.5"/><path class="ico-cut" d="M12.5 14.5h4"/></svg></span>
+    <span class="bnav-lbl">Příkazy</span>
+  </a>
+  <a class="bottom-nav-link" id="bnav-pruvodce" href="#/pruvodce" data-route="pruvodce" hidden>
+    <span class="bnav-pill"><svg class="bnav-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle class="ico-fill" cx="12" cy="12" r="9"/><path class="ico-cut" d="m15.2 8.8-2 5.2-4.4 1.2 2-5.2z"/></svg></span>
+    <span class="bnav-lbl">Průvodce</span>
+  </a>
+  <a class="bottom-nav-link" id="bnav-editor" href="#/editor" data-route="editor" hidden>
+    <span class="bnav-pill"><svg class="bnav-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ico-stroke" d="m8 8-4 4 4 4"/><path class="ico-stroke" d="m16 8 4 4-4 4"/><path class="ico-stroke" d="m14 5-4 14"/></svg></span>
+    <span class="bnav-lbl">Editor</span>
+  </a>
+  <a class="bottom-nav-link" id="bnav-cetba" href="#/cetba" data-route="cetba" hidden>
+    <span class="bnav-pill"><svg class="bnav-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="ico-fill" d="M12 6.5C10.5 5 8 4 4 4a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1c4 0 6.5 1 8 2.5 1.5-1.5 4-2.5 8-2.5a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1c-4 0-6.5 1-8 2.5Z"/><path class="ico-cut" d="M12 6.5v15"/></svg><span class="bnav-badge" id="bnav-badge-cetba" hidden></span></span>
+    <span class="bnav-lbl">Četba</span>
+  </a>
+  <a class="bottom-nav-link" id="bnav-pokrok" href="#/pokrok" data-route="pokrok">
+    <span class="bnav-pill"><svg class="bnav-ico" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect class="ico-fill" x="4" y="12" width="4" height="8" rx="1"/><rect class="ico-fill" x="10" y="7" width="4" height="13" rx="1"/><rect class="ico-fill" x="16" y="4" width="4" height="16" rx="1"/></svg></span>
+    <span class="bnav-lbl">Pokrok</span>
+  </a>
+</nav>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
 <script data-src="vendor/docx.min.js">
 var docx=(function(d){Object.defineProperty(d,Symbol.toStringTag,{value:"Module"});var Ju=(e,t)=>()=>(t||(e((t={exports:{}}).exports,t,t.exports),e=null),t.exports);function Dt(e){"@babel/helpers - typeof";return Dt=typeof Symbol=="function"&&typeof Symbol.iterator=="symbol"?function(t){return typeof t}:function(t){return t&&typeof Symbol=="function"&&t.constructor===Symbol&&t!==Symbol.prototype?"symbol":typeof t},Dt(e)}function Zu(e,t){if(Dt(e)!="object"||!e)return e;var r=e[Symbol.toPrimitive];if(r!==void 0){var n=r.call(e,t||"default");if(Dt(n)!="object")return n;throw new TypeError("@@toPrimitive must return a primitive value.")}return(t==="string"?String:Number)(e)}function Qu(e){var t=Zu(e,"string");return Dt(t)=="symbol"?t:t+""}function v(e,t,r){return(t=Qu(t))in e?Object.defineProperty(e,t,{value:r,enumerable:!0,configurable:!0,writable:!0}):e[t]=r,e}var bt=class{constructor(e){v(this,"rootKey",void 0),this.rootKey=e}get writtenAs(){}},ur=e=>e instanceof bt||typeof e=="object"&&e!==null&&typeof e.prepForXml=="function",Tt=e=>ur(e)?e.rootKey:void 0,Ta=Object.seal({}),Ea=(e,t)=>{t!==void 0&&e.push(t)},T=class extends bt{constructor(e){super(e),v(this,"root",void 0),this.root=new Array}prepForXml(e){var t;e.stack.push(this);const r=[];for(const n of this.root){const s=ur(n)?n.writtenAs:void 0,a=s?s.map(i=>i.prepForXml(e)):ur(n)?n.prepForXml(e):n;if(Array.isArray(a))for(const i of a)Ea(r,i);else Ea(r,a)}return e.stack.pop(),{[this.rootKey]:r.length?r.length===1&&(!((t=r[0])===null||t===void 0)&&t._attr)?r[0]:r:Ta}}addChildElement(e){return this.root.push(e),this}},$e=class extends T{constructor(e,t){super(e),v(this,"includeIfEmpty",void 0),this.includeIfEmpty=t}prepForXml(e){const t=super.prepForXml(e);return this.includeIfEmpty||t&&(typeof t[this.rootKey]!="object"||Object.keys(t[this.rootKey]).length)?t:void 0}},L=class extends bt{constructor(e){super("_attr"),v(this,"root",void 0),v(this,"xmlKeys",void 0),this.root=e}prepForXml(e){const t={};for(const r of Object.keys(this.root)){const n=this.root[r];if(n!==void 0){const s=this.xmlKeys&&this.xmlKeys[r]||r;t[s]=n}}return{_attr:t}}},Mt=class extends bt{constructor(e){super("_attr"),v(this,"root",void 0),this.root=e}prepForXml(e){const t={};for(const{key:r,value:n}of Object.values(this.root))n!==void 0&&(r==="__proto__"?Object.defineProperty(t,r,{value:n,enumerable:!0,writable:!0,configurable:!0}):t[r]=n);return{_attr:t}}},le=class extends L{constructor(...e){super(...e),v(this,"xmlKeys",{val:"w:val",color:"w:color",fill:"w:fill",space:"w:space",sz:"w:sz",type:"w:type",rsidR:"w:rsidR",rsidRPr:"w:rsidRPr",rsidSect:"w:rsidSect",w:"w:w",h:"w:h",top:"w:top",right:"w:right",bottom:"w:bottom",left:"w:left",header:"w:header",footer:"w:footer",gutter:"w:gutter",linePitch:"w:linePitch",pos:"w:pos"})}};function ed(e,t){if(e==null)return{};var r={};for(var n in e)if({}.hasOwnProperty.call(e,n)){if(t.includes(n))continue;r[n]=e[n]}return r}function Ft(e,t){if(e==null)return{};var r,n,s=ed(e,t);if(Object.getOwnPropertySymbols){var a=Object.getOwnPropertySymbols(e);for(n=0;n<a.length;n++)r=a[n],t.includes(r)||{}.propertyIsEnumerable.call(e,r)&&(s[r]=e[r])}return s}function xa(e,t){var r=Object.keys(e);if(Object.getOwnPropertySymbols){var n=Object.getOwnPropertySymbols(e);t&&(n=n.filter(function(s){return Object.getOwnPropertyDescriptor(e,s).enumerable})),r.push.apply(r,n)}return r}function f(e){for(var t=1;t<arguments.length;t++){var r=arguments[t]!=null?arguments[t]:{};t%2?xa(Object(r),!0).forEach(function(n){v(e,n,r[n])}):Object.getOwnPropertyDescriptors?Object.defineProperties(e,Object.getOwnPropertyDescriptors(r)):xa(Object(r)).forEach(function(n){Object.defineProperty(e,n,Object.getOwnPropertyDescriptor(r,n))})}return e}var td=["elements"],rd=new Map([["amp","&"],["lt","<"],["gt",">"],["quot",'"'],["apos","'"]]),nd=/&([^;]*);?/g,Sa=e=>e.indexOf("&")===-1?e:e.replace(nd,(t,r)=>{if(!t.endsWith(";"))throw new Error(`Invalid XML: "&" that starts no entity, in "${e}"`);const n=rd.get(r);if(n!==void 0)return n;const s=/^#x[0-9a-f]+$/i.test(r)?parseInt(r.slice(2),16):/^#[0-9]+$/.test(r)?parseInt(r.slice(1),10):NaN;if(!(s>0&&s<=1114111))throw new Error(`Invalid XML: unknown entity "${t}"`);return String.fromCodePoint(s)}),dr=e=>e===" "||e===`
@@ -42909,6 +43619,661 @@ window.CJ_TRENER = [
 ];
 
 </script>
+<script data-src="content/os_prikazy.js">
+/* Přehled klíčových příkazů, konfiguračních souborů a cest pro předmět OS (záložka Příkazy). */
+window.OS_COMMANDS = [
+  /* ============================ Windows CMD (16) ============================ */
+  {
+    id: 'cmd-sfc-scannow',
+    cat: 'Windows CMD',
+    qid: 16,
+    cmd: 'sfc /scannow',
+    desc: 'Zkontroluje integritu chráněných systémových souborů Windows a poškozené soubory opraví z úložiště WinSxS.',
+    note: 'Spouštějte v terminálu správce; při poškození samotné mezipaměti WinSxS nejprve použijte DISM /Online /Cleanup-Image /RestoreHealth.'
+  },
+  {
+    id: 'cmd-dism-restorehealth',
+    cat: 'Windows CMD',
+    qid: 13,
+    cmd: 'DISM /Online /Cleanup-Image /RestoreHealth',
+    desc: 'Opraví poškozené úložiště systémových komponent WinSxS v běžících Windows pomocí služby Windows Update.',
+    note: 'Pro pouhou rychlou kontrolu bez stahování slouží /CheckHealth nebo důkladnější /ScanHealth.'
+  },
+  {
+    id: 'cmd-chkdsk-f',
+    cat: 'Windows CMD',
+    qid: 2,
+    cmd: 'chkdsk C: /f',
+    desc: 'Zkontroluje souborový systém NTFS včetně tabulky MFT a opraví logické chyby na jednotce C:.',
+    note: 'Přepínač /r navíc vyhledá a označí vadné sektory; u uzamčeného svazku naplánuje kontrolu před startem.'
+  },
+  {
+    id: 'cmd-robocopy-mir',
+    cat: 'Windows CMD',
+    qid: 5,
+    cmd: 'robocopy C:\\Data E:\\Zaloha /MIR /R:2 /W:5',
+    desc: 'Zrcadlí obsah složky včetně podadresářů se dvěma pokusy o opakování a pětisekundovou prodlevou.',
+    note: 'Pozor: přepínač /MIR smaže v cíli soubory odstraněné ze zdroje; /MT:8 zapne vícevláknový přenos.'
+  },
+  {
+    id: 'cmd-diskpart',
+    cat: 'Windows CMD',
+    qid: 12,
+    cmd: 'diskpart',
+    desc: 'Spustí interaktivní konzolový nástroj pro správu disků, tabulek oddílů MBR a GPT i jednotlivých svazků.',
+    note: 'Základní sled příkazů: list disk, select disk N, clean, convert gpt, create partition primary, format fs=ntfs quick.'
+  },
+  {
+    id: 'cmd-mbr2gpt',
+    cat: 'Windows CMD',
+    qid: 12,
+    cmd: 'mbr2gpt /convert /allowFullOS',
+    desc: 'Převede systémový disk z tabulky oddílů MBR na GPT bez ztráty dat přímo z běžících Windows.',
+    note: 'Před převodem ověřte splnění podmínek příkazem mbr2gpt /validate /allowFullOS; nutné pro UEFI a Secure Boot.'
+  },
+  {
+    id: 'cmd-defrag-o',
+    cat: 'Windows CMD',
+    qid: 16,
+    cmd: 'defrag C: /O /V',
+    desc: 'Provede optimalizaci jednotky C: podle typu média (defragmentace HDD, TRIM na SSD) s podrobným výpisem.',
+    note: 'Přepínač /A provede pouze analýzu a /L vynutí příkaz TRIM na SSD; defragmentace HDD vyžaduje aspoň 15 % volného místa.'
+  },
+  {
+    id: 'cmd-manage-bde-status',
+    cat: 'Windows CMD',
+    qid: 10,
+    cmd: 'manage-bde -status',
+    desc: 'Vypíše stav šifrování BitLocker na všech jednotkách, použitý algoritmus a metody ochrany klíče.',
+    note: 'Identifikátor a 48místné obnovovací heslo zobrazí příkaz manage-bde -protectors -get C: v terminálu správce.'
+  },
+  {
+    id: 'cmd-ipconfig-all',
+    cat: 'Windows CMD',
+    qid: 15,
+    cmd: 'ipconfig /all',
+    desc: 'Zobrazí kompletní síťovou konfiguraci všech adaptérů včetně IP adresy, masky, brány, DNS, DHCP a MAC adresy.',
+    note: 'K obnovení DHCP adresy slouží /release a /renew; mezipaměť DNS vymaže ipconfig /flushdns.'
+  },
+  {
+    id: 'cmd-tracert',
+    cat: 'Windows CMD',
+    qid: 15,
+    cmd: 'tracert 8.8.8.8',
+    desc: 'Sleduje trasu paketů po jednotlivých směrovačích (hopech) k cílové adrese a měří jejich odezvu.',
+    note: 'Využívá ICMP Echo s postupně rostoucím TTL; pro dlouhodobé měření ztrát paketů slouží pathping.'
+  },
+  {
+    id: 'cmd-netstat-ano',
+    cat: 'Windows CMD',
+    qid: 15,
+    cmd: 'netstat -ano',
+    desc: 'Vypíše aktivní síťová spojení i naslouchající porty (-a), číselné adresy (-n) a PID vlastnícího procesu (-o).',
+    note: 'Podle vypsaného PID v posledním sloupci snadno dohledáte konkrétní proces v tasklist nebo ve Správci úloh.'
+  },
+  {
+    id: 'cmd-nslookup',
+    cat: 'Windows CMD',
+    qid: 15,
+    cmd: 'nslookup seznam.cz',
+    desc: 'Dotáže se nakonfigurovaného DNS serveru na překlad doménového jména na IP adresu.',
+    note: 'Volitelný druhý argument určí jiný DNS server pro ověření, například nslookup seznam.cz 1.1.1.1.'
+  },
+  {
+    id: 'cmd-netsh-wlan',
+    cat: 'Windows CMD',
+    qid: 15,
+    cmd: 'netsh wlan show profiles',
+    desc: 'Zobrazí seznam uložených bezdrátových profilů Wi-Fi v počítači.',
+    note: 'Uložené heslo zobrazí netsh wlan show profile name="NazevSite" key=clear; síťový zásobník opraví netsh winsock reset.'
+  },
+  {
+    id: 'cmd-taskkill-im',
+    cat: 'Windows CMD',
+    qid: 1,
+    cmd: 'taskkill /IM notepad.exe /F',
+    desc: 'Vynuceně (/F) ukončí běžící proces podle názvu spustitelného souboru (/IM).',
+    note: 'Seznam běžících procesů a jejich PID vypíše tasklist; ukončení podle čísla procesu používá parametr /PID.'
+  },
+  {
+    id: 'cmd-systeminfo',
+    cat: 'Windows CMD',
+    qid: 14,
+    cmd: 'systeminfo',
+    desc: 'Vypíše souhrnné údaje o verzi a sestavení OS, čase startu, procesoru, RAM, záplatách a síťových kartách.',
+    note: 'Zkrácený grafický přehled s edicí a číslem sestavení (např. 26H2) zobrazí příkaz winver.'
+  },
+  {
+    id: 'cmd-winget-upgrade',
+    cat: 'Windows CMD',
+    qid: 8,
+    cmd: 'winget upgrade --all',
+    desc: 'Hromadně aktualizuje nainstalované aplikace v systému pomocí vestavěného správce balíčků Windows.',
+    note: 'Vyhledání nového programu provede winget search nazev, instalaci pak winget install ID.'
+  },
+
+  /* ============================ PowerShell (16) ============================ */
+  {
+    id: 'ps-get-process',
+    cat: 'PowerShell',
+    qid: 16,
+    cmd: 'Get-Process',
+    desc: 'Vrátí objekty všech běžících procesů včetně názvu, PID, spotřeby času CPU a operační paměti.',
+    note: 'Zamrzlý proces lze ukončit rutinou Stop-Process -Name notepad -Force nebo podle čísla parametrem -Id.'
+  },
+  {
+    id: 'ps-get-service',
+    cat: 'PowerShell',
+    qid: 16,
+    cmd: 'Get-Service',
+    desc: 'Vypíše všechny systémové služby Windows a jejich aktuální stav (Running nebo Stopped).',
+    note: 'Konkrétní službu lze vybrat přímo názvem, například Get-Service wuauserv.'
+  },
+  {
+    id: 'ps-get-childitem',
+    cat: 'PowerShell',
+    qid: 1,
+    cmd: 'Get-ChildItem',
+    desc: 'Vypíše soubory a podsložky v adresáři nebo klíče ve větvích registru (objektová obdoba dir a ls).',
+    note: 'Parametr -Recurse prohledá podsložky a -Force zobrazí i skryté a systémové položky.'
+  },
+  {
+    id: 'ps-restart-service',
+    cat: 'PowerShell',
+    qid: 14,
+    cmd: 'Restart-Service -Name Spooler',
+    desc: 'Zastaví a znovu spustí zadanou službu Windows (zde službu zařazování tisku Print Spooler).',
+    note: 'Typ spouštění služby mění rutina Set-Service -Name Spooler -StartupType Automatic.'
+  },
+  {
+    id: 'ps-get-winevent',
+    cat: 'PowerShell',
+    qid: 14,
+    cmd: "Get-WinEvent -FilterHashtable @{LogName='Security'; ID=4625} -MaxEvents 5",
+    desc: 'Vyhledá v bezpečnostním protokolu událostí posledních pět záznamů s ID 4625 (neúspěšné přihlášení).',
+    note: 'Moderní náhrada za starší Get-EventLog; podporuje rychlé filtrování v tabulce FilterHashtable.'
+  },
+  {
+    id: 'ps-get-ciminstance',
+    cat: 'PowerShell',
+    qid: 14,
+    cmd: 'Get-CimInstance Win32_BIOS',
+    desc: 'Načte podrobné hardwarové údaje o firmwaru BIOS/UEFI a sériovém čísle desky přes rozhraní CIM.',
+    note: 'Nahrazuje zastaralý nástroj wmic; užitečné jsou také třídy Win32_Processor a Win32_OperatingSystem.'
+  },
+  {
+    id: 'ps-get-computerinfo',
+    cat: 'PowerShell',
+    qid: 14,
+    cmd: 'Get-ComputerInfo',
+    desc: 'Vypíše ucelený souhrn vlastností operačního systému, hardwaru, BIOSu a nainstalovaných aktualizací.',
+    note: 'Objektový výstup lze snadno převést do souborů JSON nebo CSV pro technickou dokumentaci.'
+  },
+  {
+    id: 'ps-get-physicaldisk',
+    cat: 'PowerShell',
+    qid: 16,
+    cmd: 'Get-PhysicalDisk',
+    desc: 'Zobrazí fyzické disky v počítači včetně typu média (SSD nebo HDD), velikosti a stavu zdraví.',
+    note: 'Sloupec HealthStatus Healthy a správný MediaType ověřují správnou detekci SSD pro příkaz TRIM.'
+  },
+  {
+    id: 'ps-get-disk',
+    cat: 'PowerShell',
+    qid: 12,
+    cmd: 'Get-Disk',
+    desc: 'Vypíše přehled logických disků, velikostí, stavu online a použité tabulky oddílů (GPT nebo MBR).',
+    note: 'Navazující rutina Get-Partition zobrazí konkrétní oddíly včetně skrytého oddílu EFI a WinRE.'
+  },
+  {
+    id: 'ps-get-netadapter',
+    cat: 'PowerShell',
+    qid: 15,
+    cmd: 'Get-NetAdapter',
+    desc: 'Zobrazí seznam síťových adaptérů, jejich stav připojení (Up), rychlost linky a MAC adresu.',
+    note: 'Získaný index rozhraní ifIndex lze využít v dalších síťových rutinách modulu NetTCPIP.'
+  },
+  {
+    id: 'ps-get-netipaddress',
+    cat: 'PowerShell',
+    qid: 15,
+    cmd: 'Get-NetIPAddress',
+    desc: 'Vypíše přiřazené IPv4 a IPv6 adresy všech rozhraní včetně délky masky (PrefixLength).',
+    note: 'Otevřená spojení a naslouchající porty v PowerShellu přehledně vypisuje Get-NetTCPConnection.'
+  },
+  {
+    id: 'ps-test-netconnection',
+    cat: 'PowerShell',
+    qid: 15,
+    cmd: 'Test-NetConnection 192.168.1.10 -Port 3389',
+    desc: 'Otestuje dostupnost hostitele (ICMP ping) i prostupnost konkrétního TCP portu (zde RDP 3389).',
+    note: 'Výsledek TcpTestSucceeded True potvrzuje, že cílová služba naslouchá a není blokována firewallem.'
+  },
+  {
+    id: 'ps-resolve-dnsname',
+    cat: 'PowerShell',
+    qid: 15,
+    cmd: 'Resolve-DnsName seznam.cz',
+    desc: 'Provede DNS překlad doménového jména na záznamy A/AAAA přímo jako objekt PowerShellu.',
+    note: 'Přepínačem -Type MX nebo -Server 1.1.1.1 lze dotazovat konkrétní DNS záznamy a servery.'
+  },
+  {
+    id: 'ps-get-localuser',
+    cat: 'PowerShell',
+    qid: 9,
+    cmd: 'Get-LocalUser',
+    desc: 'Vypíše lokální uživatelské účty v systému Windows včetně stavu povolení účtu.',
+    note: 'Pro vytváření účtů a přidávání do skupin slouží rutiny New-LocalUser a Add-LocalGroupMember.'
+  },
+  {
+    id: 'ps-get-itemproperty',
+    cat: 'PowerShell',
+    qid: 4,
+    cmd: 'Get-ItemProperty "HKLM:\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"',
+    desc: 'Přečte hodnoty klíče v registru Windows (zde edici, verzi a číslo sestavení systému).',
+    note: 'PowerShell přistupuje k registrům jako k diskům (HKLM:, HKCU:); hodnoty upravuje rutina Set-ItemProperty.'
+  },
+  {
+    id: 'ps-get-mpcomputerstatus',
+    cat: 'PowerShell',
+    qid: 10,
+    cmd: 'Get-MpComputerStatus',
+    desc: 'Zobrazí stav ochrany Microsoft Defender Antivirus, stáří virových definic a aktivní štíty.',
+    note: 'Rychlou antivirovou kontrolu z PowerShellu spustí rutina Start-MpScan -ScanType QuickScan.'
+  },
+
+  /* ============================ Linux Bash (16) ============================ */
+  {
+    id: 'bash-ls-lah',
+    cat: 'Linux Bash',
+    qid: 18,
+    cmd: 'ls -lah',
+    desc: 'Vypíše obsah adresáře v podrobném formátu (-l) včetně skrytých souborů (-a) a čitelných velikostí (-h).',
+    note: 'První znak řádku určuje typ položky (- soubor, d adresář, l odkaz), následuje 9 znaků práv rwx.'
+  },
+  {
+    id: 'bash-chmod-750',
+    cat: 'Linux Bash',
+    qid: 18,
+    cmd: 'chmod 750 skript.sh',
+    desc: 'Nastaví přístupová práva v osmičkovém tvaru: vlastník rwx (7), skupina r-x (5), ostatní bez práv (0).',
+    note: 'Váhy práv jsou r=4, w=2, x=1; symbolický zápis pro přidání spuštění vlastníkovi je chmod u+x skript.sh.'
+  },
+  {
+    id: 'bash-chown',
+    cat: 'Linux Bash',
+    qid: 18,
+    cmd: 'sudo chown uzivatel:skupina -R slozka',
+    desc: 'Rekurzivně (-R) změní vlastníka i vlastnící skupinu adresáře a všech položek uvnitř.',
+    note: 'Pro změnu samotné skupiny lze použít zkrácený zápis sudo chown :skupina slozka.'
+  },
+  {
+    id: 'bash-systemctl-status',
+    cat: 'Linux Bash',
+    qid: 18,
+    cmd: 'systemctl status ssh',
+    desc: 'Zobrazí aktuální stav systemd služby, její hlavní PID, využití paměti a poslední řádky logu.',
+    note: 'Další akce jsou start, stop, restart, reload a enable --now (zapne okamžitě i automaticky po startu).'
+  },
+  {
+    id: 'bash-journalctl',
+    cat: 'Linux Bash',
+    qid: 18,
+    cmd: 'journalctl -u ssh -b -p err',
+    desc: 'Zobrazí chybové záznamy (-p err) služby ssh (-u) v deníku systemd-journald od posledního startu (-b).',
+    note: 'Bez parametru -u vypíše systémové chyby všech jednotek; služby, které selhaly, odhalí systemctl --failed.'
+  },
+  {
+    id: 'bash-ps-aux',
+    cat: 'Linux Bash',
+    qid: 18,
+    cmd: 'ps aux',
+    desc: 'Vypíše snímek všech běžících procesů všech uživatelů včetně PID, zátěže CPU a paměti.',
+    note: 'Korektní ukončení procesu zajistí kill -15 PID (SIGTERM), vynucené sestřelení pak kill -9 PID (SIGKILL).'
+  },
+  {
+    id: 'bash-grep-rn',
+    cat: 'Linux Bash',
+    qid: 18,
+    cmd: 'grep -rn "Port" /etc/ssh',
+    desc: 'Rekurzivně (-r) vyhledá textový vzor v souborech zadané složky a vypíše čísla řádků (-n).',
+    note: 'Přepínač -i ignoruje velikost písmen a -E zapíná rozšířené regulární výrazy.'
+  },
+  {
+    id: 'bash-find',
+    cat: 'Linux Bash',
+    qid: 18,
+    cmd: 'find /var/log -name "*.log" -mtime -7',
+    desc: 'Vyhledá v adresářovém stromu soubory vyhovující masce jména změněné za posledních 7 dní.',
+    note: 'Užitečný parametr -size +50M vyhledá velké soubory; k potlačení chyb oprávnění slouží přesměrování stderr.'
+  },
+  {
+    id: 'bash-tar-czvf',
+    cat: 'Linux Bash',
+    qid: 18,
+    cmd: 'tar -czvf zaloha.tar.gz /etc',
+    desc: 'Vytvoří (-c) komprimovaný archiv gzip (-z) z adresáře /etc s výpisem zpracovaných souborů (-v).',
+    note: 'Pro rozbalení archivu do cílové složky slouží příkaz tar -xzvf zaloha.tar.gz -C /tmp/obnova.'
+  },
+  {
+    id: 'bash-rsync',
+    cat: 'Linux Bash',
+    qid: 5,
+    cmd: 'rsync -avh --delete /home/student/ /mnt/zaloha/',
+    desc: 'Rychle synchronizuje složky se zachováním práv (-a) a smazáním položek odstraněných ze zdroje (--delete).',
+    note: 'Pozor na koncové lomítko u zdrojové složky; funguje i bezpečně po síti přes SSH.'
+  },
+  {
+    id: 'bash-apt-update',
+    cat: 'Linux Bash',
+    qid: 17,
+    cmd: 'sudo apt update && sudo apt upgrade',
+    desc: 'Stáhne aktuální seznamy balíčků z repozitářů a následně aktualizuje nainstalovaný software (Debian/Ubuntu).',
+    note: 'Instalace probíhá přes apt install, úplné odstranění včetně konfiguračních souborů zajišťuje apt purge.'
+  },
+  {
+    id: 'bash-df-h',
+    cat: 'Linux Bash',
+    qid: 2,
+    cmd: 'df -h',
+    desc: 'Vypíše obsazení a volné místo na všech připojených souborových systémech v čitelných jednotkách.',
+    note: 'Přepínač df -i ukáže obsazení i-uzlů (inodes); velikost konkrétní složky zjistí du -sh slozka.'
+  },
+  {
+    id: 'bash-lsblk-f',
+    cat: 'Linux Bash',
+    qid: 19,
+    cmd: 'lsblk -f',
+    desc: 'Zobrazí strom blokových zařízení a oddílů včetně souborového systému, UUID a přípojných bodů.',
+    note: 'Podrobnosti o formátu oddílů a UUID pro zápis do /etc/fstab poskytuje také příkaz sudo blkid.'
+  },
+  {
+    id: 'bash-fstab',
+    cat: 'Linux Bash',
+    qid: 2,
+    cmd: '/etc/fstab',
+    desc: 'Konfigurační soubor definující automatické připojování lokálních i síťových oddílů při startu Linuxu.',
+    note: 'Oddíly se připojují přes UUID; správnost upraveného souboru otestujete bez restartu příkazem sudo mount -a.'
+  },
+  {
+    id: 'bash-ip-addr',
+    cat: 'Linux Bash',
+    qid: 19,
+    cmd: 'ip addr',
+    desc: 'Moderní nástroj z balíku iproute2 pro výpis síťových rozhraní, MAC adres a přiřazených IP adres.',
+    note: 'Nahradil zastaralý ifconfig; směrovací tabulku zobrazuje ip route a sousedy v síti ip neigh.'
+  },
+  {
+    id: 'bash-ss-tulpen',
+    cat: 'Linux Bash',
+    qid: 19,
+    cmd: 'sudo ss -tulpen',
+    desc: 'Vypíše naslouchající (-l) TCP (-t) a UDP (-u) porty s číselným zápisem (-n) a vlastnícím procesem (-p).',
+    note: 'Nahrazuje zastaralý netstat; přepínač -e přidává rozšířené informace o vlastníku a soketu.'
+  },
+
+  /* ============================ MS-DOS (16) ============================ */
+  {
+    id: 'dos-config-sys',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'C:\\CONFIG.SYS',
+    desc: 'Hlavní konfigurační soubor MS-DOSu zpracovávaný jádrem před startem shellu; zavádí ovladače a limity systému.',
+    note: 'Obsahuje direktivy typu DEVICE=, FILES=40, BUFFERS=20, LASTDRIVE=Z a případně sekce bootovacího [MENU].'
+  },
+  {
+    id: 'dos-autoexec-bat',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'C:\\AUTOEXEC.BAT',
+    desc: 'Dávkový soubor spouštěný automaticky po načtení COMMAND.COM pro nastavení prostředí a rezidentních nástrojů.',
+    note: 'Typicky začíná @ECHO OFF, nastavuje PATH, PROMPT, proměnné SET a zavádí myš či klávesnici.'
+  },
+  {
+    id: 'dos-himem-sys',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'DEVICE=C:\\DOS\\HIMEM.SYS',
+    desc: 'Direktiva v CONFIG.SYS aktivující správce rozšířené paměti XMS nad 1 MiB a vysokou paměť HMA.',
+    note: 'Nezbytný předpoklad pro uvolnění konvenční paměti i pro spuštění grafické nadstavby Windows 3.x.'
+  },
+  {
+    id: 'dos-emm386-noems',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'DEVICE=C:\\DOS\\EMM386.EXE NOEMS',
+    desc: 'Direktiva v CONFIG.SYS zpřístupňující bloky horní paměti UMB (640 KiB až 1 MiB) pro ovladače a TSR.',
+    note: 'Parametr NOEMS uvolní více UMB bez emulace EMS; starší hry vyžadující expandovanou paměť používají RAM.'
+  },
+  {
+    id: 'dos-high-umb',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'DOS=HIGH,UMB',
+    desc: 'Direktiva v CONFIG.SYS přesouvající část jádra DOSu do vysoké paměti HMA a povolující bloky UMB.',
+    note: 'Po jejím zapnutí lze zavádět ovladače v CONFIG.SYS pomocí DEVICEHIGH= a programy v AUTOEXEC.BAT přes LH.'
+  },
+  {
+    id: 'dos-lh-mouse',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'LH C:\\DOS\\MOUSE.COM',
+    desc: 'Příkaz LOADHIGH (LH) zavede rezidentní program (TSR) do horní paměti UMB místo konvenční paměti.',
+    note: 'Šetří cenný prostor pod 640 KiB; stejně se zavádějí i DOSKEY, SMARTDRV.EXE nebo MSCDEX.EXE.'
+  },
+  {
+    id: 'dos-path',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'PATH C:\\DOS;C:\\NC',
+    desc: 'Nastaví seznam složek oddělených středníkem, ve kterých interpret hledá spustitelné programy.',
+    note: 'Pokud příkaz není v aktuálním adresáři ani v PATH, systém vypíše chybu Bad command or file name.'
+  },
+  {
+    id: 'dos-prompt',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'PROMPT $P$G',
+    desc: 'Nastaví podobu příkazové výzvy tak, aby zobrazovala aktuální cestu ($P) a znak větší než ($G).',
+    note: 'Výsledkem je známá výzva typu C:\\DOS a znak větší než místo strohého C bez cesty.'
+  },
+  {
+    id: 'dos-country',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'COUNTRY=042,852,C:\\DOS\\COUNTRY.SYS',
+    desc: 'Direktiva v CONFIG.SYS nastavující národní formáty data a času (042/420) a kódovou stránku 852.',
+    note: 'Pro českou klávesnici a zobrazení v konzoli se v AUTOEXEC.BAT doplňuje MODE CON a KEYB CZ.'
+  },
+  {
+    id: 'dos-dir-pw',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'DIR /P /W',
+    desc: 'Vnitřní příkaz vypisující obsah adresáře po jednotlivých obrazovkách (/P) nebo ve sloupcích (/W).',
+    note: 'Skryté soubory zobrazí /A:H; další vnitřní příkazy jsou CD, MD, RD, COPY, DEL, TYPE a CLS.'
+  },
+  {
+    id: 'dos-attrib',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'ATTRIB +R +H C:\\AUTOEXEC.BAT',
+    desc: 'Vnější příkaz nastavující atributy souboru: jen pro čtení (+R), skrytý (+H), systémový (+S) a archiv (+A).',
+    note: 'Znak mínus atribut odebere (např. ATTRIB -R umožní smazání souboru při chybě Access denied).'
+  },
+  {
+    id: 'dos-xcopy',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'XCOPY C:\\PROJEKT A:\\ZALOHA /S /E /Y',
+    desc: 'Zkopíruje celé větve adresářů včetně podsložek (/S), prázdných složek (/E) a bez dotazu na přepsání (/Y).',
+    note: 'Na rozdíl od vnitřního příkazu COPY umí XCOPY kopírovat celý strom adresářů najednou.'
+  },
+  {
+    id: 'dos-mem-cp',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'MEM /C /P',
+    desc: 'Zobrazí rozložení konvenční, horní (UMB) i rozšířené (XMS) paměti po programech (/C) a stránkách (/P).',
+    note: 'Slouží ke kontrole, zda se podařilo uvolnit dostatek konvenční paměti pod 640 KiB (cíl bývá přes 600 KiB).'
+  },
+  {
+    id: 'dos-format-s',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'FORMAT A: /S',
+    desc: 'Naformátuje disketu nebo oddíl a přepínačem /S na ni rovnou uloží spouštěcí systémové soubory DOSu.',
+    note: 'Rychlé formátování bez kontroly povrchu zajistí /Q; bez /S vytvoří jen prázdný datový svazek.'
+  },
+  {
+    id: 'dos-sys-a',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'SYS A:',
+    desc: 'Přenese zaváděcí soubory IO.SYS, MSDOS.SYS a COMMAND.COM na disk bez ztráty stávajících dat.',
+    note: 'Opraví nespustitelné médium hlásící chybu Non-system disk nebo Missing operating system.'
+  },
+  {
+    id: 'dos-fdisk',
+    cat: 'MS-DOS',
+    qid: 3,
+    cmd: 'FDISK',
+    desc: 'Interaktivní nástroj MS-DOSu pro vytváření, mazání a označování aktivního oddílu v tabulce MBR.',
+    note: 'Nově vytvořený oddíl je před použitím nutné naformátovat příkazem FORMAT.'
+  },
+
+  /* ============================ Registry & Boot (16) ============================ */
+  {
+    id: 'reg-regedit',
+    cat: 'Registry & Boot',
+    qid: 4,
+    cmd: 'regedit.exe',
+    desc: 'Spustí grafický Editor registru Windows pro prohlížení a úpravu klíčů, hodnot a export souborů .reg.',
+    note: 'Změny se ukládají okamžitě; před úpravou kritických větví vždy exportujte zálohu a vytvořte bod obnovení.'
+  },
+  {
+    id: 'reg-hklm-services',
+    cat: 'Registry & Boot',
+    qid: 4,
+    cmd: 'HKLM\\SYSTEM\\CurrentControlSet\\Services',
+    desc: 'Větev registru uchovávající konfiguraci všech systémových služeb a jaderných ovladačů Windows.',
+    note: 'Hodnota Start určuje způsob spuštění ovladače či služby (např. při bootu, automaticky nebo zakázáno).'
+  },
+  {
+    id: 'reg-hkcu-run',
+    cat: 'Registry & Boot',
+    qid: 4,
+    cmd: 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run',
+    desc: 'Klíč registru obsahující programy spouštěné automaticky při přihlášení aktuálního uživatele.',
+    note: 'Obdoba pod HKLM platí pro všechny uživatele; hodnotu lze vypsat i nástrojem reg query.'
+  },
+  {
+    id: 'reg-hklm-wow64',
+    cat: 'Registry & Boot',
+    qid: 4,
+    cmd: 'HKLM\\SOFTWARE\\WOW6432Node',
+    desc: 'Přesměrovaná větev registru na 64bitových Windows pro nastavení 32bitových aplikací bez kolizí.',
+    note: 'Odděluje cesty a knihovny starších 32bitových programů od nativních 64bitových aplikací.'
+  },
+  {
+    id: 'reg-config-dir',
+    cat: 'Registry & Boot',
+    qid: 4,
+    cmd: 'C:\\Windows\\System32\\config\\',
+    desc: 'Systémová složka obsahující fyzické binární soubory větví registru (SYSTEM, SOFTWARE, SAM, SECURITY).',
+    note: 'Osobní nastavení každého uživatele (větev HKCU) je uloženo v souboru NTUSER.DAT v jeho profilu.'
+  },
+  {
+    id: 'reg-query',
+    cat: 'Registry & Boot',
+    qid: 4,
+    cmd: 'reg query HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run',
+    desc: 'Vypíše z příkazové řádky podklíče a hodnoty zadaného klíče v registru Windows.',
+    note: 'Nástroj reg podporuje dále příkazy add, delete, export a import pro dávkovou správu.'
+  },
+  {
+    id: 'reg-add-longpaths',
+    cat: 'Registry & Boot',
+    qid: 4,
+    cmd: 'reg add HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem /v LongPathsEnabled /t REG_DWORD /d 1 /f',
+    desc: 'Zapíše hodnotu typu REG_DWORD do registru z příkazové řádky (zde povolení cest delších než 260 znaků).',
+    note: 'Přepínač /v určuje název hodnoty, /t datový typ, /d data a /f přepíše bez potvrzení.'
+  },
+  {
+    id: 'reg-export',
+    cat: 'Registry & Boot',
+    qid: 4,
+    cmd: 'reg export HKCU\\Software\\MojeApp C:\\zaloha.reg',
+    desc: 'Uloží vybranou větev registru do čitelného textového souboru .reg pro zálohu nebo přenos nastavení.',
+    note: 'Opakem je příkaz reg import C:\\zaloha.reg nebo dvojklik na soubor .reg v Průzkumníku.'
+  },
+  {
+    id: 'boot-bcdedit-enum',
+    cat: 'Registry & Boot',
+    qid: 16,
+    cmd: 'bcdedit /enum',
+    desc: 'Zobrazí záznamy zavaděče Windows v databázi BCD (Boot Configuration Data).',
+    note: 'Parametr /enum firmware vypíše položky UEFI NVRAM; /set {current} safeboot minimal zapne nouzový režim.'
+  },
+  {
+    id: 'boot-bcdboot',
+    cat: 'Registry & Boot',
+    qid: 10,
+    cmd: 'bcdboot C:\\Windows',
+    desc: 'Vytvoří nebo opraví spouštěcí soubory zavaděče Windows a úložiště BCD na systémovém oddílu ESP.',
+    note: 'Používá se v prostředí WinRE při poškozeném startu Windows nebo při nastavování dual-bootu.'
+  },
+  {
+    id: 'boot-reagentc-info',
+    cat: 'Registry & Boot',
+    qid: 11,
+    cmd: 'reagentc /info',
+    desc: 'Zobrazí stav a přesné umístění záchranného prostředí Windows Recovery Environment (WinRE).',
+    note: 'Příkaz reagentc /enable prostředí zapne a reagentc /boottore naplánuje spuštění WinRE při příštím startu.'
+  },
+  {
+    id: 'boot-msconfig',
+    cat: 'Registry & Boot',
+    qid: 11,
+    cmd: 'msconfig',
+    desc: 'Spustí nástroj Konfigurace systému pro nastavení diagnostického startu, nouzového režimu a boot menu.',
+    note: 'Na kartě Zavádění lze nastavit Bezpečné spuštění (Safe Boot) nebo časový limit výběru operačního systému.'
+  },
+  {
+    id: 'boot-shutdown-fw',
+    cat: 'Registry & Boot',
+    qid: 4,
+    cmd: 'shutdown /r /fw /t 0',
+    desc: 'Okamžitě restartuje počítač přímo do rozhraní nastavení firmwaru UEFI Setup.',
+    note: 'Varianta shutdown /r /o /t 0 otevře při restartu nabídku možností obnovení prostředí WinRE.'
+  },
+  {
+    id: 'boot-efibootmgr',
+    cat: 'Registry & Boot',
+    qid: 4,
+    cmd: 'efibootmgr -v',
+    desc: 'Vypíše z Linuxu podrobné bootovací položky uložené v paměti NVRAM firmwaru UEFI včetně cest k .efi.',
+    note: 'Přítomnost adresáře /sys/firmware/efi potvrzuje, že systém běží v režimu UEFI místo staršího BIOSu.'
+  },
+  {
+    id: 'boot-etc-default-grub',
+    cat: 'Registry & Boot',
+    qid: 17,
+    cmd: '/etc/default/grub',
+    desc: 'Hlavní textový konfigurační soubor linuxového zavaděče GRUB2 (prodleva nabídky, výchozí položka).',
+    note: 'Po úpravě je nutné vygenerovat výsledný /boot/grub/grub.cfg příkazem sudo update-grub.'
+  },
+  {
+    id: 'boot-grub-install',
+    cat: 'Registry & Boot',
+    qid: 17,
+    cmd: 'grub-install --target=x86_64-efi --efi-directory=/boot/efi',
+    desc: 'Nainstaluje nebo opraví zavaděč GRUB2 na oddíl ESP v systému s firmwarem UEFI.',
+    note: 'U staršího BIOSu s tabulkou MBR se zadává přímo celý disk, například sudo grub-install /dev/sda.'
+  }
+];
+
+</script>
 <script data-src="content/prg_guides.js">
 /* Vizuální průvodci prostředím programů pro okruhy PRG 1–12 ("Kde to v programu najít"). */
 window.PRG_GUIDES = window.PRG_GUIDES || [];
@@ -56197,12 +57562,30 @@ window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = set
 /* ======================================================================
    Toasty a dialogy
    ====================================================================== */
+function removeToastEl(el) {
+  if (!el) return;
+  clearTimeout(el._hideTimer);
+  clearTimeout(el._rmTimer);
+  el.remove();
+}
 function toast(msg, kind) {
   const box = $('#toasts');
-  const t = h('div', { class: 'toast' + (kind ? ' toast-' + kind : ''), text: msg });
+  if (!box) return;
+  const text = String(msg == null ? '' : msg);
+  const last = box.lastElementChild;
+  if (last && last.textContent === text) {
+    removeToastEl(last);
+  }
+  while (box.children.length >= 3) {
+    removeToastEl(box.firstElementChild);
+  }
+  const t = h('div', { class: 'toast' + (kind ? ' toast-' + kind : ''), text: text });
   box.appendChild(t);
   requestAnimationFrame(() => t.classList.add('in'));
-  setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, kind === 'error' ? 6000 : 3200);
+  t._hideTimer = setTimeout(() => {
+    t.classList.remove('in');
+    t._rmTimer = setTimeout(() => removeToastEl(t), 300);
+  }, kind === 'error' ? 6000 : 3200);
 }
 
 function confirmDialog(o) {
@@ -56616,6 +57999,7 @@ function emptyCjStore() {
     seznam: emptyCjSeznam(),
     vynatky: {},
     quizDifficulty: 'easy',
+    quizLobbyTab: 'rozbory',
     customRozbory: {}
   };
 }
@@ -56642,6 +58026,7 @@ function sanitizeCjStore(raw) {
   if (typeof raw.trida === 'string') s.trida = raw.trida;
   s.odevzdano = Boolean(raw.odevzdano);
   s.quizDifficulty = (raw.quizDifficulty === 'normal' || raw.quizDifficulty === 'hard') ? raw.quizDifficulty : 'easy';
+  s.quizLobbyTab = raw.quizLobbyTab === 'okruhy' ? 'okruhy' : 'rozbory';
   if (Array.isArray(raw.seznam)) {
     const seznam = emptyCjSeznam();
     for (let i = 0; i < 20; i++) {
@@ -57194,6 +58579,7 @@ function recordQuizAnswer(id, isCorrect) {
   }
   subjStore().quiz.stats[key] = st;
   saveNow();
+  if (typeof paintBottomNavBadges === 'function') paintBottomNavBadges();
   return st;
 }
 function renderRozborReportInto(importBoxEl, workId, onAction) {
@@ -57465,8 +58851,10 @@ function beep(times, freq) {
 }
 
 /* ======================================================================
-   Router
+   Router & navigace
    ====================================================================== */
+let exam = null;
+let lastDrawnId = null;
 let cleanups = [];
 function onLeave(fn) { cleanups.push(fn); }
 function parseRoute() {
@@ -57488,23 +58876,80 @@ function setTitle(t) {
   document.title = t ? t + ' · Maturita ' + s.code : 'Maturita ' + s.code + ' – ' + s.name + ' – příprava a zkouška nanečisto';
 }
 
+function paintBottomNavBadges() {
+  const subjKey = activeSubjectKey();
+  const kvizBadge = $('#bnav-badge-kviz');
+  if (kvizBadge) {
+    let due = 0;
+    try {
+      const sum = computeQuizSummary(allEffQuizItems());
+      due = sum && sum.due ? sum.due : 0;
+    } catch (e) { due = 0; }
+    if (due > 0) {
+      kvizBadge.textContent = due > 99 ? '99+' : String(due);
+      kvizBadge.hidden = false;
+    } else {
+      kvizBadge.textContent = '';
+      kvizBadge.hidden = true;
+    }
+  }
+  const zkBadge = $('#bnav-badge-zkouska');
+  if (zkBadge) {
+    const examLive = !!(exam && (exam.phase === 'prep' || exam.phase === 'speech' || exam.phase === 'practical'));
+    zkBadge.hidden = !examLive;
+  }
+  const cetbaBadge = $('#bnav-badge-cetba');
+  if (cetbaBadge) {
+    if (subjKey === 'cj') {
+      const cjState = store.cj || emptyCjStore();
+      let filled = 0;
+      if (typeof window.cjValidateSeznam === 'function') {
+        const val = window.cjValidateSeznam(cjState);
+        if (val && val.filled != null) filled = val.filled;
+      } else {
+        const arr = Array.isArray(cjState.seznam) ? cjState.seznam : [];
+        filled = arr.filter((r) => r && (r.workId || (r.custom && (r.custom.autor || r.custom.nazev)))).length;
+      }
+      cetbaBadge.textContent = filled >= 20 ? '20✓' : (filled + '/20');
+      cetbaBadge.hidden = false;
+    } else {
+      cetbaBadge.textContent = '';
+      cetbaBadge.hidden = true;
+    }
+  }
+}
+window.paintBottomNavBadges = paintBottomNavBadges;
+
 function paintSubjectUI() {
   const s = curSubj();
-  const isCj = s.key === 'cj';
+  document.documentElement.dataset.subject = s.key;
   const mark = $('#brand-mark');
   const subname = $('#brand-subname');
   const link = $('#brand-link');
-  const navEditor = $('#nav-editor');
-  const navCetba = $('#nav-cetba');
   if (mark) mark.textContent = s.code;
   if (subname) subname.textContent = s.name;
   if (link) link.setAttribute('aria-label', 'Maturita ' + s.code + ' – přehled otázek');
-  if (navEditor) navEditor.hidden = isCj;
-  if (navCetba) navCetba.hidden = !isCj;
+
+  const navMap = {
+    os: 'prikazy',
+    as: 'pruvodce',
+    prg: 'editor',
+    cj: 'cetba'
+  };
+  const activeTool = navMap[s.key] || 'prikazy';
+  ['prikazy', 'pruvodce', 'editor', 'cetba'].forEach((k) => {
+    const hide = k !== activeTool;
+    const topEl = $('#nav-' + k);
+    const botEl = $('#bnav-' + k);
+    if (topEl) topEl.hidden = hide;
+    if (botEl) botEl.hidden = hide;
+  });
+
   document.querySelectorAll('#subject-switch .subject-btn').forEach((btn) => {
     const active = btn.dataset.subj === s.key;
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
+  paintBottomNavBadges();
 }
 
 async function switchSubject(nextKey) {
@@ -57553,17 +58998,59 @@ async function switchSubject(nextKey) {
     location.hash = '#/';
     return;
   }
-  if (r.name === 'editor' && nextKey === 'cj') {
+  if (r.name === 'prikazy' && nextKey !== 'os') {
+    location.hash = '#/';
+    return;
+  }
+  if (r.name === 'pruvodce' && nextKey !== 'as') {
+    location.hash = '#/';
+    return;
+  }
+  if (r.name === 'editor' && nextKey !== 'prg') {
     location.hash = '#/';
     return;
   }
   route();
 }
 
+function bindBottomNavBounce() {
+  document.querySelectorAll('.bottom-nav-link').forEach((link) => {
+    if (link.dataset.bounceBound) return;
+    link.dataset.bounceBound = '1';
+    link.addEventListener('click', () => {
+      link.classList.remove('is-bouncing');
+      void link.offsetWidth;
+      link.classList.add('is-bouncing');
+      clearTimeout(link._bounceTimer);
+      link._bounceTimer = setTimeout(() => {
+        link.classList.remove('is-bouncing');
+      }, 320);
+    });
+  });
+}
+
+function renderWrongSubjectCard(targetKey, title, desc, btnId, btnLabel) {
+  setTitle(title);
+  main.appendChild(h('section', { class: 'panel empty', id: 'wrong-subject-card' },
+    h('h1', { text: title }),
+    h('p', { text: desc }),
+    h('div', { class: 'exam-actions quiz-empty-actions' },
+      h('button', {
+        class: 'btn btn-primary',
+        id: btnId,
+        type: 'button',
+        onclick: () => switchSubject(targetKey)
+      }, btnLabel),
+      h('a', { class: 'btn', id: 'btn-wrong-subject-home', href: '#/', text: 'Zpět na přehled' })
+    )
+  ));
+}
+
 document.querySelectorAll('#subject-switch .subject-btn').forEach((btn) => {
   btn.addEventListener('click', () => switchSubject(btn.dataset.subj));
 });
 paintSubjectUI();
+bindBottomNavBounce();
 
 function route() {
   const prev = routeName;
@@ -57580,8 +59067,14 @@ function route() {
   }
   routeName = r.name;
   const activeNavKey = r.name === 'otazka' ? 'prehled' : r.name === 'trener' ? 'cetba' : r.name;
+  const activeBnavKey = r.name === 'nahravky' ? 'pokrok' : activeNavKey;
   document.querySelectorAll('.nav-link').forEach((a) => {
     const on = a.dataset.route === activeNavKey;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.bottom-nav-link').forEach((a) => {
+    const on = a.dataset.route === activeBnavKey;
     a.classList.toggle('active', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -57590,7 +59083,45 @@ function route() {
   try {
     if (r.name === 'otazka') viewDetail(parseInt(argClean, 10));
     else if (r.name === 'zkouska') viewExam(argClean ? parseInt(argClean, 10) : null);
-    else if (r.name === 'editor') viewEditor(argClean ? parseInt(argClean, 10) : null);
+    else if (r.name === 'prikazy') {
+      if (activeSubjectKey() !== 'os') {
+        renderWrongSubjectCard(
+          'os',
+          'Příkazy jsou pro Operační systémy (OS)',
+          'Aktuálně máš vybraný předmět ' + curSubj().name + '. Přepni na OS pro zobrazení taháku příkazů.',
+          'btn-switch-to-os-prikazy',
+          'Přepnout na OS a otevřít Příkazy'
+        );
+      } else {
+        viewOsCommands();
+      }
+    }
+    else if (r.name === 'pruvodce') {
+      if (activeSubjectKey() !== 'as') {
+        renderWrongSubjectCard(
+          'as',
+          'Průvodce je pro Aplikační software (AS)',
+          'Aktuálně máš vybraný předmět ' + curSubj().name + '. Přepni na AS pro zobrazení taháku zkratek a 23 map prostředí.',
+          'btn-switch-to-as-pruvodce',
+          'Přepnout na AS a otevřít Průvodce'
+        );
+      } else {
+        viewAsGuides();
+      }
+    }
+    else if (r.name === 'editor') {
+      if (activeSubjectKey() !== 'prg') {
+        renderWrongSubjectCard(
+          'prg',
+          'Editor kódu je pro Programování (PRG)',
+          'Aktuálně máš vybraný předmět ' + curSubj().name + '. Přepni na PRG pro otevření živého editoru kódu.',
+          'btn-switch-to-prg-editor',
+          'Přepnout na PRG a otevřít Editor'
+        );
+      } else {
+        viewEditor(argClean ? parseInt(argClean, 10) : null);
+      }
+    }
     else if (r.name === 'cetba') {
       if (typeof window.viewCetba === 'function') {
         window.viewCetba(main);
@@ -57649,9 +59180,10 @@ function route() {
     console.error(err);
     main.appendChild(h('section', { class: 'empty' }, h('h1', { text: 'Něco se pokazilo' }), h('p', { text: String(err && err.message || err) })));
   }
+  paintBottomNavBadges();
   fitAll(main);
   requestAnimationFrame(() => fitAll(main));
-  if (prev !== r.name || r.name === 'otazka' || r.name === 'kviz' || r.name === 'editor' || r.name === 'cetba' || r.name === 'trener') window.scrollTo(0, 0);
+  if (prev !== r.name || r.name === 'otazka' || r.name === 'kviz' || r.name === 'editor' || r.name === 'prikazy' || r.name === 'pruvodce' || r.name === 'cetba' || r.name === 'trener') window.scrollTo(0, 0);
   const t = $('h1', main);
   if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
 }
@@ -57660,7 +59192,7 @@ window.addEventListener('hashchange', route);
 /* ======================================================================
    Přehled otázek aktivního předmětu
    ====================================================================== */
-const filterState = { group: 'all', status: 'all', q: '', cjScope: 'all', cjLz: 'all' };
+const filterState = { group: 'all', status: 'all', q: '', cjScope: 'all', cjLz: 'all', drawerOpen: false };
 const quizFilterState = { scope: 'all', q: '' };
 
 function asciiSlug(s) {
@@ -57744,14 +59276,14 @@ function viewOverview() {
     const isOk = !!(val && val.ok);
     const valText = val
       ? (isOk
-        ? 'Seznam splňuje maturitní pravidla (' + (val.mode === 'new' ? 'nová pravidla' : 'stávající pravidla') + ').'
-        : (val.errors && val.errors.length ? val.errors[0] + (val.errors.length > 1 ? ' (+' + (val.errors.length - 1) + ' další)' : '') : 'Seznam ještě nesplňuje všechna pravidla.'))
-      : (filledCnt === 20 ? 'Vybráno všech 20 děl.' : 'Vyber 20 děl ve formuláři Četba.');
+        ? (val.mode === 'new' ? 'Nová pravidla' : 'Stávající pravidla')
+        : (val.errors && val.errors.length ? val.errors[0] + (val.errors.length > 1 ? ' (+' + (val.errors.length - 1) + ' další)' : '') : 'Doplň chybějící požadavky seznamu.'))
+      : (filledCnt === 20 ? 'Připraveno ke kontrole.' : 'Vyber díla ve formuláři Četba.');
 
-    cjBanner = h('section', { class: 'panel cj-overview-banner', id: 'cj-overview-banner', 'aria-label': 'Stav seznamu četby' },
+    cjBanner = h('div', { class: 'cj-overview-banner', id: 'cj-overview-banner', role: 'region', 'aria-label': 'Stav seznamu četby' },
       h('div', { class: 'cj-banner-copy' },
         h('div', { class: 'cj-banner-title-row' },
-          h('h2', { id: 'cj-overview-list-title', text: 'Můj seznam četby (' + filledCnt + '/20 děl)' }),
+          h('h2', { id: 'cj-overview-list-title', text: 'Můj seznam: ' + filledCnt + '/20 děl' }),
           h('span', {
             class: 'tag ' + (isOk ? 'tag-status-umim' : 'tag-edited'),
             id: 'cj-overview-val-badge',
@@ -57762,35 +59294,38 @@ function viewOverview() {
         h('p', { class: 'muted-hint', id: 'cj-overview-val-hint', text: valText })
       ),
       h('div', { class: 'cj-banner-actions' },
-        h('a', { class: 'btn btn-primary btn-sm', id: 'btn-cj-goto-cetba', href: '#/cetba', text: 'Formulář četby (20 děl) →' }),
+        h('a', { class: 'btn btn-primary btn-sm', id: 'btn-cj-goto-cetba', href: '#/cetba', text: 'Formulář četby →' }),
         h('a', { class: 'btn btn-sm', id: 'btn-cj-goto-trener', href: '#/trener', text: 'Trenér výňatku →' })
       )
     );
   }
 
-  const summary = h('section', { class: 'panel overview-summary', 'aria-label': 'Souhrn přípravy' },
-    h('div', { class: 'summary-metrics' },
-      h('div', { class: 'metric' },
-        h('span', { class: 'metric-val', id: 'sum-umim', text: String(counts.umim) }),
-        h('span', { class: 'metric-lbl', text: 'Umím z ' + total })
-      ),
-      h('div', { class: 'metric' },
-        h('span', { class: 'metric-val', id: 'sum-nacvicuji', text: String(counts.nacvicuji) }),
-        h('span', { class: 'metric-lbl', text: 'Nacvičuji' })
-      ),
-      h('div', { class: 'metric' },
-        h('span', { class: 'metric-val', id: 'sum-nenacviceno', text: String(counts.nenacviceno) }),
-        h('span', { class: 'metric-lbl', text: 'Nenacvičeno' })
-      ),
-      h('div', { class: 'metric' },
-        h('span', { class: 'metric-val', id: 'sum-pokusy', text: String(attemptsCount) }),
-        h('span', { class: 'metric-lbl', text: plural(attemptsCount, ['pokus celkem', 'pokusy celkem', 'pokusů celkem']).replace(/^\d+\s+/, '') })
+  const summary = h('section', { class: 'panel overview-strip overview-summary', 'aria-label': 'Souhrn přípravy' },
+    h('div', { class: 'overview-strip-top' },
+      h('div', { class: 'summary-metrics' },
+        h('div', { class: 'metric' },
+          h('span', { class: 'metric-val', id: 'sum-umim', text: String(counts.umim) }),
+          h('span', { class: 'metric-lbl', text: 'Umím z ' + total })
+        ),
+        h('div', { class: 'metric' },
+          h('span', { class: 'metric-val', id: 'sum-nacvicuji', text: String(counts.nacvicuji) }),
+          h('span', { class: 'metric-lbl', text: 'Nacvičuji' })
+        ),
+        h('div', { class: 'metric' },
+          h('span', { class: 'metric-val', id: 'sum-nenacviceno', text: String(counts.nenacviceno) }),
+          h('span', { class: 'metric-lbl', text: 'Nenacvičeno' })
+        ),
+        h('div', { class: 'metric' },
+          h('span', { class: 'metric-val', id: 'sum-pokusy', text: String(attemptsCount) }),
+          h('span', { class: 'metric-lbl', text: plural(attemptsCount, ['pokus celkem', 'pokusy celkem', 'pokusů celkem']).replace(/^\d+\s+/, '') })
+        )
       )
     ),
     h('div', { class: 'meter', role: 'img', 'aria-label': 'Pokrok: ' + counts.umim + ' umím, ' + counts.nacvicuji + ' nacvičuji, ' + counts.nenacviceno + ' nenacvičeno' },
       h('span', { class: 'meter-seg meter-umim', style: 'width:' + pctUmim + '%' }),
       h('span', { class: 'meter-seg meter-nacvicuji', style: 'width:' + pctNac + '%' })
-    )
+    ),
+    cjBanner
   );
 
   const searchInput = h('input', {
@@ -57850,7 +59385,7 @@ function viewOverview() {
       { key: 'my20', label: 'Můj seznam (' + myWorkIds.size + '/20)' },
       { key: 'theory', label: 'Teorie (' + theoryList.length + ')' }
     ];
-    cjScopeRow = h('div', { class: 'chip-row', id: 'cj-filter-scope-row', role: 'group', 'aria-label': 'Rozsah seznamu ČJ' },
+    cjScopeRow = h('div', { class: 'chip-row quick-chips', id: 'cj-filter-scope-row', role: 'group', 'aria-label': 'Rozsah seznamu ČJ' },
       scopeDefs.map((sd) => h('button', {
         class: 'chip' + (filterState.cjScope === sd.key ? ' active' : ''),
         id: 'filter-cj-scope-' + sd.key,
@@ -57895,19 +59430,58 @@ function viewOverview() {
     );
   }
 
-  const filterCount = h('p', { class: 'filter-count', id: 'filter-count' });
+  const grpRow = h('div', { class: 'chip-row' + (isLit ? '' : ' quick-chips'), role: 'group', 'aria-label': 'Skupina' }, grpBtns);
+  const statusRow = h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Stav přípravy' }, stBtns);
+  const quickChipsRow = isLit ? cjScopeRow : grpRow;
 
-  const filters = h('section', { class: 'filters', 'aria-label': 'Filtrování otázek' },
-    h('div', { class: 'filter-top' }, searchInput, filterCount),
-    h('div', { class: 'filter-rows' },
-      cjScopeRow,
-      h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Skupina' }, grpBtns),
-      cjLzRow,
-      h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Stav přípravy' }, stBtns)
+  const filterDrawer = h('div', { class: 'filter-drawer', id: 'filter-drawer', hidden: !filterState.drawerOpen },
+    isLit ? h('div', { class: 'filter-drawer-group' },
+      h('span', { class: 'filter-drawer-label', text: 'Okruh / období' }),
+      grpRow
+    ) : null,
+    isLit ? h('div', { class: 'filter-drawer-group' },
+      h('span', { class: 'filter-drawer-label', text: 'Literární druh / žánr' }),
+      cjLzRow
+    ) : null,
+    h('div', { class: 'filter-drawer-group' },
+      h('span', { class: 'filter-drawer-label', text: 'Stav přípravy' }),
+      statusRow
     )
   );
 
+  const filterBadge = h('span', { class: 'filter-badge', id: 'filter-active-badge', hidden: true });
+  const toggleFiltersBtn = h('button', {
+    class: 'btn btn-sm filter-toggle-btn' + (filterState.drawerOpen ? ' is-open' : ''),
+    id: 'btn-toggle-filters',
+    type: 'button',
+    'aria-expanded': filterState.drawerOpen ? 'true' : 'false',
+    'aria-controls': 'filter-drawer',
+    onclick: () => {
+      filterState.drawerOpen = !filterState.drawerOpen;
+      filterDrawer.hidden = !filterState.drawerOpen;
+      updateFilterUI();
+    }
+  }, h('span', { text: 'Filtry' }), filterBadge);
+
+  const filterCount = h('p', { class: 'filter-count', id: 'filter-count' });
+
+  const filters = h('section', { class: 'filters', 'aria-label': 'Filtrování otázek' },
+    h('div', { class: 'filter-top' }, searchInput, toggleFiltersBtn, filterCount),
+    quickChipsRow,
+    filterDrawer
+  );
+
   const list = h('ol', { class: 'q-list', id: 'question-list' });
+
+  function getDrawerActiveCount() {
+    let n = 0;
+    if (filterState.status !== 'all') n += 1;
+    if (isLit) {
+      if (filterState.group !== 'all') n += 1;
+      if (filterState.cjLz !== 'all') n += 1;
+    }
+    return n;
+  }
 
   function updateFilterUI() {
     filters.querySelectorAll('[id^="filter-group-"]').forEach((b) => {
@@ -57924,7 +59498,15 @@ function viewOverview() {
     filters.querySelectorAll('[data-cj-lz]').forEach((b) => {
       b.classList.toggle('active', filterState.cjLz === b.dataset.cjLz);
     });
+    const activeN = getDrawerActiveCount();
+    filterBadge.textContent = String(activeN);
+    filterBadge.hidden = activeN === 0;
+    toggleFiltersBtn.classList.toggle('has-active', activeN > 0);
+    toggleFiltersBtn.classList.toggle('is-open', !!filterState.drawerOpen);
+    toggleFiltersBtn.setAttribute('aria-expanded', filterState.drawerOpen ? 'true' : 'false');
+    toggleFiltersBtn.setAttribute('aria-label', activeN > 0 ? 'Další filtry (' + activeN + ' aktivní)' : 'Další filtry');
   }
+  updateFilterUI();
 
   function refreshSummary() {
     const c = summaryCounts();
@@ -58053,7 +59635,6 @@ function viewOverview() {
   }
 
   main.appendChild(header);
-  if (cjBanner) main.appendChild(cjBanner);
   main.appendChild(summary);
   main.appendChild(filters);
   main.appendChild(list);
@@ -62562,6 +64143,8 @@ function viewDetail(id) {
   }
   setTitle(pad2(base.id) + ' ' + base.nazev);
 
+  let editMode = false;
+
   // Pracovní kopie pro editaci (prázdné položky zůstanou viditelné dokud uživatel píše)
   function getWorking() { return eff(id, false); }
   function commitEdit(data) {
@@ -62572,7 +64155,7 @@ function viewDetail(id) {
     saveSoon();
     paintTimeline();
     paintEditedState();
-    paintPreview();
+    if (!editMode) paintReadView();
   }
 
   let data = getWorking();
@@ -62610,7 +64193,7 @@ function viewDetail(id) {
       renderFollowups();
       paintTimeline();
       paintEditedState();
-      paintPreview();
+      paintReadView();
       fitAll(main);
       toast('Původní osnova byla obnovena.');
     }
@@ -62710,6 +64293,7 @@ function viewDetail(id) {
             store.cj.seznam[idxInList] = { row: idxInList + 1, workId: null, custom: null };
             saveNow();
             paintWorkCardToggle();
+            paintBottomNavBadges();
             toast('Dílo bylo odebráno ze seznamu četby.');
           }
         }, '✓ V mém seznamu (' + (idxInList + 1) + '. / 20)'));
@@ -62723,6 +64307,7 @@ function viewDetail(id) {
             store.cj.seznam[freeIdx] = { row: freeIdx + 1, workId: id, custom: null };
             saveNow();
             paintWorkCardToggle();
+            paintBottomNavBadges();
             toast('Dílo přidáno na ' + (freeIdx + 1) + '. místo tvého seznamu.');
           }
         }, '★ Přidat do mého seznamu'));
@@ -62843,7 +64428,7 @@ function viewDetail(id) {
         style: 'flex-grow:' + Math.max(m, 0.2) + ';--seg-h:' + hue,
         title: start + '–' + end + ' · ' + (b.nadpis || 'Blok ' + (i + 1)) + ' (' + fmtMin(m) + ')',
         onclick: () => {
-          const target = $('#block-card-' + i);
+          const target = $(editMode ? '#block-card-' + i : '#read-block-' + i);
           if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       },
@@ -62858,34 +64443,70 @@ function viewDetail(id) {
     });
   }
 
-  /* Čtenářský náhled osnovy (rozbalitelný) */
-  const previewBody = h('div', { class: 'detail-preview-body', id: 'detail-preview-body' });
-  const previewPanel = h('details', { class: 'panel detail-preview-panel', id: 'detail-preview-panel' },
-    h('summary', { id: 'detail-preview-summary', text: 'Čtenářský náhled osnovy (formátovaný výpis pro učení)' }),
-    previewBody
-  );
-  previewPanel.addEventListener('toggle', () => {
-    if (previewPanel.open) paintPreview();
-  });
+  /* Přepínač Čtecí / Editační režim */
+  const readViewEl = h('div', { class: 'detail-read-view', id: 'detail-read-view', hidden: false });
+  const editWrapEl = h('div', { class: 'detail-edit-wrap', id: 'detail-edit-wrap', hidden: true });
 
-  function paintPreview() {
-    clear(previewBody);
+  const modeReadBtn = h('button', {
+    class: 'mode-switch-btn active',
+    id: 'btn-detail-mode-read',
+    type: 'button',
+    'aria-pressed': 'true',
+    onclick: () => setDetailMode(false)
+  }, 'Čtecí režim');
+  const modeEditBtn = h('button', {
+    class: 'mode-switch-btn',
+    id: 'btn-detail-mode-edit',
+    type: 'button',
+    'aria-pressed': 'false',
+    onclick: () => setDetailMode(true)
+  }, 'Upravit osnovu');
+
+  const modeBar = h('div', { class: 'detail-mode-bar', id: 'detail-mode-bar', style: 'margin:4px 0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;' },
+    h('div', { class: 'mode-switch', role: 'group', 'aria-label': 'Režim zobrazení osnovy' },
+      modeReadBtn,
+      modeEditBtn
+    )
+  );
+
+  function setDetailMode(nextEdit) {
+    editMode = !!nextEdit;
+    modeReadBtn.classList.toggle('active', !editMode);
+    modeReadBtn.setAttribute('aria-pressed', !editMode ? 'true' : 'false');
+    modeEditBtn.classList.toggle('active', editMode);
+    modeEditBtn.setAttribute('aria-pressed', editMode ? 'true' : 'false');
+    readViewEl.hidden = editMode;
+    editWrapEl.hidden = !editMode;
+    if (!editMode) {
+      paintReadView();
+    } else {
+      fitAll(editWrapEl);
+      requestAnimationFrame(() => fitAll(editWrapEl));
+    }
+  }
+
+  function paintReadView() {
+    clear(readViewEl);
     const q = eff(id, true);
     let cum = 0;
-    const blocksEl = h('div', { class: 'preview-blocks' });
+    const blocksEl = h('div', { class: 'read-blocks' });
     q.bloky.forEach((b, i) => {
       const startSec = cum * 60;
       cum += Number(b.minuty) || 0;
       const endSec = cum * 60;
       const hue = blockHue(i, q.bloky.length);
-      blocksEl.appendChild(h('section', { class: 'preview-block' },
-        h('div', { class: 'exam-block-head' },
+      blocksEl.appendChild(h('article', {
+        class: 'panel read-block-card',
+        id: 'read-block-' + i,
+        style: '--seg-h:' + hue
+      },
+        h('div', { class: 'read-block-head' },
           h('span', { class: 'tl-swatch', style: '--seg-h:' + hue, 'aria-hidden': 'true' }),
           h('span', { class: 'block-time', text: fmtClock(startSec) + '–' + fmtClock(endSec) }),
-          h('h3', { class: 'preview-block-title', text: (i + 1) + '. ' + (b.nadpis || 'Blok ' + (i + 1)) })
+          h('h2', { class: 'read-block-title', text: (i + 1) + '. ' + (b.nadpis || 'Blok ' + (i + 1)) })
         ),
-        b.body.length ? h('ul', { class: 'exam-points' }, b.body.map((pt) => h('li', null, renderRich(pt)))) : null,
-        guide ? renderBlockInlineVisual(guide, i, id, 'inline-fig-prev') : null,
+        b.body.length ? h('ul', { class: 'read-points' }, b.body.map((pt) => h('li', null, renderRich(pt)))) : null,
+        guide ? renderBlockInlineVisual(guide, i, id, 'inline-fig-read') : null,
         renderBlockCodeCards(q, i),
         b.priklady.length ? h('div', { class: 'exam-examples' },
           h('div', { class: 'exam-examples-label', text: 'Příklady a důkazy:' }),
@@ -62893,22 +64514,41 @@ function viewDetail(id) {
         ) : null
       ));
     });
-    previewBody.appendChild(blocksEl);
+    readViewEl.appendChild(blocksEl);
+
     if (q.doplnujici.length) {
-      previewBody.appendChild(h('section', { class: 'preview-section' },
-        h('h3', { class: 'preview-sec-title', text: 'Doplňující otázky zkušební komise' }),
-        h('ol', { class: 'preview-followups' }, q.doplnujici.map((fq) => h('li', null, renderRich(fq))))
+      readViewEl.appendChild(h('section', { class: 'panel read-followups-card', id: 'read-followup-card' },
+        h('div', { class: 'panel-head' },
+          h('h2', { text: 'Doplňující otázky zkušební komise' })
+        ),
+        h('ol', { class: 'read-followups-list' }, q.doplnujici.map((fq) => h('li', null, renderRich(fq))))
       ));
     }
-    if (q.poznamky.trim()) {
-      previewBody.appendChild(h('section', { class: 'preview-section' },
-        h('h3', { class: 'preview-sec-title', text: 'Moje poznámky' }),
-        h('p', { class: 'pre-text', text: q.poznamky.replace(/\s+$/, '') })
-      ));
-    }
+
+    const hasNotes = !!q.poznamky.trim();
+    readViewEl.appendChild(h('section', { class: 'panel read-notes-card', id: 'read-notes-card' },
+      h('div', { class: 'panel-head' },
+        h('h2', { text: 'Moje poznámky' }),
+        h('button', {
+          class: 'btn btn-quiet btn-xs',
+          id: 'btn-read-edit-notes',
+          type: 'button',
+          onclick: () => {
+            setDetailMode(true);
+            requestAnimationFrame(() => {
+              notesArea.focus();
+              notesSec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+          }
+        }, hasNotes ? 'Upravit poznámky' : '+ Přidat poznámky')
+      ),
+      hasNotes
+        ? h('p', { class: 'read-notes-body', text: q.poznamky.replace(/\s+$/, '') })
+        : h('p', { class: 'muted-hint', text: 'Zatím bez vlastních poznámek. Klikni na „+ Přidat poznámky“ pro vlastní tahák nebo mnemotechnické pomůcky.' })
+    ));
   }
 
-  /* Bloky osnovy */
+  /* Bloky osnovy (Editační režim) */
   const blocksWrap = h('div', { class: 'blocks-wrap', id: 'detail-blocks' });
 
   function renderBlocks() {
@@ -63085,7 +64725,6 @@ function viewDetail(id) {
       subjStore().notes[id] = ev.target.value;
       autosize(ev.target);
       saveSoon();
-      if (previewPanel.open) paintPreview();
     }
   });
   const notesSec = h('section', { class: 'panel', id: 'detail-notes-panel' },
@@ -63095,6 +64734,11 @@ function viewDetail(id) {
     ),
     notesArea
   );
+
+  editWrapEl.appendChild(blocksWrap);
+  editWrapEl.appendChild(h('div', { class: 'add-block-row' }, addBlockBtn));
+  editWrapEl.appendChild(followSec);
+  editWrapEl.appendChild(notesSec);
 
   /* Navigace předchozí / další otázka */
   const questions = BASE();
@@ -63113,15 +64757,13 @@ function viewDetail(id) {
   main.appendChild(timelineSec);
   if (guide) main.appendChild(renderUiGuide(guide));
   if (prgIdeEl) main.appendChild(prgIdeEl);
-  main.appendChild(previewPanel);
-  main.appendChild(blocksWrap);
-  main.appendChild(h('div', { class: 'add-block-row' }, addBlockBtn));
-  main.appendChild(followSec);
-  main.appendChild(notesSec);
+  main.appendChild(modeBar);
+  main.appendChild(readViewEl);
+  main.appendChild(editWrapEl);
   main.appendChild(pager);
 
   paintTimeline();
-  paintPreview();
+  paintReadView();
   renderBlocks();
   renderFollowups();
 }
@@ -63129,8 +64771,6 @@ function viewDetail(id) {
 /* ======================================================================
    Režim Zkouška (losování -> 15:00 příprava -> 15:00 řeč -> otázky -> hodnocení)
    ====================================================================== */
-let exam = null;
-let lastDrawnId = null;
 
 function drawQuestion(poolList) {
   const questions = Array.isArray(poolList) && poolList.length ? poolList : BASE();
@@ -63166,6 +64806,7 @@ function examLeave() {
     // Pokud uživatel odešel uprostřed zkoušky bez potvrzení, zastavíme časovač (při návratu na #/zkouska může pokračovat nebo začít znovu)
     exam.paused = true;
   }
+  paintBottomNavBadges();
 }
 
 function viewExam(presetQid) {
@@ -63248,6 +64889,7 @@ function viewExam(presetQid) {
     else if (exam.phase === 'practical') paintPractical();
     else if (exam.phase === 'followup') paintFollowup();
     else if (exam.phase === 'saved') paintSaved();
+    paintBottomNavBadges();
     fitAll(main);
   }
 
@@ -63638,7 +65280,7 @@ function viewExam(presetQid) {
       onclick: () => { if (exam.activeBlock > 0) { exam.activeBlock--; revealCjOutline(); updateSpeechUI(); } }
     }, '← Předchozí blok');
     const nextBlkBtn = h('button', {
-      class: 'btn btn-sm btn-primary', id: 'btn-exam-next-block', type: 'button',
+      class: 'btn btn-sm', id: 'btn-exam-next-block', type: 'button',
       onclick: () => { if (exam.activeBlock < bloky.length - 1) { exam.activeBlock++; revealCjOutline(); updateSpeechUI(); } }
     }, 'Další blok →');
 
@@ -64059,6 +65701,7 @@ function viewExam(presetQid) {
     examStopLoops();
     if (exam.rec && exam.rec.active) exam.rec.cancel();
     exam = null;
+    paintBottomNavBadges();
     location.hash = '#/';
   }
 
@@ -64245,7 +65888,7 @@ function viewExam(presetQid) {
           }, 'Uložit pokus'),
           h('button', {
             class: 'btn btn-quiet', id: 'btn-exam-discard', type: 'button',
-            onclick: () => { exam = null; location.hash = '#/'; }
+            onclick: () => { exam = null; paintBottomNavBadges(); location.hash = '#/'; }
           }, 'Zahodit a jít na přehled')
         )
       )
@@ -64287,6 +65930,25 @@ function isValidBackupObject(o) {
   if (o.cj && typeof o.cj === 'object') return true;
   if (o.progress || o.attempts || o.edits || o.notes || o.quiz || o.code) return true;
   return false;
+}
+
+function renderProgSubnav(activeKey) {
+  return h('nav', { class: 'prog-subnav', 'aria-label': 'Pokrok a nahrávky' },
+    h('a', {
+      class: 'prog-subnav-link' + (activeKey === 'pokrok' ? ' active' : ''),
+      id: 'subnav-pokrok',
+      href: '#/pokrok',
+      'aria-current': activeKey === 'pokrok' ? 'page' : false,
+      text: 'Pokrok a statistiky'
+    }),
+    h('a', {
+      class: 'prog-subnav-link' + (activeKey === 'nahravky' ? ' active' : ''),
+      id: 'subnav-nahravky',
+      href: '#/nahravky',
+      'aria-current': activeKey === 'nahravky' ? 'page' : false,
+      text: 'Hlasové nahrávky'
+    })
+  );
 }
 
 function viewProgress() {
@@ -64342,6 +66004,8 @@ function viewProgress() {
     const avg = rt.length ? (rt.reduce((s, a) => s + a.rating, 0) / rt.length).toFixed(1).replace('.', ',') : '—';
     const totSec = stData.attempts.reduce((s, a) => s + (Number(a.duration) || 0), 0);
     const globalQz = computeQuizSummary(allEffQuizItems());
+
+    main.appendChild(renderProgSubnav('pokrok'));
 
     main.appendChild(h('section', { class: 'page-head' },
       h('div', { class: 'page-head-copy' },
@@ -64601,6 +66265,8 @@ function viewRecordings() {
     }
   }
 
+  main.appendChild(renderProgSubnav('nahravky'));
+
   main.appendChild(h('section', { class: 'page-head' },
     h('div', { class: 'page-head-copy' },
       h('p', { class: 'eyebrow', text: 'Uloženo lokálně v prohlížeči (IndexedDB) · ' + sSubj.name }),
@@ -64675,7 +66341,7 @@ function viewQuizLobby() {
     )
   );
 
-  const summary = h('section', { class: 'panel stats-grid quiz-lobby-summary', id: 'quiz-lobby-summary', 'aria-label': 'Souhrn kvízu' },
+  const summary = h('div', { class: 'stats-grid quiz-top-metrics', id: 'quiz-lobby-summary', 'aria-label': 'Souhrn kvízu' },
     h('div', { class: 'metric' },
       h('span', { class: 'metric-val', id: 'quiz-sum-total', text: String(globalSum.total) }),
       h('span', { class: 'metric-lbl', text: 'Otázek celkem' })
@@ -64714,14 +66380,14 @@ function viewQuizLobby() {
     }
   }, n + ' otázek'));
 
-  const lenPanel = h('section', { class: 'panel quiz-len-panel', id: 'quiz-len-panel' },
-    h('div', { class: 'quiz-len-row' },
-      h('div', null,
-        h('h2', { text: 'Délka kvízu' }),
-        h('p', { class: 'muted-hint', text: 'Přednostně se vybírají otázky k zopakování, poté dosud neprocvičené.' })
-      ),
-      h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Počet otázek v kvízu' }, lenBtns)
-    )
+  const lenPanel = h('div', { class: 'quiz-top-len', id: 'quiz-len-panel' },
+    h('span', { class: 'quiz-top-len-label', text: 'Délka kvízu:' }),
+    h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Počet otázek v kvízu' }, lenBtns)
+  );
+
+  const topStrip = h('section', { class: 'panel quiz-top-strip', id: 'quiz-top-strip', 'aria-label': 'Přehled a délka kvízu' },
+    summary,
+    lenPanel
   );
 
   let cjRozborPanel = null;
@@ -64998,9 +66664,11 @@ function viewQuizLobby() {
       const items = effQuizItems(qid);
       const qz = computeQuizSummary(items);
       const metaParts = [plural(qz.total, ['otázka', 'otázky', 'otázek'])];
-      if (qz.totalSeen > 0) metaParts.push('Úspěšnost: ' + qz.accuracy + ' %');
+      if (qz.mastered > 0) metaParts.push(qz.mastered + '/' + qz.total + ' zvládnuto');
+      if (qz.totalSeen > 0) metaParts.push('úspěšnost ' + qz.accuracy + ' %');
       const inMyList = isLit && myWorkIds.has(qid);
       const isWorkCard = isLit && qid <= 117;
+      const masteredPct = qz.total > 0 ? Math.round((qz.mastered / qz.total) * 100) : 0;
 
       topicGrid.appendChild(h('article', { class: 'panel quiz-topic-card', id: 'quiz-topic-card-' + qid },
         h('div', { class: 'quiz-topic-head' },
@@ -65010,10 +66678,13 @@ function viewQuizLobby() {
               b ? h('span', { class: 'tag tag-group', title: b.skupina, text: b.dilo && b.dilo.k ? b.dilo.k : b.skupina }) : null,
               b && b.dilo && b.dilo.lz ? h('span', { class: 'tag tag-cj-lz', title: cjLzLabel(b.dilo.lz), text: b.dilo.lz }) : null,
               inMyList ? h('span', { class: 'tag tag-cj-my', text: '★ Můj seznam' }) : null,
-              qz.due > 0 ? h('span', { class: 'tag tag-edited', text: 'K opakování: ' + qz.due }) : null
+              qz.due > 0 ? h('span', { class: 'tag tag-edited', text: 'K op.: ' + qz.due }) : null
             ),
             h('h2', { class: 'quiz-topic-title', text: b ? b.nazev : 'Okruh ' + pad2(qid) }),
-            h('p', { class: 'q-meta', text: metaParts.join(' · ') })
+            h('p', { class: 'q-meta', text: metaParts.join(' · ') }),
+            qz.seenItems > 0 ? h('div', { class: 'meter quiz-topic-meter', 'aria-hidden': 'true' },
+              h('span', { class: 'meter-seg meter-umim', style: 'width:' + masteredPct + '%' })
+            ) : null
           )
         ),
         h('div', { class: 'quiz-topic-actions' },
@@ -65021,9 +66692,9 @@ function viewQuizLobby() {
             ? h('a', { class: 'btn btn-primary btn-sm', id: 'quiz-topic-start-' + qid, href: '#/kviz/' + qid, text: 'Spustit kvíz' })
             : h('button', { class: 'btn btn-primary btn-sm', id: 'quiz-topic-start-' + qid, type: 'button', disabled: true, text: 'Spustit kvíz' }),
           isWorkCard
-            ? h('a', { class: 'btn btn-sm', id: 'quiz-topic-rozbor-' + qid, href: '#/kviz/rozbor-' + qid, text: 'Rozbor I.–III. část' })
+            ? h('a', { class: 'btn btn-sm', id: 'quiz-topic-rozbor-' + qid, href: '#/kviz/rozbor-' + qid, text: 'Rozbor I.–III.' })
             : null,
-          h('a', { class: 'btn btn-quiet btn-sm', id: 'quiz-topic-manage-' + qid, href: '#/kviz/' + qid + '/sprava', text: 'Upravit otázky' })
+          h('a', { class: 'btn btn-quiet btn-sm', id: 'quiz-topic-manage-' + qid, href: '#/kviz/' + qid + '/sprava', text: 'Upravit' })
         )
       ));
     });
@@ -65065,13 +66736,73 @@ function viewQuizLobby() {
   }
 
   main.appendChild(header);
-  main.appendChild(summary);
-  main.appendChild(lenPanel);
-  if (cjRozborPanel) main.appendChild(cjRozborPanel);
-  main.appendChild(quickGrid);
-  if (emptyWarn) main.appendChild(emptyWarn);
-  if (quizFilterPanel) main.appendChild(quizFilterPanel);
-  main.appendChild(topicGrid);
+  main.appendChild(topStrip);
+
+  if (isLit) {
+    if (!store.cj) store.cj = emptyCjStore();
+    let curCjTab = store.cj.quizLobbyTab === 'okruhy' ? 'okruhy' : 'rozbory';
+    const rozborTabBtn = h('button', {
+      class: 'segmented-tab' + (curCjTab === 'rozbory' ? ' active' : ''),
+      id: 'cj-qtab-rozbory',
+      type: 'button',
+      role: 'tab',
+      'aria-selected': curCjTab === 'rozbory' ? 'true' : 'false',
+      'aria-controls': 'cj-rozbor-tab-pane',
+      onclick: () => setCjTab('rozbory')
+    }, 'Rozbory děl (I.–III. část)');
+    const okruhyTabBtn = h('button', {
+      class: 'segmented-tab' + (curCjTab === 'okruhy' ? ' active' : ''),
+      id: 'cj-qtab-okruhy',
+      type: 'button',
+      role: 'tab',
+      'aria-selected': curCjTab === 'okruhy' ? 'true' : 'false',
+      'aria-controls': 'cj-okruhy-tab-pane',
+      onclick: () => setCjTab('okruhy')
+    }, 'Okruhy a slovníček (Leitner)');
+
+    const rozborPane = h('div', {
+      class: 'cj-quiz-tab-pane',
+      id: 'cj-rozbor-tab-pane',
+      role: 'tabpanel',
+      'aria-labelledby': 'cj-qtab-rozbory',
+      hidden: curCjTab !== 'rozbory'
+    }, cjRozborPanel);
+
+    const okruhyPane = h('div', {
+      class: 'cj-quiz-tab-pane',
+      id: 'cj-okruhy-tab-pane',
+      role: 'tabpanel',
+      'aria-labelledby': 'cj-qtab-okruhy',
+      hidden: curCjTab !== 'okruhy'
+    }, quickGrid, emptyWarn, quizFilterPanel, topicGrid);
+
+    function setCjTab(nextTab) {
+      curCjTab = nextTab === 'okruhy' ? 'okruhy' : 'rozbory';
+      if (!store.cj) store.cj = emptyCjStore();
+      store.cj.quizLobbyTab = curCjTab;
+      saveNow();
+      rozborTabBtn.classList.toggle('active', curCjTab === 'rozbory');
+      rozborTabBtn.setAttribute('aria-selected', curCjTab === 'rozbory' ? 'true' : 'false');
+      okruhyTabBtn.classList.toggle('active', curCjTab === 'okruhy');
+      okruhyTabBtn.setAttribute('aria-selected', curCjTab === 'okruhy' ? 'true' : 'false');
+      rozborPane.hidden = curCjTab !== 'rozbory';
+      okruhyPane.hidden = curCjTab !== 'okruhy';
+    }
+
+    main.appendChild(h('div', {
+      class: 'segmented-tabs',
+      id: 'cj-quiz-tabs',
+      role: 'tablist',
+      'aria-label': 'Kategorie kvízů Českého jazyka'
+    }, rozborTabBtn, okruhyTabBtn));
+    main.appendChild(rozborPane);
+    main.appendChild(okruhyPane);
+  } else {
+    main.appendChild(quickGrid);
+    if (emptyWarn) main.appendChild(emptyWarn);
+    main.appendChild(topicGrid);
+  }
+
   renderQuizTopics();
 }
 
@@ -66270,6 +68001,589 @@ function viewQuizManage(topicId) {
 }
 
 /* ======================================================================
+   Oborové pohledy: Příkazy OS (#/prikazy) a Průvodce AS (#/pruvodce)
+   ====================================================================== */
+const osCmdState = { cat: 'all', q: '', recall: false, revealed: new Set() };
+const asGuideState = { tab: 'zkratky', prog: 'all', onlyShortcuts: false, q: '', recall: false, revealed: new Set(), selectedQid: 1 };
+
+function viewOsCommands() {
+  setTitle('Příkazy OS');
+  const cmds = Array.isArray(window.OS_COMMANDS) ? window.OS_COMMANDS : [];
+  const categories = [];
+  cmds.forEach((c) => {
+    if (c && c.cat && !categories.includes(c.cat)) categories.push(c.cat);
+  });
+  if (osCmdState.cat !== 'all' && !categories.includes(osCmdState.cat)) osCmdState.cat = 'all';
+
+  const recallBtn = h('button', {
+    class: 'btn' + (osCmdState.recall ? ' btn-primary' : ''),
+    id: 'btn-os-recall',
+    type: 'button',
+    'aria-pressed': osCmdState.recall ? 'true' : 'false'
+  }, osCmdState.recall ? 'Zkoušení z hlavy: Zapnuto' : 'Zkoušení z hlavy');
+
+  const hideAllBtn = h('button', {
+    class: 'btn btn-quiet',
+    id: 'btn-os-recall-hide',
+    type: 'button',
+    hidden: !osCmdState.recall || osCmdState.revealed.size === 0,
+    onclick: () => {
+      osCmdState.revealed.clear();
+      paintRecallControls();
+      renderCmdGrid();
+    }
+  }, 'Skrýt vše');
+
+  function paintRecallControls() {
+    recallBtn.className = 'btn' + (osCmdState.recall ? ' btn-primary' : '');
+    recallBtn.setAttribute('aria-pressed', osCmdState.recall ? 'true' : 'false');
+    recallBtn.textContent = osCmdState.recall ? 'Zkoušení z hlavy: Zapnuto' : 'Zkoušení z hlavy';
+    hideAllBtn.hidden = !osCmdState.recall || osCmdState.revealed.size === 0;
+  }
+
+  recallBtn.addEventListener('click', () => {
+    osCmdState.recall = !osCmdState.recall;
+    if (!osCmdState.recall) osCmdState.revealed.clear();
+    paintRecallControls();
+    renderCmdGrid();
+  });
+
+  main.appendChild(h('section', { class: 'page-head' },
+    h('div', { class: 'page-head-copy' },
+      h('p', { class: 'eyebrow', text: 'Tahák příkazů a CLI nástrojů · Operační systémy (' + cmds.length + ' položek)' }),
+      h('h1', { text: 'Příkazy OS' })
+    ),
+    h('div', { class: 'page-head-actions' }, recallBtn, hideAllBtn)
+  ));
+
+  if (!cmds.length) {
+    main.appendChild(h('section', { class: 'panel empty', id: 'os-cmd-empty' },
+      h('h2', { text: 'Tahák příkazů OS není načtený' }),
+      h('p', { text: 'Zkontroluj soubor content/os_prikazy.js a přestav aplikaci pomocí python3 build.py.' }),
+      h('a', { class: 'btn btn-primary', href: '#/', text: 'Zpět na přehled' })
+    ));
+    return;
+  }
+
+  const searchIn = h('input', {
+    class: 'input search-input',
+    id: 'os-cmd-search',
+    type: 'search',
+    value: osCmdState.q,
+    placeholder: 'Hledat příkaz, přepínač, popis nebo poznámku…',
+    'aria-label': 'Hledat v příkazech OS',
+    oninput: (ev) => { osCmdState.q = ev.target.value; renderCmdGrid(); }
+  });
+  const countEl = h('p', { class: 'filter-count', id: 'os-cmd-count' });
+
+  const catChips = [
+    h('button', {
+      class: 'chip' + (osCmdState.cat === 'all' ? ' active' : ''),
+      id: 'os-cat-all',
+      type: 'button',
+      'data-cat': 'all',
+      'aria-pressed': osCmdState.cat === 'all' ? 'true' : 'false',
+      onclick: () => { osCmdState.cat = 'all'; updateCatChips(); renderCmdGrid(); }
+    }, 'Vše (' + cmds.length + ')')
+  ].concat(categories.map((cat) => {
+    const cnt = cmds.filter((c) => c.cat === cat).length;
+    return h('button', {
+      class: 'chip' + (osCmdState.cat === cat ? ' active' : ''),
+      id: 'os-cat-' + asciiSlug(cat),
+      type: 'button',
+      'data-cat': cat,
+      'aria-pressed': osCmdState.cat === cat ? 'true' : 'false',
+      onclick: () => { osCmdState.cat = cat; updateCatChips(); renderCmdGrid(); }
+    }, cat + ' (' + cnt + ')');
+  }));
+
+  const catsRow = h('div', { class: 'chip-row', id: 'os-cmd-cats', role: 'group', 'aria-label': 'Kategorie příkazů' }, catChips);
+
+  function updateCatChips() {
+    catsRow.querySelectorAll('[data-cat]').forEach((b) => {
+      const on = b.dataset.cat === osCmdState.cat;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  main.appendChild(h('section', { class: 'filters', 'aria-label': 'Filtrování příkazů' },
+    h('div', { class: 'filter-top' }, searchIn, countEl),
+    catsRow
+  ));
+
+  const grid = h('div', { class: 'cmd-grid', id: 'os-cmd-grid' });
+  main.appendChild(grid);
+
+  function renderCmdGrid() {
+    clear(grid);
+    const qLower = osCmdState.q.trim().toLowerCase();
+    const filtered = cmds.filter((item) => {
+      if (osCmdState.cat !== 'all' && item.cat !== osCmdState.cat) return false;
+      if (qLower) {
+        const hay = [item.cmd, item.desc, item.note, item.cat, item.qid ? 'otazka ' + item.qid : '']
+          .join(' ').toLowerCase();
+        if (!hay.includes(qLower)) return false;
+      }
+      return true;
+    });
+
+    countEl.textContent = 'Zobrazeno ' + filtered.length + ' z ' + cmds.length;
+
+    if (!filtered.length) {
+      grid.appendChild(h('section', { class: 'panel empty cmd-empty', id: 'os-cmd-no-results' },
+        h('h2', { text: 'Žádný příkaz neodpovídá filtru' }),
+        h('button', {
+          class: 'btn',
+          id: 'btn-os-filter-reset',
+          type: 'button',
+          onclick: () => {
+            osCmdState.cat = 'all';
+            osCmdState.q = '';
+            searchIn.value = '';
+            updateCatChips();
+            renderCmdGrid();
+          }
+        }, 'Zrušit filtry')
+      ));
+      return;
+    }
+
+    filtered.forEach((item) => {
+      const isRev = !osCmdState.recall || osCmdState.revealed.has(item.id);
+      const qTopic = item.qid ? baseQ(item.qid, 'os') : null;
+      const copyBtn = h('button', {
+        class: 'btn btn-quiet btn-xs cmd-copy-btn',
+        type: 'button',
+        hidden: !isRev,
+        onclick: (ev) => copyTextToClipboard(item.cmd, ev.currentTarget)
+      }, 'Kopírovat');
+
+      const codeNode = osCmdState.recall
+        ? h('button', {
+            class: 'recall-cover' + (isRev ? ' is-revealed' : ''),
+            type: 'button',
+            'aria-expanded': isRev ? 'true' : 'false',
+            'aria-label': isRev ? 'Skrýt příkaz ' + item.cmd : 'Odhalit příkaz z hlavy',
+            onclick: () => {
+              if (osCmdState.revealed.has(item.id)) osCmdState.revealed.delete(item.id);
+              else osCmdState.revealed.add(item.id);
+              paintRecallControls();
+              renderCmdGrid();
+            }
+          },
+            h('span', { class: 'recall-content cmd-code-row' },
+              h('code', { class: 'cmd-code', text: item.cmd })
+            ),
+            h('span', { class: 'recall-hint', text: 'Klikni pro odhalení příkazu' })
+          )
+        : h('div', { class: 'cmd-code-row' },
+            h('code', { class: 'cmd-code', text: item.cmd })
+          );
+
+      grid.appendChild(h('article', { class: 'panel cmd-card', id: 'os-cmd-' + item.id },
+        h('div', { class: 'cmd-card-head' },
+          h('div', { class: 'cmd-card-meta' },
+            item.cat ? h('span', { class: 'tag tag-group', text: item.cat }) : null,
+            item.qid ? h('a', {
+              class: 'tag tag-num',
+              href: '#/otazka/' + item.qid,
+              title: qTopic ? qTopic.nazev : 'Otázka ' + item.qid,
+              text: 'Ot. ' + pad2(item.qid)
+            }) : null
+          ),
+          copyBtn
+        ),
+        codeNode,
+        h('p', { class: 'cmd-desc' }, renderRich(item.desc || '', { leadIn: false })),
+        item.note ? h('p', { class: 'muted-hint cmd-note' }, renderRich(item.note, { leadIn: false })) : null
+      ));
+    });
+  }
+
+  renderCmdGrid();
+}
+
+function viewAsGuides() {
+  setTitle('Průvodce a zkratky AS');
+  const guides = Array.isArray(window.AS_GUIDES) ? window.AS_GUIDES.slice().sort((a, b) => Number(a.qid) - Number(b.qid)) : [];
+
+  function asProgGroup(raw) {
+    const s = String(raw || '');
+    if (/Word/i.test(s)) return 'Word';
+    if (/Excel/i.test(s)) return 'Excel';
+    if (/Access/i.test(s)) return 'Access';
+    if (/PowerPoint/i.test(s)) return 'PowerPoint';
+    return 'Windows & Média';
+  }
+
+  const allEntries = [];
+  guides.forEach((g) => {
+    const qObj = baseQ(g.qid, 'as');
+    const progGrp = asProgGroup(g.program);
+    const callouts = Array.isArray(g.callouts) ? g.callouts.slice().sort((a, b) => Number(a.pin) - Number(b.pin)) : [];
+    callouts.forEach((c) => {
+      allEntries.push({
+        key: String(g.qid) + '-' + String(c.pin),
+        qid: g.qid,
+        progGroup: progGrp,
+        program: g.program || 'AS',
+        qTitle: qObj ? qObj.nazev : (g.windowTitle || ''),
+        path: c.path || '',
+        desc: c.desc || '',
+        shortcut: c.shortcut || ''
+      });
+    });
+  });
+
+  if (guides.length && !guides.some((g) => g.qid === asGuideState.selectedQid)) {
+    asGuideState.selectedQid = guides[0].qid;
+  }
+
+  const recallBtn = h('button', {
+    class: 'btn' + (asGuideState.recall ? ' btn-primary' : ''),
+    id: 'btn-as-recall',
+    type: 'button',
+    'aria-pressed': asGuideState.recall ? 'true' : 'false'
+  }, asGuideState.recall ? 'Zkoušení z hlavy: Zapnuto' : 'Zkoušení z hlavy');
+
+  const hideAllBtn = h('button', {
+    class: 'btn btn-quiet',
+    id: 'btn-as-recall-hide',
+    type: 'button',
+    hidden: !asGuideState.recall || asGuideState.revealed.size === 0 || asGuideState.tab !== 'zkratky',
+    onclick: () => {
+      asGuideState.revealed.clear();
+      paintAsRecallControls();
+      renderCheatList();
+    }
+  }, 'Skrýt vše');
+
+  function paintAsRecallControls() {
+    recallBtn.className = 'btn' + (asGuideState.recall ? ' btn-primary' : '');
+    recallBtn.setAttribute('aria-pressed', asGuideState.recall ? 'true' : 'false');
+    recallBtn.textContent = asGuideState.recall ? 'Zkoušení z hlavy: Zapnuto' : 'Zkoušení z hlavy';
+    hideAllBtn.hidden = !asGuideState.recall || asGuideState.revealed.size === 0 || asGuideState.tab !== 'zkratky';
+  }
+
+  main.appendChild(h('section', { class: 'page-head' },
+    h('div', { class: 'page-head-copy' },
+      h('p', { class: 'eyebrow', text: 'Tahák klávesových zkratek, cest v menu a ' + guides.length + ' map prostředí · Aplikační software' }),
+      h('h1', { text: 'Průvodce a zkratky AS' })
+    ),
+    h('div', { class: 'page-head-actions' }, recallBtn, hideAllBtn)
+  ));
+
+  if (!guides.length) {
+    main.appendChild(h('section', { class: 'panel empty', id: 'as-guides-empty' },
+      h('h2', { text: 'Průvodci AS nejsou načtení' }),
+      h('p', { text: 'Zkontroluj soubory content/as_guides_a.js a content/as_guides_b.js a přestav aplikaci.' }),
+      h('a', { class: 'btn btn-primary', href: '#/', text: 'Zpět na přehled' })
+    ));
+    return;
+  }
+
+  const tabZkratkyBtn = h('button', {
+    class: 'as-guide-tab' + (asGuideState.tab === 'zkratky' ? ' active' : ''),
+    id: 'as-tab-zkratky',
+    type: 'button',
+    role: 'tab',
+    'aria-selected': asGuideState.tab === 'zkratky' ? 'true' : 'false',
+    'aria-controls': 'as-pane-zkratky',
+    onclick: () => setAsTab('zkratky')
+  }, 'Tahák zkratek a cest (' + allEntries.length + ')');
+
+  const tabMapyBtn = h('button', {
+    class: 'as-guide-tab' + (asGuideState.tab === 'mapy' ? ' active' : ''),
+    id: 'as-tab-mapy',
+    type: 'button',
+    role: 'tab',
+    'aria-selected': asGuideState.tab === 'mapy' ? 'true' : 'false',
+    'aria-controls': 'as-pane-mapy',
+    onclick: () => setAsTab('mapy')
+  }, 'Vizuální mapy prostředí (' + guides.length + ')');
+
+  const paneZkratky = h('div', {
+    class: 'as-guide-pane',
+    id: 'as-pane-zkratky',
+    role: 'tabpanel',
+    'aria-labelledby': 'as-tab-zkratky',
+    hidden: asGuideState.tab !== 'zkratky'
+  });
+
+  const paneMapy = h('div', {
+    class: 'as-guide-pane',
+    id: 'as-pane-mapy',
+    role: 'tabpanel',
+    'aria-labelledby': 'as-tab-mapy',
+    hidden: asGuideState.tab !== 'mapy'
+  });
+
+  function setAsTab(nextTab) {
+    asGuideState.tab = nextTab === 'mapy' ? 'mapy' : 'zkratky';
+    tabZkratkyBtn.classList.toggle('active', asGuideState.tab === 'zkratky');
+    tabZkratkyBtn.setAttribute('aria-selected', asGuideState.tab === 'zkratky' ? 'true' : 'false');
+    tabMapyBtn.classList.toggle('active', asGuideState.tab === 'mapy');
+    tabMapyBtn.setAttribute('aria-selected', asGuideState.tab === 'mapy' ? 'true' : 'false');
+    paneZkratky.hidden = asGuideState.tab !== 'zkratky';
+    paneMapy.hidden = asGuideState.tab !== 'mapy';
+    paintAsRecallControls();
+  }
+
+  recallBtn.addEventListener('click', () => {
+    asGuideState.recall = !asGuideState.recall;
+    if (!asGuideState.recall) asGuideState.revealed.clear();
+    else if (asGuideState.tab !== 'zkratky') setAsTab('zkratky');
+    paintAsRecallControls();
+    renderCheatList();
+  });
+
+  /* ---- Tab 1: Tahák zkratek a cest ---- */
+  const progGroups = ['Word', 'Excel', 'Access', 'PowerPoint', 'Windows & Média'];
+  const shortcutCount = allEntries.filter((e) => !!e.shortcut).length;
+
+  const searchIn = h('input', {
+    class: 'input search-input',
+    id: 'as-guide-search',
+    type: 'search',
+    value: asGuideState.q,
+    placeholder: 'Hledat program, klávesovou zkratku, cestu v menu nebo funkci…',
+    'aria-label': 'Hledat v průvodci AS',
+    oninput: (ev) => { asGuideState.q = ev.target.value; renderCheatList(); }
+  });
+  const countEl = h('p', { class: 'filter-count', id: 'as-guide-count' });
+
+  const progChipsWrap = h('div', { class: 'chip-row', id: 'as-prog-filters', role: 'group', 'aria-label': 'Filtr podle programu' },
+    [
+      h('button', {
+        class: 'chip' + (asGuideState.prog === 'all' ? ' active' : ''),
+        id: 'as-prog-all',
+        type: 'button',
+        'data-prog': 'all',
+        'aria-pressed': asGuideState.prog === 'all' ? 'true' : 'false',
+        onclick: () => { asGuideState.prog = 'all'; updateAsFilters(); renderCheatList(); }
+      }, 'Vše (' + allEntries.length + ')')
+    ].concat(progGroups.map((pg) => {
+      const cnt = allEntries.filter((e) => e.progGroup === pg).length;
+      return h('button', {
+        class: 'chip' + (asGuideState.prog === pg ? ' active' : ''),
+        id: 'as-prog-' + asciiSlug(pg),
+        type: 'button',
+        'data-prog': pg,
+        'aria-pressed': asGuideState.prog === pg ? 'true' : 'false',
+        onclick: () => { asGuideState.prog = pg; updateAsFilters(); renderCheatList(); }
+      }, pg + ' (' + cnt + ')');
+    })).concat([
+      h('button', {
+        class: 'chip' + (asGuideState.onlyShortcuts ? ' active' : ''),
+        id: 'as-filter-shortcuts',
+        type: 'button',
+        'aria-pressed': asGuideState.onlyShortcuts ? 'true' : 'false',
+        onclick: () => { asGuideState.onlyShortcuts = !asGuideState.onlyShortcuts; updateAsFilters(); renderCheatList(); }
+      }, 'Jen klávesové zkratky (' + shortcutCount + ')')
+    ])
+  );
+
+  function updateAsFilters() {
+    progChipsWrap.querySelectorAll('[data-prog]').forEach((b) => {
+      const on = b.dataset.prog === asGuideState.prog;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const scBtn = $('#as-filter-shortcuts', progChipsWrap);
+    if (scBtn) {
+      scBtn.classList.toggle('active', asGuideState.onlyShortcuts);
+      scBtn.setAttribute('aria-pressed', asGuideState.onlyShortcuts ? 'true' : 'false');
+    }
+  }
+
+  const cheatList = h('div', { class: 'kbd-cheat-list cmd-grid', id: 'as-cheat-list' });
+  paneZkratky.appendChild(h('section', { class: 'filters guide-toolbar', 'aria-label': 'Filtrování zkratek a cest AS' },
+    h('div', { class: 'filter-top' }, searchIn, countEl),
+    progChipsWrap
+  ));
+  paneZkratky.appendChild(cheatList);
+
+  function renderCheatList() {
+    clear(cheatList);
+    const qLower = asGuideState.q.trim().toLowerCase();
+    const filtered = allEntries.filter((entry) => {
+      if (asGuideState.prog !== 'all' && entry.progGroup !== asGuideState.prog) return false;
+      if (asGuideState.onlyShortcuts && !entry.shortcut) return false;
+      if (qLower) {
+        const hay = [entry.program, entry.progGroup, entry.path, entry.desc, entry.shortcut, entry.qTitle, 'otazka ' + entry.qid]
+          .join(' ').toLowerCase();
+        if (!hay.includes(qLower)) return false;
+      }
+      return true;
+    });
+
+    countEl.textContent = 'Zobrazeno ' + filtered.length + ' z ' + allEntries.length;
+
+    if (!filtered.length) {
+      cheatList.appendChild(h('section', { class: 'panel empty cmd-empty', id: 'as-cheat-empty' },
+        h('h2', { text: 'Žádná položka neodpovídá filtru' }),
+        h('button', {
+          class: 'btn',
+          id: 'btn-as-filter-reset',
+          type: 'button',
+          onclick: () => {
+            asGuideState.prog = 'all';
+            asGuideState.onlyShortcuts = false;
+            asGuideState.q = '';
+            searchIn.value = '';
+            updateAsFilters();
+            renderCheatList();
+          }
+        }, 'Zrušit filtry')
+      ));
+      return;
+    }
+
+    filtered.forEach((entry) => {
+      const isRev = !asGuideState.recall || asGuideState.revealed.has(entry.key);
+      const copyBtn = h('button', {
+        class: 'btn btn-quiet btn-xs cmd-copy-btn',
+        type: 'button',
+        hidden: !isRev,
+        onclick: (ev) => copyTextToClipboard(entry.shortcut ? entry.shortcut + ' (' + entry.path + ')' : entry.path, ev.currentTarget)
+      }, 'Kopírovat');
+
+      const pathContent = [
+        entry.shortcut ? h('kbd', { class: 'ui-kbd cmd-kbd', text: entry.shortcut }) : null,
+        h('code', { class: 'cmd-code', text: entry.path })
+      ];
+
+      const answerBox = asGuideState.recall
+        ? h('button', {
+            class: 'recall-cover' + (isRev ? ' is-revealed' : ''),
+            type: 'button',
+            'aria-expanded': isRev ? 'true' : 'false',
+            'aria-label': isRev ? 'Skrýt cestu a zkratku' : 'Odhalit cestu a zkratku z hlavy',
+            onclick: () => {
+              if (asGuideState.revealed.has(entry.key)) asGuideState.revealed.delete(entry.key);
+              else asGuideState.revealed.add(entry.key);
+              paintAsRecallControls();
+              renderCheatList();
+            }
+          },
+            h('span', { class: 'recall-content cmd-code-row' }, pathContent),
+            h('span', { class: 'recall-hint', text: 'Klikni pro odhalení cesty a zkratky' })
+          )
+        : h('div', { class: 'cmd-code-row' }, pathContent);
+
+      cheatList.appendChild(h('article', { class: 'panel cmd-card', id: 'as-cheat-' + entry.key },
+        h('div', { class: 'cmd-card-head' },
+          h('div', { class: 'cmd-card-meta' },
+            h('span', { class: 'tag tag-group', text: entry.program }),
+            h('a', {
+              class: 'tag tag-num',
+              href: '#/otazka/' + entry.qid,
+              title: entry.qTitle,
+              text: 'Ot. ' + pad2(entry.qid)
+            })
+          ),
+          copyBtn
+        ),
+        answerBox,
+        h('p', { class: 'cmd-desc', text: entry.desc }),
+        entry.qTitle ? h('p', { class: 'muted-hint cmd-note', text: entry.qTitle }) : null
+      ));
+    });
+  }
+
+  /* ---- Tab 2: 23 vizuálních map prostředí ---- */
+  const mapSelect = h('select', {
+    class: 'input',
+    id: 'as-guide-select',
+    'aria-label': 'Vybrat okruh pro vizuální mapu prostředí'
+  }, guides.map((g) => {
+    const qObj = baseQ(g.qid, 'as');
+    return h('option', {
+      value: String(g.qid),
+      selected: g.qid === asGuideState.selectedQid,
+      text: pad2(g.qid) + '. ' + (g.program || 'AS') + (qObj ? ' – ' + qObj.nazev : '')
+    });
+  }));
+
+  const mapPrevBtn = h('button', {
+    class: 'btn btn-sm',
+    id: 'as-map-prev',
+    type: 'button',
+    onclick: () => {
+      const idx = guides.findIndex((g) => g.qid === asGuideState.selectedQid);
+      if (idx > 0) {
+        asGuideState.selectedQid = guides[idx - 1].qid;
+        renderMapStage();
+      }
+    }
+  }, '← Předchozí');
+
+  const mapNextBtn = h('button', {
+    class: 'btn btn-sm',
+    id: 'as-map-next',
+    type: 'button',
+    onclick: () => {
+      const idx = guides.findIndex((g) => g.qid === asGuideState.selectedQid);
+      if (idx >= 0 && idx < guides.length - 1) {
+        asGuideState.selectedQid = guides[idx + 1].qid;
+        renderMapStage();
+      }
+    }
+  }, 'Další →');
+
+  const mapTopicLink = h('a', {
+    class: 'btn btn-quiet btn-sm',
+    id: 'as-map-topic-link',
+    href: '#/otazka/' + asGuideState.selectedQid,
+    text: 'Otevřít osnovu →'
+  });
+
+  const mapMount = h('div', { class: 'as-guide-map-mount', id: 'as-guide-map-mount' });
+
+  mapSelect.addEventListener('change', () => {
+    const qid = parseInt(mapSelect.value, 10);
+    if (guides.some((g) => g.qid === qid)) {
+      asGuideState.selectedQid = qid;
+      renderMapStage();
+    }
+  });
+
+  function renderMapStage() {
+    clear(mapMount);
+    const idx = guides.findIndex((g) => g.qid === asGuideState.selectedQid);
+    const curGuide = idx >= 0 ? guides[idx] : guides[0];
+    if (!curGuide) return;
+    asGuideState.selectedQid = curGuide.qid;
+    mapSelect.value = String(curGuide.qid);
+    mapPrevBtn.disabled = idx <= 0;
+    mapNextBtn.disabled = idx < 0 || idx >= guides.length - 1;
+    mapTopicLink.href = '#/otazka/' + curGuide.qid;
+    mapMount.appendChild(renderUiGuide(curGuide));
+  }
+
+  paneMapy.appendChild(h('section', { class: 'panel as-guide-picker', id: 'as-map-picker' },
+    h('label', { class: 'sr-only', for: 'as-guide-select', text: 'Vybrat vizuální mapu (1–23)' }),
+    mapSelect,
+    mapPrevBtn,
+    mapNextBtn,
+    mapTopicLink
+  ));
+  paneMapy.appendChild(mapMount);
+
+  main.appendChild(h('div', {
+    class: 'as-guide-tabs',
+    role: 'tablist',
+    'aria-label': 'Režimy průvodce AS'
+  }, tabZkratkyBtn, tabMapyBtn));
+  main.appendChild(paneZkratky);
+  main.appendChild(paneMapy);
+
+  renderCheatList();
+  renderMapStage();
+}
+
+/* ======================================================================
    Veřejné rozhraní pro moduly (src/cetba.js) & Start
    ====================================================================== */
 const getStore = () => store;
@@ -66299,7 +68613,8 @@ const appBridgeApi = {
   eff,
   route,
   navigate,
-  onLeave
+  onLeave,
+  paintBottomNavBadges
 };
 
 try {
@@ -66330,6 +68645,8 @@ route();
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => {
+    bindBottomNavBounce();
+    paintSubjectUI();
     const r = parseRoute();
     const isRozbor = r.name === 'kviz' && typeof r.arg === 'string' && r.arg.indexOf('rozbor-') === 0;
     if (r.name === 'cetba' || r.name === 'trener' || isRozbor || activeSubjectKey() === 'cj') {
@@ -69139,8 +71456,8 @@ if (document.readyState === 'loading') {
 
     if (excerptPreview) {
       reportEl.appendChild(h('div', { class: 'cj-trener-ex', id: 'cj-rozbor-excerpt-preview' },
-        h('strong', { text: 'Ukázka výňatku: ' }),
-        excerptPreview
+        h('strong', { text: 'Ukázka výňatku:' }),
+        h('p', { class: 'cj-read-excerpt', style: 'margin:4px 0 0', text: excerptPreview })
       ));
     }
 
@@ -70144,108 +72461,30 @@ if (document.readyState === 'loading') {
   }
 
   /* ======================================================================
-     Styly pro moduly ČJL (odvozené čistě z tokenů src/app.css, bez fialové/border-left)
+     Styly pro moduly ČJL (harmonizované se src/app.css pod nižší prioritou)
      ====================================================================== */
   function injectStyles() {
     if (typeof document === 'undefined' || document.getElementById('cj-cetba-styles')) return;
     var css = [
-      '.cj-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}',
-      '.cj-field{display:flex;flex-direction:column;gap:5px;min-width:0}',
-      '.cj-field label{font-size:13.5px;font-weight:650;color:var(--ink-2)}',
-      '.cj-check-wrap{margin-top:12px}',
-      '.cj-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}',
-      '.cj-toolbar .btn{flex:0 1 auto}',
-      '.cj-rules-panel{margin:16px 0;display:flex;flex-direction:column;gap:12px}',
-      '.cj-rules-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
-      '.cj-status-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid transparent}',
-      '.cj-status-pill.is-ok{background:var(--ok-soft);color:var(--term-ok-ink,var(--ok));border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}',
-      '.cj-status-pill.is-warn{background:var(--warn-soft);color:var(--term-wait-ink,var(--warn));border-color:color-mix(in srgb,var(--warn) 35%,var(--line))}',
-      '.cj-status-pill.is-err{background:var(--danger-soft);color:var(--term-err-ink,var(--danger));border-color:color-mix(in srgb,var(--danger) 35%,var(--line))}',
-      '.cj-rules-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px}',
-      '.cj-rule-cell{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg);min-width:0}',
-      '.cj-rule-cell.is-met{background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 38%,var(--line))}',
-      '.cj-rule-cell.is-miss{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 38%,var(--line))}',
-      '.cj-rule-code{font-size:12px;font-weight:700;color:var(--ink-2)}',
-      '.cj-rule-val{font-family:var(--mono);font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}',
-      '.cj-rule-cell.is-met .cj-rule-val{color:var(--term-ok-ink,var(--ok))}',
-      '.cj-rule-cell.is-miss .cj-rule-val{color:var(--term-wait-ink,var(--warn))}',
-      '.cj-rule-sub{font-size:11.5px;color:var(--ink-2)}',
-      '.cj-msg-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}',
-      '.cj-msg-item{padding:8px 11px;border-radius:var(--radius-sm);font-size:13.5px;font-weight:600;border:1px solid var(--line)}',
-      '.cj-msg-item.is-err{background:var(--danger-soft);color:var(--term-err-ink,var(--danger));border-color:color-mix(in srgb,var(--danger) 40%,var(--line))}',
-      '.cj-msg-item.is-warn{background:var(--warn-soft);color:var(--term-wait-ink,var(--warn));border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}',
-      '.cj-import-summary{margin:12px 0;padding:12px 14px;border-radius:var(--radius-sm);border:1px solid var(--line-strong);background:var(--bg-elev);display:flex;flex-direction:column;gap:8px}',
-      '.cj-import-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
-      '.cj-import-actions{display:flex;gap:8px;flex-wrap:wrap}',
-      '.cj-rows-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:18px 0 10px}',
-      '.cj-rows-ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}',
-      '.cj-row-card{display:flex;flex-direction:column;gap:10px;padding:12px 14px}',
-      '.cj-row-card.is-err{border-color:color-mix(in srgb,var(--danger) 55%,var(--line))}',
-      '.cj-row-card.is-custom{border-color:color-mix(in srgb,var(--warn) 55%,var(--line))}',
-      '.cj-row-main{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:10px;align-items:center}',
-      '.cj-row-num{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;background:var(--bg-muted);color:var(--ink);font-family:var(--mono);font-weight:750;font-size:14px;font-variant-numeric:tabular-nums}',
-      '.cj-ac-wrap{position:relative;min-width:0}',
-      '.cj-ac-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;margin:0;padding:4px;list-style:none;max-height:270px;overflow-y:auto;background:var(--bg-elev);border:1px solid var(--line-strong);border-radius:var(--radius-sm);box-shadow:var(--shadow-md)}',
-      '.cj-ac-item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:8px 10px;border:none;border-radius:6px;background:transparent;color:var(--ink);text-align:left;cursor:pointer;font-size:14px;line-height:1.35}',
-      '.cj-ac-item:hover,.cj-ac-item.is-active{background:var(--accent-soft)}',
-      '.cj-ac-item-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}',
-      '.cj-ac-title{font-weight:650;color:var(--ink);overflow-wrap:anywhere}',
-      '.cj-ac-sub{font-size:12px;color:var(--ink-2);overflow-wrap:anywhere}',
-      '.cj-ac-badges{display:inline-flex;gap:4px;flex:0 0 auto;align-items:center}',
-      '.cj-ac-custom{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;color:var(--accent);font-weight:650}',
-      '.cj-row-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
-      '.cj-row-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-left:48px}',
-      '.cj-row-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2);min-width:0}',
-      '.cj-row-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
-      '.cj-custom-box{padding-left:48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:8px}',
-      '.cj-badge-lz{background:var(--accent-soft);color:var(--accent)}',
-      '.cj-badge-k{background:var(--bg-muted);color:var(--ink);border:1px solid var(--line)}',
-      '.cj-badge-ok{background:var(--ok-soft);color:var(--term-ok-ink,var(--ok))}',
-      '.cj-badge-warn{background:var(--warn-soft);color:var(--term-wait-ink,var(--warn))}',
-      '.cj-badge-err{background:var(--danger-soft);color:var(--term-err-ink,var(--danger))}',
-      '.cj-trener-top,.cj-trener-rozbor-card{display:flex;flex-direction:column;gap:12px}',
-      '.cj-trener-rozbor-card{margin-top:16px}',
-      '.cj-trener-work-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}',
-      '.cj-trener-work-row .cj-field{flex:1 1 260px}',
-      '.cj-trener-actions,.cj-diff-launch-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}',
-      '.cj-rozbor-report{display:flex;flex-direction:column;gap:12px;margin-top:8px;background:var(--bg);border:1px solid var(--line-strong)}',
-      '.cj-mistake-list{display:flex;flex-direction:column;gap:8px}',
-      '.cj-mistake-alert{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid color-mix(in srgb,var(--danger) 42%,var(--line));background:var(--danger-soft);color:var(--ink)}',
-      '.cj-mistake-alert.is-resolved{border-color:color-mix(in srgb,var(--warn) 42%,var(--line));background:var(--warn-soft)}',
-      '.cj-mistake-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}',
-      '.cj-mistake-diff{display:flex;flex-direction:column;gap:3px;font-size:13.5px;color:var(--ink)}',
-      '.cj-mistake-user{color:var(--term-err-ink,var(--danger))}',
-      '.cj-mistake-canon{color:var(--term-ok-ink,var(--ok))}',
-      '.cj-mistake-exp{margin:0;font-size:13.5px;color:var(--ink);line-height:1.45}',
-      '.cj-rozbor-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:8px}',
-      '.cj-rozbor-part{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg)}',
-      '.cj-rozbor-part h3{margin:0;font-size:14px;color:var(--accent)}',
-      '.cj-rozbor-dl{margin:0;display:flex;flex-direction:column;gap:5px;font-size:13px}',
-      '.cj-rozbor-dl div{display:flex;flex-direction:column;gap:1px}',
-      '.cj-rozbor-dl dt{font-weight:700;color:var(--ink-2);font-size:12px}',
-      '.cj-rozbor-dl dd{margin:0;color:var(--ink);overflow-wrap:anywhere}',
-      '.cj-trener-steps{display:flex;flex-direction:column;gap:12px;margin-top:16px}',
-      '.cj-trener-step{display:flex;flex-direction:column;gap:8px}',
-      '.cj-trener-step.is-done{border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}',
-      '.cj-trener-step-head{display:flex;align-items:flex-start;gap:10px;cursor:pointer}',
-      '.cj-trener-step-head input{width:20px;height:20px;margin-top:2px;flex:0 0 auto;accent-color:var(--accent)}',
-      '.cj-trener-step-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 auto}',
-      '.cj-trener-step-cat{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--accent)}',
-      '.cj-trener-step-q{font-size:15px;font-weight:680;color:var(--ink);line-height:1.4}',
-      '.cj-trener-hint{margin:0;font-size:13px;color:var(--ink-2)}',
-      '.cj-trener-ex{margin:0;font-size:13px;color:var(--ink-2);padding:7px 10px;border-radius:var(--radius-sm);background:var(--bg);border:1px solid var(--line)}',
-      '.cj-worksheet-box{display:flex;flex-direction:column;gap:12px}',
-      '.cj-ws-steps{display:flex;flex-direction:column;gap:8px;margin-top:4px}',
-      '.cj-ws-item{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg)}',
-      '.cj-ws-item-lbl{display:flex;align-items:flex-start;gap:10px;cursor:pointer}',
-      '.cj-ws-item-lbl input{width:19px;height:19px;margin-top:2px;flex:0 0 auto;accent-color:var(--accent)}',
-      '.cj-ws-item-txt{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:14px}',
-      '@media (max-width:680px){',
-      '  .cj-row-main{grid-template-columns:34px minmax(0,1fr)}',
-      '  .cj-row-num{width:34px;height:34px;font-size:13px}',
-      '  .cj-row-badges{grid-column:1 / -1;padding-left:0}',
-      '  .cj-row-foot,.cj-custom-box{padding-left:0}',
-      '  .cj-toolbar .btn{width:100%;justify-content:center}',
+      '@layer cj-fallback {',
+      '  .cj-toolbar-group{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1 1 260px;min-width:0;max-width:100%}',
+      '  .cj-toolbar-lbl{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--ink-3);margin-right:2px;flex:0 0 auto}',
+      '  .cj-trener-head-nav{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:6px}',
+      '  .cj-trener-head-nav .back-link{margin-bottom:0}',
+      '  .cj-trener-work-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}',
+      '  .cj-read-excerpt,.cj-trener-excerpt-read{font-family:var(--font-serif,Georgia,"Times New Roman",Charter,serif);font-size:15.5px;line-height:1.68;color:var(--ink);overflow-wrap:anywhere}',
+      '  .cj-read-excerpt p,.cj-trener-excerpt-read p{margin:0;white-space:pre-line}',
+      '  .cj-read-excerpt p+p,.cj-trener-excerpt-read p+p{margin-top:10px}',
+      '  .cj-trener-excerpt-box{border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg);padding:11px 14px;min-width:0;max-width:100%}',
+      '  .cj-trener-excerpt-box .cj-trener-excerpt-read{margin-top:8px;padding-top:10px;border-top:1px solid var(--line);max-height:280px;overflow-y:auto}',
+      '  .cj-trener-rozbor-card{display:flex;flex-direction:column;gap:12px;margin-top:16px}',
+      '  .cj-rozbor-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:8px}',
+      '  .cj-rozbor-part{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg)}',
+      '  .cj-rozbor-part h3{margin:0;font-size:14px;color:var(--accent)}',
+      '  .cj-rozbor-dl{margin:0;display:flex;flex-direction:column;gap:5px;font-size:13px}',
+      '  .cj-rozbor-dl div{display:flex;flex-direction:column;gap:1px}',
+      '  .cj-rozbor-dl dt{font-weight:700;color:var(--ink-2);font-size:12px}',
+      '  .cj-rozbor-dl dd{margin:0;color:var(--ink);overflow-wrap:anywhere}',
       '}'
     ].join('\n');
     var styleEl = document.createElement('style');
@@ -70269,6 +72508,12 @@ if (document.readyState === 'loading') {
     var lastUndoSnapshot = null;
     var lastImportReport = null;
 
+    function notifyNavBadges() {
+      if (typeof window !== 'undefined' && typeof window.paintBottomNavBadges === 'function') {
+        window.paintBottomNavBadges();
+      }
+    }
+
     var openCustomRows = Object.create(null);
     for (var ri = 0; ri < TOTAL_WORKS; ri++) {
       if (cj.seznam[ri] && cj.seznam[ri].custom && !cj.seznam[ri].workId) {
@@ -70282,7 +72527,8 @@ if (document.readyState === 'loading') {
         h('h1', { text: 'Seznam literárních děl k ústní maturitní zkoušce z ČJL' })
       ),
       h('div', { class: 'page-head-actions' },
-        h('a', { class: 'btn btn-primary', id: 'cj-link-trener', href: '#/trener', text: 'Trenér rozboru výňatku →' })
+        h('a', { class: 'btn btn-primary', id: 'cj-link-trener', href: '#/trener', text: 'Trenér rozboru výňatku →' }),
+        h('a', { class: 'btn', id: 'cj-link-kviz', href: '#/kviz/rozbor-seznam', text: 'Kvíz rozborů →' })
       )
     );
 
@@ -70323,7 +72569,11 @@ if (document.readyState === 'loading') {
     );
     var odevzdanoChk = h('input', {
       type: 'checkbox', id: 'cj-odevzdano', checked: cj.odevzdano,
-      onchange: function (ev) { cj.odevzdano = ev.target.checked; saveSoon(); }
+      onchange: function (ev) {
+        cj.odevzdano = ev.target.checked;
+        saveSoon();
+        notifyNavBadges();
+      }
     });
 
     var studentPanel = h('section', { class: 'panel', id: 'cj-student-panel', 'aria-label': 'Údaje žáka a pravidla' },
@@ -70416,6 +72666,8 @@ if (document.readyState === 'loading') {
         }
         rulesPanel.appendChild(msgList);
       }
+
+      notifyNavBadges();
     }
 
     /* Souhrn importu (s možností Vrátit zpět) */
@@ -70530,7 +72782,7 @@ if (document.readyState === 'loading') {
     var importBtn = h('button', {
       class: 'btn', id: 'cj-import-docx-btn', type: 'button',
       onclick: function () { importInput.click(); }
-    }, 'Nahrát vyplněný formulář (.docx)');
+    }, 'Nahrát formulář (.docx)');
 
     var exportBtn = h('button', {
       class: 'btn btn-primary', id: 'cj-export-docx-btn', type: 'button',
@@ -70550,7 +72802,7 @@ if (document.readyState === 'loading') {
           exportBtn.textContent = origText;
         }
       }
-    }, 'Stáhnout vyplněný formulář (.docx)');
+    }, 'Stáhnout formulář (.docx)');
 
     var sampleBtn = h('button', {
       class: 'btn', id: 'cj-fill-sample-btn', type: 'button',
@@ -70591,12 +72843,18 @@ if (document.readyState === 'loading') {
       }
     }, 'Vyčistit');
 
-    var toolbar = h('section', { class: 'cj-toolbar', id: 'cj-toolbar', 'aria-label': 'Akce formuláře' },
-      importBtn,
-      importInput,
-      exportBtn,
-      sampleBtn,
-      clearBtn
+    var toolbar = h('section', { class: 'panel cj-toolbar', id: 'cj-toolbar', 'aria-label': 'Akce formuláře' },
+      h('div', { class: 'cj-toolbar-group', role: 'group', 'aria-label': 'Dokument .docx' },
+        h('span', { class: 'cj-toolbar-lbl', text: 'Dokument .docx' }),
+        exportBtn,
+        importBtn,
+        importInput
+      ),
+      h('div', { class: 'cj-toolbar-group is-secondary', role: 'group', 'aria-label': 'Správa seznamu' },
+        h('span', { class: 'cj-toolbar-lbl', text: 'Seznam' }),
+        sampleBtn,
+        clearBtn
+      )
     );
 
     /* 20 interaktivních řádků */
@@ -71055,16 +73313,30 @@ if (document.readyState === 'loading') {
       ? parsedOpt
       : (myIds.length ? myIds[0] : (works.length ? works[0].id : 1));
 
-    var backNav = h('div', { class: 'cj-row-badges', style: 'margin-bottom:8px' },
+    var curWork = findWorkById(selectedId);
+    var entry = ensureVynatekEntry(selectedId);
+    var steps = getTrenerSteps();
+    var initRozborData = cjGetRozbor(selectedId);
+    var inMyList = myIds.indexOf(selectedId) !== -1;
+
+    var backNav = h('nav', { class: 'cj-trener-head-nav', 'aria-label': 'Drobečková navigace' },
       h('a', { class: 'back-link', id: 'cj-trener-back-cetba', href: '#/cetba', text: '← Formulář četby' }),
       h('a', { class: 'back-link', id: 'cj-trener-back-overview', href: '#/', text: '← Přehled děl' })
     );
 
     var headSection = h('header', { class: 'page-head' },
       h('div', { class: 'page-head-copy' },
-        backNav,
         h('p', { class: 'eyebrow', text: 'Český jazyk a literatura · Příprava na analýzu uměleckého textu' }),
-        h('h1', { text: 'Trenér rozboru výňatku' })
+        h('h1', { text: 'Trenér rozboru výňatku' }),
+        curWork ? h('p', {
+          class: 'muted-hint',
+          id: 'cj-trener-work-subtitle',
+          text: pad2(curWork.id) + '. ' + displayAuthor(curWork.autor) + ' – ' + curWork.nazev
+        }) : null
+      ),
+      h('div', { class: 'page-head-actions' },
+        h('a', { class: 'btn', id: 'cj-trener-osnova-link', href: '#/otazka/' + selectedId, text: 'Osnova díla →' }),
+        h('a', { class: 'btn btn-primary', id: 'cj-trener-exam-link', href: '#/zkouska/' + selectedId, text: 'Zkouška nanečisto →' })
       )
     );
 
@@ -71120,10 +73392,6 @@ if (document.readyState === 'loading') {
       }
     }, selectOpts);
 
-    var curWork = findWorkById(selectedId);
-    var entry = ensureVynatekEntry(selectedId);
-    var steps = getTrenerSteps();
-
     var progressPill = h('span', { class: 'cj-status-pill is-warn', id: 'cj-trener-progress' });
     var meterBar = h('div', { class: 'meter', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(steps.length) },
       h('span', { class: 'meter-seg meter-umim', id: 'cj-trener-meter-fill', style: 'width:0%' })
@@ -71142,6 +73410,45 @@ if (document.readyState === 'loading') {
       if (fill) fill.style.width = (total > 0 ? Math.round((done / total) * 100) : 0) + '%';
     }
 
+    var excerptReadSummary = h('summary', {
+      class: 'quiz-excerpt-summary',
+      id: 'cj-trener-excerpt-summary'
+    });
+    var excerptReadBody = h('div', {
+      class: 'cj-read-excerpt cj-trener-excerpt-read',
+      id: 'cj-trener-excerpt-read'
+    });
+    var excerptReadBox = h('details', {
+      class: 'quiz-excerpt-box cj-trener-excerpt-box',
+      id: 'cj-trener-excerpt-box',
+      open: true
+    },
+      excerptReadSummary,
+      excerptReadBody
+    );
+
+    function paintExcerptRead() {
+      var customTxt = String(entry.text || '').trim();
+      var rozborNow = cjGetRozbor(selectedId);
+      var fallbackTxt = String((rozborNow && rozborNow.vynatekText) || '').trim();
+      var shownTxt = customTxt || fallbackTxt;
+      excerptReadSummary.textContent = customTxt
+        ? 'Výňatek z díla (vlastní text)'
+        : 'Výňatek z díla (ukázkový maturitní text)';
+      clearEl(excerptReadBody);
+      if (!shownTxt) {
+        excerptReadBox.hidden = true;
+        return;
+      }
+      excerptReadBox.hidden = false;
+      var paras = shownTxt.split(/\n\s*\n/).filter(Boolean);
+      if (!paras.length) paras = [shownTxt];
+      for (var pi = 0; pi < paras.length; pi++) {
+        excerptReadBody.appendChild(h('p', { text: paras[pi].trim() }));
+      }
+    }
+    paintExcerptRead();
+
     var excerptTa = h('textarea', {
       class: 'input auto notes-area', id: 'cj-trener-text', rows: '6',
       value: entry.text,
@@ -71150,6 +73457,7 @@ if (document.readyState === 'loading') {
         entry.text = ev.target.value;
         entry.updatedAt = new Date().toISOString();
         autosizeTa(ev.target);
+        paintExcerptRead();
         saveSoon();
       }
     });
@@ -71213,19 +73521,17 @@ if (document.readyState === 'loading') {
         h('div', { class: 'cj-field' },
           h('label', { for: 'cj-trener-work', text: 'Vyber literární dílo' }),
           workSelect
-        ),
-        h('div', { class: 'cj-row-actions' },
-          h('a', { class: 'btn btn-quiet btn-sm', id: 'cj-trener-osnova-link', href: '#/otazka/' + selectedId, text: 'Osnova díla →' }),
-          h('a', { class: 'btn btn-quiet btn-sm', id: 'cj-trener-exam-link', href: '#/zkouska/' + selectedId, text: 'Zkouška nanečisto →' })
         )
       ),
-      curWork ? h('div', { class: 'cj-row-badges' },
+      curWork ? h('div', { class: 'cj-trener-work-meta' },
         h('span', { class: 'tag cj-badge-lz', text: LZ_LABELS[curWork.lz] || curWork.lz }),
         h('span', { class: 'tag cj-badge-k', text: curWork.k + ' – ' + (K_LABELS[curWork.k] || '') }),
+        inMyList ? h('span', { class: 'tag tag-cj-my', id: 'cj-trener-my-badge', text: '★ Můj seznam' }) : null,
         curWork.preklad ? h('span', { class: 'tag', text: 'Překlad: ' + curWork.preklad + (curWork.rv ? ' (' + curWork.rv + ')' : '') }) : null
       ) : null,
+      excerptReadBox,
       h('div', { class: 'cj-field' },
-        h('label', { for: 'cj-trener-text', text: 'Vlastní výňatek (ukázka textu)' }),
+        h('label', { for: 'cj-trener-text', text: 'Vlastní výňatek (ukázka textu k úpravě)' }),
         excerptTa
       ),
       h('div', { class: 'cj-rules-head' },
@@ -71295,7 +73601,6 @@ if (document.readyState === 'loading') {
     var rozborStatusPill = h('span', { class: 'cj-status-pill is-ok', id: 'cj-trener-rozbor-status' });
     var rozborImportBox = h('div', { class: 'cj-trener-import-box', id: 'cj-trener-import-box', hidden: true });
     var rozborSummaryBody = h('div', { class: 'cj-rozbor-summary-grid', id: 'cj-trener-rozbor-summary-grid' });
-    var initRozborData = cjGetRozbor(selectedId);
     var rozborSummaryEl = h('details', {
       class: 'peek-panel',
       id: 'cj-trener-rozbor-summary',
@@ -71394,6 +73699,7 @@ if (document.readyState === 'loading') {
     function syncTrenerFieldsFromEntry() {
       excerptTa.value = entry.text;
       autosizeTa(excerptTa);
+      paintExcerptRead();
       for (var i = 0; i < steps.length; i++) {
         var stp = steps[i];
         var sid = String(stp.id || i).replace(/[^a-zA-Z0-9_-]/g, '-');
@@ -71490,6 +73796,7 @@ if (document.readyState === 'loading') {
     renderTrenerReport();
 
     updateProgress();
+    target.appendChild(backNav);
     target.appendChild(headSection);
     target.appendChild(workPanel);
     target.appendChild(rozborCard);
@@ -71505,6 +73812,7 @@ if (document.readyState === 'loading') {
     var id = Number(workId) || 1;
     var entry = ensureVynatekEntry(id);
     var steps = getTrenerSteps();
+    var wsRozbor = cjGetRozbor(id);
 
     var progressBadge = h('span', { class: 'cj-status-pill is-warn', id: 'cj-ws-progress' });
     function paintWsProgress() {
@@ -71517,6 +73825,44 @@ if (document.readyState === 'loading') {
     }
     paintWsProgress();
 
+    var wsExcerptReadSummary = h('summary', {
+      class: 'quiz-excerpt-summary',
+      id: 'cj-ws-excerpt-summary'
+    });
+    var wsExcerptReadBody = h('div', {
+      class: 'cj-read-excerpt cj-trener-excerpt-read',
+      id: 'cj-ws-excerpt-read'
+    });
+    var wsExcerptReadBox = h('details', {
+      class: 'quiz-excerpt-box cj-trener-excerpt-box',
+      id: 'cj-ws-excerpt-box',
+      open: true
+    },
+      wsExcerptReadSummary,
+      wsExcerptReadBody
+    );
+
+    function paintWsExcerptRead() {
+      var customTxt = String(entry.text || '').trim();
+      var fallbackTxt = String((wsRozbor && wsRozbor.vynatekText) || '').trim();
+      var shownTxt = customTxt || fallbackTxt;
+      wsExcerptReadSummary.textContent = customTxt
+        ? 'Výňatek z díla (vlastní text)'
+        : 'Výňatek z díla (ukázkový maturitní text)';
+      clearEl(wsExcerptReadBody);
+      if (!shownTxt) {
+        wsExcerptReadBox.hidden = true;
+        return;
+      }
+      wsExcerptReadBox.hidden = false;
+      var paras = shownTxt.split(/\n\s*\n/).filter(Boolean);
+      if (!paras.length) paras = [shownTxt];
+      for (var pi = 0; pi < paras.length; pi++) {
+        wsExcerptReadBody.appendChild(h('p', { text: paras[pi].trim() }));
+      }
+    }
+    paintWsExcerptRead();
+
     var wsTa = h('textarea', {
       class: 'input auto notes-area', id: 'cj-worksheet-text', rows: '5',
       value: entry.text,
@@ -71526,6 +73872,7 @@ if (document.readyState === 'loading') {
         entry.text = ev.target.value;
         entry.updatedAt = new Date().toISOString();
         autosizeTa(ev.target);
+        paintWsExcerptRead();
         saveSoon();
       }
     });
@@ -71585,8 +73932,9 @@ if (document.readyState === 'loading') {
           h('a', { class: 'btn btn-quiet btn-xs', id: 'cj-ws-trener-link', href: '#/trener/' + id, text: 'Otevřít v Trenérovi →' })
         )
       ),
+      wsExcerptReadBox,
       h('div', { class: 'cj-field' },
-        h('label', { for: 'cj-worksheet-text', text: 'Text výňatku (synchronizováno s Trenérem)' }),
+        h('label', { for: 'cj-worksheet-text', text: 'Vlastní text výňatku (synchronizováno s Trenérem)' }),
         wsTa
       ),
       stepsEl

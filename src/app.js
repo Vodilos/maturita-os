@@ -229,12 +229,30 @@ window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = set
 /* ======================================================================
    Toasty a dialogy
    ====================================================================== */
+function removeToastEl(el) {
+  if (!el) return;
+  clearTimeout(el._hideTimer);
+  clearTimeout(el._rmTimer);
+  el.remove();
+}
 function toast(msg, kind) {
   const box = $('#toasts');
-  const t = h('div', { class: 'toast' + (kind ? ' toast-' + kind : ''), text: msg });
+  if (!box) return;
+  const text = String(msg == null ? '' : msg);
+  const last = box.lastElementChild;
+  if (last && last.textContent === text) {
+    removeToastEl(last);
+  }
+  while (box.children.length >= 3) {
+    removeToastEl(box.firstElementChild);
+  }
+  const t = h('div', { class: 'toast' + (kind ? ' toast-' + kind : ''), text: text });
   box.appendChild(t);
   requestAnimationFrame(() => t.classList.add('in'));
-  setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, kind === 'error' ? 6000 : 3200);
+  t._hideTimer = setTimeout(() => {
+    t.classList.remove('in');
+    t._rmTimer = setTimeout(() => removeToastEl(t), 300);
+  }, kind === 'error' ? 6000 : 3200);
 }
 
 function confirmDialog(o) {
@@ -648,6 +666,7 @@ function emptyCjStore() {
     seznam: emptyCjSeznam(),
     vynatky: {},
     quizDifficulty: 'easy',
+    quizLobbyTab: 'rozbory',
     customRozbory: {}
   };
 }
@@ -674,6 +693,7 @@ function sanitizeCjStore(raw) {
   if (typeof raw.trida === 'string') s.trida = raw.trida;
   s.odevzdano = Boolean(raw.odevzdano);
   s.quizDifficulty = (raw.quizDifficulty === 'normal' || raw.quizDifficulty === 'hard') ? raw.quizDifficulty : 'easy';
+  s.quizLobbyTab = raw.quizLobbyTab === 'okruhy' ? 'okruhy' : 'rozbory';
   if (Array.isArray(raw.seznam)) {
     const seznam = emptyCjSeznam();
     for (let i = 0; i < 20; i++) {
@@ -1226,6 +1246,7 @@ function recordQuizAnswer(id, isCorrect) {
   }
   subjStore().quiz.stats[key] = st;
   saveNow();
+  if (typeof paintBottomNavBadges === 'function') paintBottomNavBadges();
   return st;
 }
 function renderRozborReportInto(importBoxEl, workId, onAction) {
@@ -1497,8 +1518,10 @@ function beep(times, freq) {
 }
 
 /* ======================================================================
-   Router
+   Router & navigace
    ====================================================================== */
+let exam = null;
+let lastDrawnId = null;
 let cleanups = [];
 function onLeave(fn) { cleanups.push(fn); }
 function parseRoute() {
@@ -1520,23 +1543,80 @@ function setTitle(t) {
   document.title = t ? t + ' · Maturita ' + s.code : 'Maturita ' + s.code + ' – ' + s.name + ' – příprava a zkouška nanečisto';
 }
 
+function paintBottomNavBadges() {
+  const subjKey = activeSubjectKey();
+  const kvizBadge = $('#bnav-badge-kviz');
+  if (kvizBadge) {
+    let due = 0;
+    try {
+      const sum = computeQuizSummary(allEffQuizItems());
+      due = sum && sum.due ? sum.due : 0;
+    } catch (e) { due = 0; }
+    if (due > 0) {
+      kvizBadge.textContent = due > 99 ? '99+' : String(due);
+      kvizBadge.hidden = false;
+    } else {
+      kvizBadge.textContent = '';
+      kvizBadge.hidden = true;
+    }
+  }
+  const zkBadge = $('#bnav-badge-zkouska');
+  if (zkBadge) {
+    const examLive = !!(exam && (exam.phase === 'prep' || exam.phase === 'speech' || exam.phase === 'practical'));
+    zkBadge.hidden = !examLive;
+  }
+  const cetbaBadge = $('#bnav-badge-cetba');
+  if (cetbaBadge) {
+    if (subjKey === 'cj') {
+      const cjState = store.cj || emptyCjStore();
+      let filled = 0;
+      if (typeof window.cjValidateSeznam === 'function') {
+        const val = window.cjValidateSeznam(cjState);
+        if (val && val.filled != null) filled = val.filled;
+      } else {
+        const arr = Array.isArray(cjState.seznam) ? cjState.seznam : [];
+        filled = arr.filter((r) => r && (r.workId || (r.custom && (r.custom.autor || r.custom.nazev)))).length;
+      }
+      cetbaBadge.textContent = filled >= 20 ? '20✓' : (filled + '/20');
+      cetbaBadge.hidden = false;
+    } else {
+      cetbaBadge.textContent = '';
+      cetbaBadge.hidden = true;
+    }
+  }
+}
+window.paintBottomNavBadges = paintBottomNavBadges;
+
 function paintSubjectUI() {
   const s = curSubj();
-  const isCj = s.key === 'cj';
+  document.documentElement.dataset.subject = s.key;
   const mark = $('#brand-mark');
   const subname = $('#brand-subname');
   const link = $('#brand-link');
-  const navEditor = $('#nav-editor');
-  const navCetba = $('#nav-cetba');
   if (mark) mark.textContent = s.code;
   if (subname) subname.textContent = s.name;
   if (link) link.setAttribute('aria-label', 'Maturita ' + s.code + ' – přehled otázek');
-  if (navEditor) navEditor.hidden = isCj;
-  if (navCetba) navCetba.hidden = !isCj;
+
+  const navMap = {
+    os: 'prikazy',
+    as: 'pruvodce',
+    prg: 'editor',
+    cj: 'cetba'
+  };
+  const activeTool = navMap[s.key] || 'prikazy';
+  ['prikazy', 'pruvodce', 'editor', 'cetba'].forEach((k) => {
+    const hide = k !== activeTool;
+    const topEl = $('#nav-' + k);
+    const botEl = $('#bnav-' + k);
+    if (topEl) topEl.hidden = hide;
+    if (botEl) botEl.hidden = hide;
+  });
+
   document.querySelectorAll('#subject-switch .subject-btn').forEach((btn) => {
     const active = btn.dataset.subj === s.key;
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
   });
+  paintBottomNavBadges();
 }
 
 async function switchSubject(nextKey) {
@@ -1585,17 +1665,59 @@ async function switchSubject(nextKey) {
     location.hash = '#/';
     return;
   }
-  if (r.name === 'editor' && nextKey === 'cj') {
+  if (r.name === 'prikazy' && nextKey !== 'os') {
+    location.hash = '#/';
+    return;
+  }
+  if (r.name === 'pruvodce' && nextKey !== 'as') {
+    location.hash = '#/';
+    return;
+  }
+  if (r.name === 'editor' && nextKey !== 'prg') {
     location.hash = '#/';
     return;
   }
   route();
 }
 
+function bindBottomNavBounce() {
+  document.querySelectorAll('.bottom-nav-link').forEach((link) => {
+    if (link.dataset.bounceBound) return;
+    link.dataset.bounceBound = '1';
+    link.addEventListener('click', () => {
+      link.classList.remove('is-bouncing');
+      void link.offsetWidth;
+      link.classList.add('is-bouncing');
+      clearTimeout(link._bounceTimer);
+      link._bounceTimer = setTimeout(() => {
+        link.classList.remove('is-bouncing');
+      }, 320);
+    });
+  });
+}
+
+function renderWrongSubjectCard(targetKey, title, desc, btnId, btnLabel) {
+  setTitle(title);
+  main.appendChild(h('section', { class: 'panel empty', id: 'wrong-subject-card' },
+    h('h1', { text: title }),
+    h('p', { text: desc }),
+    h('div', { class: 'exam-actions quiz-empty-actions' },
+      h('button', {
+        class: 'btn btn-primary',
+        id: btnId,
+        type: 'button',
+        onclick: () => switchSubject(targetKey)
+      }, btnLabel),
+      h('a', { class: 'btn', id: 'btn-wrong-subject-home', href: '#/', text: 'Zpět na přehled' })
+    )
+  ));
+}
+
 document.querySelectorAll('#subject-switch .subject-btn').forEach((btn) => {
   btn.addEventListener('click', () => switchSubject(btn.dataset.subj));
 });
 paintSubjectUI();
+bindBottomNavBounce();
 
 function route() {
   const prev = routeName;
@@ -1612,8 +1734,14 @@ function route() {
   }
   routeName = r.name;
   const activeNavKey = r.name === 'otazka' ? 'prehled' : r.name === 'trener' ? 'cetba' : r.name;
+  const activeBnavKey = r.name === 'nahravky' ? 'pokrok' : activeNavKey;
   document.querySelectorAll('.nav-link').forEach((a) => {
     const on = a.dataset.route === activeNavKey;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
+  document.querySelectorAll('.bottom-nav-link').forEach((a) => {
+    const on = a.dataset.route === activeBnavKey;
     a.classList.toggle('active', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -1622,7 +1750,45 @@ function route() {
   try {
     if (r.name === 'otazka') viewDetail(parseInt(argClean, 10));
     else if (r.name === 'zkouska') viewExam(argClean ? parseInt(argClean, 10) : null);
-    else if (r.name === 'editor') viewEditor(argClean ? parseInt(argClean, 10) : null);
+    else if (r.name === 'prikazy') {
+      if (activeSubjectKey() !== 'os') {
+        renderWrongSubjectCard(
+          'os',
+          'Příkazy jsou pro Operační systémy (OS)',
+          'Aktuálně máš vybraný předmět ' + curSubj().name + '. Přepni na OS pro zobrazení taháku příkazů.',
+          'btn-switch-to-os-prikazy',
+          'Přepnout na OS a otevřít Příkazy'
+        );
+      } else {
+        viewOsCommands();
+      }
+    }
+    else if (r.name === 'pruvodce') {
+      if (activeSubjectKey() !== 'as') {
+        renderWrongSubjectCard(
+          'as',
+          'Průvodce je pro Aplikační software (AS)',
+          'Aktuálně máš vybraný předmět ' + curSubj().name + '. Přepni na AS pro zobrazení taháku zkratek a 23 map prostředí.',
+          'btn-switch-to-as-pruvodce',
+          'Přepnout na AS a otevřít Průvodce'
+        );
+      } else {
+        viewAsGuides();
+      }
+    }
+    else if (r.name === 'editor') {
+      if (activeSubjectKey() !== 'prg') {
+        renderWrongSubjectCard(
+          'prg',
+          'Editor kódu je pro Programování (PRG)',
+          'Aktuálně máš vybraný předmět ' + curSubj().name + '. Přepni na PRG pro otevření živého editoru kódu.',
+          'btn-switch-to-prg-editor',
+          'Přepnout na PRG a otevřít Editor'
+        );
+      } else {
+        viewEditor(argClean ? parseInt(argClean, 10) : null);
+      }
+    }
     else if (r.name === 'cetba') {
       if (typeof window.viewCetba === 'function') {
         window.viewCetba(main);
@@ -1681,9 +1847,10 @@ function route() {
     console.error(err);
     main.appendChild(h('section', { class: 'empty' }, h('h1', { text: 'Něco se pokazilo' }), h('p', { text: String(err && err.message || err) })));
   }
+  paintBottomNavBadges();
   fitAll(main);
   requestAnimationFrame(() => fitAll(main));
-  if (prev !== r.name || r.name === 'otazka' || r.name === 'kviz' || r.name === 'editor' || r.name === 'cetba' || r.name === 'trener') window.scrollTo(0, 0);
+  if (prev !== r.name || r.name === 'otazka' || r.name === 'kviz' || r.name === 'editor' || r.name === 'prikazy' || r.name === 'pruvodce' || r.name === 'cetba' || r.name === 'trener') window.scrollTo(0, 0);
   const t = $('h1', main);
   if (t) { t.setAttribute('tabindex', '-1'); t.focus({ preventScroll: true }); }
 }
@@ -1692,7 +1859,7 @@ window.addEventListener('hashchange', route);
 /* ======================================================================
    Přehled otázek aktivního předmětu
    ====================================================================== */
-const filterState = { group: 'all', status: 'all', q: '', cjScope: 'all', cjLz: 'all' };
+const filterState = { group: 'all', status: 'all', q: '', cjScope: 'all', cjLz: 'all', drawerOpen: false };
 const quizFilterState = { scope: 'all', q: '' };
 
 function asciiSlug(s) {
@@ -1776,14 +1943,14 @@ function viewOverview() {
     const isOk = !!(val && val.ok);
     const valText = val
       ? (isOk
-        ? 'Seznam splňuje maturitní pravidla (' + (val.mode === 'new' ? 'nová pravidla' : 'stávající pravidla') + ').'
-        : (val.errors && val.errors.length ? val.errors[0] + (val.errors.length > 1 ? ' (+' + (val.errors.length - 1) + ' další)' : '') : 'Seznam ještě nesplňuje všechna pravidla.'))
-      : (filledCnt === 20 ? 'Vybráno všech 20 děl.' : 'Vyber 20 děl ve formuláři Četba.');
+        ? (val.mode === 'new' ? 'Nová pravidla' : 'Stávající pravidla')
+        : (val.errors && val.errors.length ? val.errors[0] + (val.errors.length > 1 ? ' (+' + (val.errors.length - 1) + ' další)' : '') : 'Doplň chybějící požadavky seznamu.'))
+      : (filledCnt === 20 ? 'Připraveno ke kontrole.' : 'Vyber díla ve formuláři Četba.');
 
-    cjBanner = h('section', { class: 'panel cj-overview-banner', id: 'cj-overview-banner', 'aria-label': 'Stav seznamu četby' },
+    cjBanner = h('div', { class: 'cj-overview-banner', id: 'cj-overview-banner', role: 'region', 'aria-label': 'Stav seznamu četby' },
       h('div', { class: 'cj-banner-copy' },
         h('div', { class: 'cj-banner-title-row' },
-          h('h2', { id: 'cj-overview-list-title', text: 'Můj seznam četby (' + filledCnt + '/20 děl)' }),
+          h('h2', { id: 'cj-overview-list-title', text: 'Můj seznam: ' + filledCnt + '/20 děl' }),
           h('span', {
             class: 'tag ' + (isOk ? 'tag-status-umim' : 'tag-edited'),
             id: 'cj-overview-val-badge',
@@ -1794,35 +1961,38 @@ function viewOverview() {
         h('p', { class: 'muted-hint', id: 'cj-overview-val-hint', text: valText })
       ),
       h('div', { class: 'cj-banner-actions' },
-        h('a', { class: 'btn btn-primary btn-sm', id: 'btn-cj-goto-cetba', href: '#/cetba', text: 'Formulář četby (20 děl) →' }),
+        h('a', { class: 'btn btn-primary btn-sm', id: 'btn-cj-goto-cetba', href: '#/cetba', text: 'Formulář četby →' }),
         h('a', { class: 'btn btn-sm', id: 'btn-cj-goto-trener', href: '#/trener', text: 'Trenér výňatku →' })
       )
     );
   }
 
-  const summary = h('section', { class: 'panel overview-summary', 'aria-label': 'Souhrn přípravy' },
-    h('div', { class: 'summary-metrics' },
-      h('div', { class: 'metric' },
-        h('span', { class: 'metric-val', id: 'sum-umim', text: String(counts.umim) }),
-        h('span', { class: 'metric-lbl', text: 'Umím z ' + total })
-      ),
-      h('div', { class: 'metric' },
-        h('span', { class: 'metric-val', id: 'sum-nacvicuji', text: String(counts.nacvicuji) }),
-        h('span', { class: 'metric-lbl', text: 'Nacvičuji' })
-      ),
-      h('div', { class: 'metric' },
-        h('span', { class: 'metric-val', id: 'sum-nenacviceno', text: String(counts.nenacviceno) }),
-        h('span', { class: 'metric-lbl', text: 'Nenacvičeno' })
-      ),
-      h('div', { class: 'metric' },
-        h('span', { class: 'metric-val', id: 'sum-pokusy', text: String(attemptsCount) }),
-        h('span', { class: 'metric-lbl', text: plural(attemptsCount, ['pokus celkem', 'pokusy celkem', 'pokusů celkem']).replace(/^\d+\s+/, '') })
+  const summary = h('section', { class: 'panel overview-strip overview-summary', 'aria-label': 'Souhrn přípravy' },
+    h('div', { class: 'overview-strip-top' },
+      h('div', { class: 'summary-metrics' },
+        h('div', { class: 'metric' },
+          h('span', { class: 'metric-val', id: 'sum-umim', text: String(counts.umim) }),
+          h('span', { class: 'metric-lbl', text: 'Umím z ' + total })
+        ),
+        h('div', { class: 'metric' },
+          h('span', { class: 'metric-val', id: 'sum-nacvicuji', text: String(counts.nacvicuji) }),
+          h('span', { class: 'metric-lbl', text: 'Nacvičuji' })
+        ),
+        h('div', { class: 'metric' },
+          h('span', { class: 'metric-val', id: 'sum-nenacviceno', text: String(counts.nenacviceno) }),
+          h('span', { class: 'metric-lbl', text: 'Nenacvičeno' })
+        ),
+        h('div', { class: 'metric' },
+          h('span', { class: 'metric-val', id: 'sum-pokusy', text: String(attemptsCount) }),
+          h('span', { class: 'metric-lbl', text: plural(attemptsCount, ['pokus celkem', 'pokusy celkem', 'pokusů celkem']).replace(/^\d+\s+/, '') })
+        )
       )
     ),
     h('div', { class: 'meter', role: 'img', 'aria-label': 'Pokrok: ' + counts.umim + ' umím, ' + counts.nacvicuji + ' nacvičuji, ' + counts.nenacviceno + ' nenacvičeno' },
       h('span', { class: 'meter-seg meter-umim', style: 'width:' + pctUmim + '%' }),
       h('span', { class: 'meter-seg meter-nacvicuji', style: 'width:' + pctNac + '%' })
-    )
+    ),
+    cjBanner
   );
 
   const searchInput = h('input', {
@@ -1882,7 +2052,7 @@ function viewOverview() {
       { key: 'my20', label: 'Můj seznam (' + myWorkIds.size + '/20)' },
       { key: 'theory', label: 'Teorie (' + theoryList.length + ')' }
     ];
-    cjScopeRow = h('div', { class: 'chip-row', id: 'cj-filter-scope-row', role: 'group', 'aria-label': 'Rozsah seznamu ČJ' },
+    cjScopeRow = h('div', { class: 'chip-row quick-chips', id: 'cj-filter-scope-row', role: 'group', 'aria-label': 'Rozsah seznamu ČJ' },
       scopeDefs.map((sd) => h('button', {
         class: 'chip' + (filterState.cjScope === sd.key ? ' active' : ''),
         id: 'filter-cj-scope-' + sd.key,
@@ -1927,19 +2097,58 @@ function viewOverview() {
     );
   }
 
-  const filterCount = h('p', { class: 'filter-count', id: 'filter-count' });
+  const grpRow = h('div', { class: 'chip-row' + (isLit ? '' : ' quick-chips'), role: 'group', 'aria-label': 'Skupina' }, grpBtns);
+  const statusRow = h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Stav přípravy' }, stBtns);
+  const quickChipsRow = isLit ? cjScopeRow : grpRow;
 
-  const filters = h('section', { class: 'filters', 'aria-label': 'Filtrování otázek' },
-    h('div', { class: 'filter-top' }, searchInput, filterCount),
-    h('div', { class: 'filter-rows' },
-      cjScopeRow,
-      h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Skupina' }, grpBtns),
-      cjLzRow,
-      h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Stav přípravy' }, stBtns)
+  const filterDrawer = h('div', { class: 'filter-drawer', id: 'filter-drawer', hidden: !filterState.drawerOpen },
+    isLit ? h('div', { class: 'filter-drawer-group' },
+      h('span', { class: 'filter-drawer-label', text: 'Okruh / období' }),
+      grpRow
+    ) : null,
+    isLit ? h('div', { class: 'filter-drawer-group' },
+      h('span', { class: 'filter-drawer-label', text: 'Literární druh / žánr' }),
+      cjLzRow
+    ) : null,
+    h('div', { class: 'filter-drawer-group' },
+      h('span', { class: 'filter-drawer-label', text: 'Stav přípravy' }),
+      statusRow
     )
   );
 
+  const filterBadge = h('span', { class: 'filter-badge', id: 'filter-active-badge', hidden: true });
+  const toggleFiltersBtn = h('button', {
+    class: 'btn btn-sm filter-toggle-btn' + (filterState.drawerOpen ? ' is-open' : ''),
+    id: 'btn-toggle-filters',
+    type: 'button',
+    'aria-expanded': filterState.drawerOpen ? 'true' : 'false',
+    'aria-controls': 'filter-drawer',
+    onclick: () => {
+      filterState.drawerOpen = !filterState.drawerOpen;
+      filterDrawer.hidden = !filterState.drawerOpen;
+      updateFilterUI();
+    }
+  }, h('span', { text: 'Filtry' }), filterBadge);
+
+  const filterCount = h('p', { class: 'filter-count', id: 'filter-count' });
+
+  const filters = h('section', { class: 'filters', 'aria-label': 'Filtrování otázek' },
+    h('div', { class: 'filter-top' }, searchInput, toggleFiltersBtn, filterCount),
+    quickChipsRow,
+    filterDrawer
+  );
+
   const list = h('ol', { class: 'q-list', id: 'question-list' });
+
+  function getDrawerActiveCount() {
+    let n = 0;
+    if (filterState.status !== 'all') n += 1;
+    if (isLit) {
+      if (filterState.group !== 'all') n += 1;
+      if (filterState.cjLz !== 'all') n += 1;
+    }
+    return n;
+  }
 
   function updateFilterUI() {
     filters.querySelectorAll('[id^="filter-group-"]').forEach((b) => {
@@ -1956,7 +2165,15 @@ function viewOverview() {
     filters.querySelectorAll('[data-cj-lz]').forEach((b) => {
       b.classList.toggle('active', filterState.cjLz === b.dataset.cjLz);
     });
+    const activeN = getDrawerActiveCount();
+    filterBadge.textContent = String(activeN);
+    filterBadge.hidden = activeN === 0;
+    toggleFiltersBtn.classList.toggle('has-active', activeN > 0);
+    toggleFiltersBtn.classList.toggle('is-open', !!filterState.drawerOpen);
+    toggleFiltersBtn.setAttribute('aria-expanded', filterState.drawerOpen ? 'true' : 'false');
+    toggleFiltersBtn.setAttribute('aria-label', activeN > 0 ? 'Další filtry (' + activeN + ' aktivní)' : 'Další filtry');
   }
+  updateFilterUI();
 
   function refreshSummary() {
     const c = summaryCounts();
@@ -2085,7 +2302,6 @@ function viewOverview() {
   }
 
   main.appendChild(header);
-  if (cjBanner) main.appendChild(cjBanner);
   main.appendChild(summary);
   main.appendChild(filters);
   main.appendChild(list);
@@ -6594,6 +6810,8 @@ function viewDetail(id) {
   }
   setTitle(pad2(base.id) + ' ' + base.nazev);
 
+  let editMode = false;
+
   // Pracovní kopie pro editaci (prázdné položky zůstanou viditelné dokud uživatel píše)
   function getWorking() { return eff(id, false); }
   function commitEdit(data) {
@@ -6604,7 +6822,7 @@ function viewDetail(id) {
     saveSoon();
     paintTimeline();
     paintEditedState();
-    paintPreview();
+    if (!editMode) paintReadView();
   }
 
   let data = getWorking();
@@ -6642,7 +6860,7 @@ function viewDetail(id) {
       renderFollowups();
       paintTimeline();
       paintEditedState();
-      paintPreview();
+      paintReadView();
       fitAll(main);
       toast('Původní osnova byla obnovena.');
     }
@@ -6742,6 +6960,7 @@ function viewDetail(id) {
             store.cj.seznam[idxInList] = { row: idxInList + 1, workId: null, custom: null };
             saveNow();
             paintWorkCardToggle();
+            paintBottomNavBadges();
             toast('Dílo bylo odebráno ze seznamu četby.');
           }
         }, '✓ V mém seznamu (' + (idxInList + 1) + '. / 20)'));
@@ -6755,6 +6974,7 @@ function viewDetail(id) {
             store.cj.seznam[freeIdx] = { row: freeIdx + 1, workId: id, custom: null };
             saveNow();
             paintWorkCardToggle();
+            paintBottomNavBadges();
             toast('Dílo přidáno na ' + (freeIdx + 1) + '. místo tvého seznamu.');
           }
         }, '★ Přidat do mého seznamu'));
@@ -6875,7 +7095,7 @@ function viewDetail(id) {
         style: 'flex-grow:' + Math.max(m, 0.2) + ';--seg-h:' + hue,
         title: start + '–' + end + ' · ' + (b.nadpis || 'Blok ' + (i + 1)) + ' (' + fmtMin(m) + ')',
         onclick: () => {
-          const target = $('#block-card-' + i);
+          const target = $(editMode ? '#block-card-' + i : '#read-block-' + i);
           if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       },
@@ -6890,34 +7110,70 @@ function viewDetail(id) {
     });
   }
 
-  /* Čtenářský náhled osnovy (rozbalitelný) */
-  const previewBody = h('div', { class: 'detail-preview-body', id: 'detail-preview-body' });
-  const previewPanel = h('details', { class: 'panel detail-preview-panel', id: 'detail-preview-panel' },
-    h('summary', { id: 'detail-preview-summary', text: 'Čtenářský náhled osnovy (formátovaný výpis pro učení)' }),
-    previewBody
-  );
-  previewPanel.addEventListener('toggle', () => {
-    if (previewPanel.open) paintPreview();
-  });
+  /* Přepínač Čtecí / Editační režim */
+  const readViewEl = h('div', { class: 'detail-read-view', id: 'detail-read-view', hidden: false });
+  const editWrapEl = h('div', { class: 'detail-edit-wrap', id: 'detail-edit-wrap', hidden: true });
 
-  function paintPreview() {
-    clear(previewBody);
+  const modeReadBtn = h('button', {
+    class: 'mode-switch-btn active',
+    id: 'btn-detail-mode-read',
+    type: 'button',
+    'aria-pressed': 'true',
+    onclick: () => setDetailMode(false)
+  }, 'Čtecí režim');
+  const modeEditBtn = h('button', {
+    class: 'mode-switch-btn',
+    id: 'btn-detail-mode-edit',
+    type: 'button',
+    'aria-pressed': 'false',
+    onclick: () => setDetailMode(true)
+  }, 'Upravit osnovu');
+
+  const modeBar = h('div', { class: 'detail-mode-bar', id: 'detail-mode-bar', style: 'margin:4px 0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;' },
+    h('div', { class: 'mode-switch', role: 'group', 'aria-label': 'Režim zobrazení osnovy' },
+      modeReadBtn,
+      modeEditBtn
+    )
+  );
+
+  function setDetailMode(nextEdit) {
+    editMode = !!nextEdit;
+    modeReadBtn.classList.toggle('active', !editMode);
+    modeReadBtn.setAttribute('aria-pressed', !editMode ? 'true' : 'false');
+    modeEditBtn.classList.toggle('active', editMode);
+    modeEditBtn.setAttribute('aria-pressed', editMode ? 'true' : 'false');
+    readViewEl.hidden = editMode;
+    editWrapEl.hidden = !editMode;
+    if (!editMode) {
+      paintReadView();
+    } else {
+      fitAll(editWrapEl);
+      requestAnimationFrame(() => fitAll(editWrapEl));
+    }
+  }
+
+  function paintReadView() {
+    clear(readViewEl);
     const q = eff(id, true);
     let cum = 0;
-    const blocksEl = h('div', { class: 'preview-blocks' });
+    const blocksEl = h('div', { class: 'read-blocks' });
     q.bloky.forEach((b, i) => {
       const startSec = cum * 60;
       cum += Number(b.minuty) || 0;
       const endSec = cum * 60;
       const hue = blockHue(i, q.bloky.length);
-      blocksEl.appendChild(h('section', { class: 'preview-block' },
-        h('div', { class: 'exam-block-head' },
+      blocksEl.appendChild(h('article', {
+        class: 'panel read-block-card',
+        id: 'read-block-' + i,
+        style: '--seg-h:' + hue
+      },
+        h('div', { class: 'read-block-head' },
           h('span', { class: 'tl-swatch', style: '--seg-h:' + hue, 'aria-hidden': 'true' }),
           h('span', { class: 'block-time', text: fmtClock(startSec) + '–' + fmtClock(endSec) }),
-          h('h3', { class: 'preview-block-title', text: (i + 1) + '. ' + (b.nadpis || 'Blok ' + (i + 1)) })
+          h('h2', { class: 'read-block-title', text: (i + 1) + '. ' + (b.nadpis || 'Blok ' + (i + 1)) })
         ),
-        b.body.length ? h('ul', { class: 'exam-points' }, b.body.map((pt) => h('li', null, renderRich(pt)))) : null,
-        guide ? renderBlockInlineVisual(guide, i, id, 'inline-fig-prev') : null,
+        b.body.length ? h('ul', { class: 'read-points' }, b.body.map((pt) => h('li', null, renderRich(pt)))) : null,
+        guide ? renderBlockInlineVisual(guide, i, id, 'inline-fig-read') : null,
         renderBlockCodeCards(q, i),
         b.priklady.length ? h('div', { class: 'exam-examples' },
           h('div', { class: 'exam-examples-label', text: 'Příklady a důkazy:' }),
@@ -6925,22 +7181,41 @@ function viewDetail(id) {
         ) : null
       ));
     });
-    previewBody.appendChild(blocksEl);
+    readViewEl.appendChild(blocksEl);
+
     if (q.doplnujici.length) {
-      previewBody.appendChild(h('section', { class: 'preview-section' },
-        h('h3', { class: 'preview-sec-title', text: 'Doplňující otázky zkušební komise' }),
-        h('ol', { class: 'preview-followups' }, q.doplnujici.map((fq) => h('li', null, renderRich(fq))))
+      readViewEl.appendChild(h('section', { class: 'panel read-followups-card', id: 'read-followup-card' },
+        h('div', { class: 'panel-head' },
+          h('h2', { text: 'Doplňující otázky zkušební komise' })
+        ),
+        h('ol', { class: 'read-followups-list' }, q.doplnujici.map((fq) => h('li', null, renderRich(fq))))
       ));
     }
-    if (q.poznamky.trim()) {
-      previewBody.appendChild(h('section', { class: 'preview-section' },
-        h('h3', { class: 'preview-sec-title', text: 'Moje poznámky' }),
-        h('p', { class: 'pre-text', text: q.poznamky.replace(/\s+$/, '') })
-      ));
-    }
+
+    const hasNotes = !!q.poznamky.trim();
+    readViewEl.appendChild(h('section', { class: 'panel read-notes-card', id: 'read-notes-card' },
+      h('div', { class: 'panel-head' },
+        h('h2', { text: 'Moje poznámky' }),
+        h('button', {
+          class: 'btn btn-quiet btn-xs',
+          id: 'btn-read-edit-notes',
+          type: 'button',
+          onclick: () => {
+            setDetailMode(true);
+            requestAnimationFrame(() => {
+              notesArea.focus();
+              notesSec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            });
+          }
+        }, hasNotes ? 'Upravit poznámky' : '+ Přidat poznámky')
+      ),
+      hasNotes
+        ? h('p', { class: 'read-notes-body', text: q.poznamky.replace(/\s+$/, '') })
+        : h('p', { class: 'muted-hint', text: 'Zatím bez vlastních poznámek. Klikni na „+ Přidat poznámky“ pro vlastní tahák nebo mnemotechnické pomůcky.' })
+    ));
   }
 
-  /* Bloky osnovy */
+  /* Bloky osnovy (Editační režim) */
   const blocksWrap = h('div', { class: 'blocks-wrap', id: 'detail-blocks' });
 
   function renderBlocks() {
@@ -7117,7 +7392,6 @@ function viewDetail(id) {
       subjStore().notes[id] = ev.target.value;
       autosize(ev.target);
       saveSoon();
-      if (previewPanel.open) paintPreview();
     }
   });
   const notesSec = h('section', { class: 'panel', id: 'detail-notes-panel' },
@@ -7127,6 +7401,11 @@ function viewDetail(id) {
     ),
     notesArea
   );
+
+  editWrapEl.appendChild(blocksWrap);
+  editWrapEl.appendChild(h('div', { class: 'add-block-row' }, addBlockBtn));
+  editWrapEl.appendChild(followSec);
+  editWrapEl.appendChild(notesSec);
 
   /* Navigace předchozí / další otázka */
   const questions = BASE();
@@ -7145,15 +7424,13 @@ function viewDetail(id) {
   main.appendChild(timelineSec);
   if (guide) main.appendChild(renderUiGuide(guide));
   if (prgIdeEl) main.appendChild(prgIdeEl);
-  main.appendChild(previewPanel);
-  main.appendChild(blocksWrap);
-  main.appendChild(h('div', { class: 'add-block-row' }, addBlockBtn));
-  main.appendChild(followSec);
-  main.appendChild(notesSec);
+  main.appendChild(modeBar);
+  main.appendChild(readViewEl);
+  main.appendChild(editWrapEl);
   main.appendChild(pager);
 
   paintTimeline();
-  paintPreview();
+  paintReadView();
   renderBlocks();
   renderFollowups();
 }
@@ -7161,8 +7438,6 @@ function viewDetail(id) {
 /* ======================================================================
    Režim Zkouška (losování -> 15:00 příprava -> 15:00 řeč -> otázky -> hodnocení)
    ====================================================================== */
-let exam = null;
-let lastDrawnId = null;
 
 function drawQuestion(poolList) {
   const questions = Array.isArray(poolList) && poolList.length ? poolList : BASE();
@@ -7198,6 +7473,7 @@ function examLeave() {
     // Pokud uživatel odešel uprostřed zkoušky bez potvrzení, zastavíme časovač (při návratu na #/zkouska může pokračovat nebo začít znovu)
     exam.paused = true;
   }
+  paintBottomNavBadges();
 }
 
 function viewExam(presetQid) {
@@ -7280,6 +7556,7 @@ function viewExam(presetQid) {
     else if (exam.phase === 'practical') paintPractical();
     else if (exam.phase === 'followup') paintFollowup();
     else if (exam.phase === 'saved') paintSaved();
+    paintBottomNavBadges();
     fitAll(main);
   }
 
@@ -7670,7 +7947,7 @@ function viewExam(presetQid) {
       onclick: () => { if (exam.activeBlock > 0) { exam.activeBlock--; revealCjOutline(); updateSpeechUI(); } }
     }, '← Předchozí blok');
     const nextBlkBtn = h('button', {
-      class: 'btn btn-sm btn-primary', id: 'btn-exam-next-block', type: 'button',
+      class: 'btn btn-sm', id: 'btn-exam-next-block', type: 'button',
       onclick: () => { if (exam.activeBlock < bloky.length - 1) { exam.activeBlock++; revealCjOutline(); updateSpeechUI(); } }
     }, 'Další blok →');
 
@@ -8091,6 +8368,7 @@ function viewExam(presetQid) {
     examStopLoops();
     if (exam.rec && exam.rec.active) exam.rec.cancel();
     exam = null;
+    paintBottomNavBadges();
     location.hash = '#/';
   }
 
@@ -8277,7 +8555,7 @@ function viewExam(presetQid) {
           }, 'Uložit pokus'),
           h('button', {
             class: 'btn btn-quiet', id: 'btn-exam-discard', type: 'button',
-            onclick: () => { exam = null; location.hash = '#/'; }
+            onclick: () => { exam = null; paintBottomNavBadges(); location.hash = '#/'; }
           }, 'Zahodit a jít na přehled')
         )
       )
@@ -8319,6 +8597,25 @@ function isValidBackupObject(o) {
   if (o.cj && typeof o.cj === 'object') return true;
   if (o.progress || o.attempts || o.edits || o.notes || o.quiz || o.code) return true;
   return false;
+}
+
+function renderProgSubnav(activeKey) {
+  return h('nav', { class: 'prog-subnav', 'aria-label': 'Pokrok a nahrávky' },
+    h('a', {
+      class: 'prog-subnav-link' + (activeKey === 'pokrok' ? ' active' : ''),
+      id: 'subnav-pokrok',
+      href: '#/pokrok',
+      'aria-current': activeKey === 'pokrok' ? 'page' : false,
+      text: 'Pokrok a statistiky'
+    }),
+    h('a', {
+      class: 'prog-subnav-link' + (activeKey === 'nahravky' ? ' active' : ''),
+      id: 'subnav-nahravky',
+      href: '#/nahravky',
+      'aria-current': activeKey === 'nahravky' ? 'page' : false,
+      text: 'Hlasové nahrávky'
+    })
+  );
 }
 
 function viewProgress() {
@@ -8374,6 +8671,8 @@ function viewProgress() {
     const avg = rt.length ? (rt.reduce((s, a) => s + a.rating, 0) / rt.length).toFixed(1).replace('.', ',') : '—';
     const totSec = stData.attempts.reduce((s, a) => s + (Number(a.duration) || 0), 0);
     const globalQz = computeQuizSummary(allEffQuizItems());
+
+    main.appendChild(renderProgSubnav('pokrok'));
 
     main.appendChild(h('section', { class: 'page-head' },
       h('div', { class: 'page-head-copy' },
@@ -8633,6 +8932,8 @@ function viewRecordings() {
     }
   }
 
+  main.appendChild(renderProgSubnav('nahravky'));
+
   main.appendChild(h('section', { class: 'page-head' },
     h('div', { class: 'page-head-copy' },
       h('p', { class: 'eyebrow', text: 'Uloženo lokálně v prohlížeči (IndexedDB) · ' + sSubj.name }),
@@ -8707,7 +9008,7 @@ function viewQuizLobby() {
     )
   );
 
-  const summary = h('section', { class: 'panel stats-grid quiz-lobby-summary', id: 'quiz-lobby-summary', 'aria-label': 'Souhrn kvízu' },
+  const summary = h('div', { class: 'stats-grid quiz-top-metrics', id: 'quiz-lobby-summary', 'aria-label': 'Souhrn kvízu' },
     h('div', { class: 'metric' },
       h('span', { class: 'metric-val', id: 'quiz-sum-total', text: String(globalSum.total) }),
       h('span', { class: 'metric-lbl', text: 'Otázek celkem' })
@@ -8746,14 +9047,14 @@ function viewQuizLobby() {
     }
   }, n + ' otázek'));
 
-  const lenPanel = h('section', { class: 'panel quiz-len-panel', id: 'quiz-len-panel' },
-    h('div', { class: 'quiz-len-row' },
-      h('div', null,
-        h('h2', { text: 'Délka kvízu' }),
-        h('p', { class: 'muted-hint', text: 'Přednostně se vybírají otázky k zopakování, poté dosud neprocvičené.' })
-      ),
-      h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Počet otázek v kvízu' }, lenBtns)
-    )
+  const lenPanel = h('div', { class: 'quiz-top-len', id: 'quiz-len-panel' },
+    h('span', { class: 'quiz-top-len-label', text: 'Délka kvízu:' }),
+    h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Počet otázek v kvízu' }, lenBtns)
+  );
+
+  const topStrip = h('section', { class: 'panel quiz-top-strip', id: 'quiz-top-strip', 'aria-label': 'Přehled a délka kvízu' },
+    summary,
+    lenPanel
   );
 
   let cjRozborPanel = null;
@@ -9030,9 +9331,11 @@ function viewQuizLobby() {
       const items = effQuizItems(qid);
       const qz = computeQuizSummary(items);
       const metaParts = [plural(qz.total, ['otázka', 'otázky', 'otázek'])];
-      if (qz.totalSeen > 0) metaParts.push('Úspěšnost: ' + qz.accuracy + ' %');
+      if (qz.mastered > 0) metaParts.push(qz.mastered + '/' + qz.total + ' zvládnuto');
+      if (qz.totalSeen > 0) metaParts.push('úspěšnost ' + qz.accuracy + ' %');
       const inMyList = isLit && myWorkIds.has(qid);
       const isWorkCard = isLit && qid <= 117;
+      const masteredPct = qz.total > 0 ? Math.round((qz.mastered / qz.total) * 100) : 0;
 
       topicGrid.appendChild(h('article', { class: 'panel quiz-topic-card', id: 'quiz-topic-card-' + qid },
         h('div', { class: 'quiz-topic-head' },
@@ -9042,10 +9345,13 @@ function viewQuizLobby() {
               b ? h('span', { class: 'tag tag-group', title: b.skupina, text: b.dilo && b.dilo.k ? b.dilo.k : b.skupina }) : null,
               b && b.dilo && b.dilo.lz ? h('span', { class: 'tag tag-cj-lz', title: cjLzLabel(b.dilo.lz), text: b.dilo.lz }) : null,
               inMyList ? h('span', { class: 'tag tag-cj-my', text: '★ Můj seznam' }) : null,
-              qz.due > 0 ? h('span', { class: 'tag tag-edited', text: 'K opakování: ' + qz.due }) : null
+              qz.due > 0 ? h('span', { class: 'tag tag-edited', text: 'K op.: ' + qz.due }) : null
             ),
             h('h2', { class: 'quiz-topic-title', text: b ? b.nazev : 'Okruh ' + pad2(qid) }),
-            h('p', { class: 'q-meta', text: metaParts.join(' · ') })
+            h('p', { class: 'q-meta', text: metaParts.join(' · ') }),
+            qz.seenItems > 0 ? h('div', { class: 'meter quiz-topic-meter', 'aria-hidden': 'true' },
+              h('span', { class: 'meter-seg meter-umim', style: 'width:' + masteredPct + '%' })
+            ) : null
           )
         ),
         h('div', { class: 'quiz-topic-actions' },
@@ -9053,9 +9359,9 @@ function viewQuizLobby() {
             ? h('a', { class: 'btn btn-primary btn-sm', id: 'quiz-topic-start-' + qid, href: '#/kviz/' + qid, text: 'Spustit kvíz' })
             : h('button', { class: 'btn btn-primary btn-sm', id: 'quiz-topic-start-' + qid, type: 'button', disabled: true, text: 'Spustit kvíz' }),
           isWorkCard
-            ? h('a', { class: 'btn btn-sm', id: 'quiz-topic-rozbor-' + qid, href: '#/kviz/rozbor-' + qid, text: 'Rozbor I.–III. část' })
+            ? h('a', { class: 'btn btn-sm', id: 'quiz-topic-rozbor-' + qid, href: '#/kviz/rozbor-' + qid, text: 'Rozbor I.–III.' })
             : null,
-          h('a', { class: 'btn btn-quiet btn-sm', id: 'quiz-topic-manage-' + qid, href: '#/kviz/' + qid + '/sprava', text: 'Upravit otázky' })
+          h('a', { class: 'btn btn-quiet btn-sm', id: 'quiz-topic-manage-' + qid, href: '#/kviz/' + qid + '/sprava', text: 'Upravit' })
         )
       ));
     });
@@ -9097,13 +9403,73 @@ function viewQuizLobby() {
   }
 
   main.appendChild(header);
-  main.appendChild(summary);
-  main.appendChild(lenPanel);
-  if (cjRozborPanel) main.appendChild(cjRozborPanel);
-  main.appendChild(quickGrid);
-  if (emptyWarn) main.appendChild(emptyWarn);
-  if (quizFilterPanel) main.appendChild(quizFilterPanel);
-  main.appendChild(topicGrid);
+  main.appendChild(topStrip);
+
+  if (isLit) {
+    if (!store.cj) store.cj = emptyCjStore();
+    let curCjTab = store.cj.quizLobbyTab === 'okruhy' ? 'okruhy' : 'rozbory';
+    const rozborTabBtn = h('button', {
+      class: 'segmented-tab' + (curCjTab === 'rozbory' ? ' active' : ''),
+      id: 'cj-qtab-rozbory',
+      type: 'button',
+      role: 'tab',
+      'aria-selected': curCjTab === 'rozbory' ? 'true' : 'false',
+      'aria-controls': 'cj-rozbor-tab-pane',
+      onclick: () => setCjTab('rozbory')
+    }, 'Rozbory děl (I.–III. část)');
+    const okruhyTabBtn = h('button', {
+      class: 'segmented-tab' + (curCjTab === 'okruhy' ? ' active' : ''),
+      id: 'cj-qtab-okruhy',
+      type: 'button',
+      role: 'tab',
+      'aria-selected': curCjTab === 'okruhy' ? 'true' : 'false',
+      'aria-controls': 'cj-okruhy-tab-pane',
+      onclick: () => setCjTab('okruhy')
+    }, 'Okruhy a slovníček (Leitner)');
+
+    const rozborPane = h('div', {
+      class: 'cj-quiz-tab-pane',
+      id: 'cj-rozbor-tab-pane',
+      role: 'tabpanel',
+      'aria-labelledby': 'cj-qtab-rozbory',
+      hidden: curCjTab !== 'rozbory'
+    }, cjRozborPanel);
+
+    const okruhyPane = h('div', {
+      class: 'cj-quiz-tab-pane',
+      id: 'cj-okruhy-tab-pane',
+      role: 'tabpanel',
+      'aria-labelledby': 'cj-qtab-okruhy',
+      hidden: curCjTab !== 'okruhy'
+    }, quickGrid, emptyWarn, quizFilterPanel, topicGrid);
+
+    function setCjTab(nextTab) {
+      curCjTab = nextTab === 'okruhy' ? 'okruhy' : 'rozbory';
+      if (!store.cj) store.cj = emptyCjStore();
+      store.cj.quizLobbyTab = curCjTab;
+      saveNow();
+      rozborTabBtn.classList.toggle('active', curCjTab === 'rozbory');
+      rozborTabBtn.setAttribute('aria-selected', curCjTab === 'rozbory' ? 'true' : 'false');
+      okruhyTabBtn.classList.toggle('active', curCjTab === 'okruhy');
+      okruhyTabBtn.setAttribute('aria-selected', curCjTab === 'okruhy' ? 'true' : 'false');
+      rozborPane.hidden = curCjTab !== 'rozbory';
+      okruhyPane.hidden = curCjTab !== 'okruhy';
+    }
+
+    main.appendChild(h('div', {
+      class: 'segmented-tabs',
+      id: 'cj-quiz-tabs',
+      role: 'tablist',
+      'aria-label': 'Kategorie kvízů Českého jazyka'
+    }, rozborTabBtn, okruhyTabBtn));
+    main.appendChild(rozborPane);
+    main.appendChild(okruhyPane);
+  } else {
+    main.appendChild(quickGrid);
+    if (emptyWarn) main.appendChild(emptyWarn);
+    main.appendChild(topicGrid);
+  }
+
   renderQuizTopics();
 }
 
@@ -10302,6 +10668,589 @@ function viewQuizManage(topicId) {
 }
 
 /* ======================================================================
+   Oborové pohledy: Příkazy OS (#/prikazy) a Průvodce AS (#/pruvodce)
+   ====================================================================== */
+const osCmdState = { cat: 'all', q: '', recall: false, revealed: new Set() };
+const asGuideState = { tab: 'zkratky', prog: 'all', onlyShortcuts: false, q: '', recall: false, revealed: new Set(), selectedQid: 1 };
+
+function viewOsCommands() {
+  setTitle('Příkazy OS');
+  const cmds = Array.isArray(window.OS_COMMANDS) ? window.OS_COMMANDS : [];
+  const categories = [];
+  cmds.forEach((c) => {
+    if (c && c.cat && !categories.includes(c.cat)) categories.push(c.cat);
+  });
+  if (osCmdState.cat !== 'all' && !categories.includes(osCmdState.cat)) osCmdState.cat = 'all';
+
+  const recallBtn = h('button', {
+    class: 'btn' + (osCmdState.recall ? ' btn-primary' : ''),
+    id: 'btn-os-recall',
+    type: 'button',
+    'aria-pressed': osCmdState.recall ? 'true' : 'false'
+  }, osCmdState.recall ? 'Zkoušení z hlavy: Zapnuto' : 'Zkoušení z hlavy');
+
+  const hideAllBtn = h('button', {
+    class: 'btn btn-quiet',
+    id: 'btn-os-recall-hide',
+    type: 'button',
+    hidden: !osCmdState.recall || osCmdState.revealed.size === 0,
+    onclick: () => {
+      osCmdState.revealed.clear();
+      paintRecallControls();
+      renderCmdGrid();
+    }
+  }, 'Skrýt vše');
+
+  function paintRecallControls() {
+    recallBtn.className = 'btn' + (osCmdState.recall ? ' btn-primary' : '');
+    recallBtn.setAttribute('aria-pressed', osCmdState.recall ? 'true' : 'false');
+    recallBtn.textContent = osCmdState.recall ? 'Zkoušení z hlavy: Zapnuto' : 'Zkoušení z hlavy';
+    hideAllBtn.hidden = !osCmdState.recall || osCmdState.revealed.size === 0;
+  }
+
+  recallBtn.addEventListener('click', () => {
+    osCmdState.recall = !osCmdState.recall;
+    if (!osCmdState.recall) osCmdState.revealed.clear();
+    paintRecallControls();
+    renderCmdGrid();
+  });
+
+  main.appendChild(h('section', { class: 'page-head' },
+    h('div', { class: 'page-head-copy' },
+      h('p', { class: 'eyebrow', text: 'Tahák příkazů a CLI nástrojů · Operační systémy (' + cmds.length + ' položek)' }),
+      h('h1', { text: 'Příkazy OS' })
+    ),
+    h('div', { class: 'page-head-actions' }, recallBtn, hideAllBtn)
+  ));
+
+  if (!cmds.length) {
+    main.appendChild(h('section', { class: 'panel empty', id: 'os-cmd-empty' },
+      h('h2', { text: 'Tahák příkazů OS není načtený' }),
+      h('p', { text: 'Zkontroluj soubor content/os_prikazy.js a přestav aplikaci pomocí python3 build.py.' }),
+      h('a', { class: 'btn btn-primary', href: '#/', text: 'Zpět na přehled' })
+    ));
+    return;
+  }
+
+  const searchIn = h('input', {
+    class: 'input search-input',
+    id: 'os-cmd-search',
+    type: 'search',
+    value: osCmdState.q,
+    placeholder: 'Hledat příkaz, přepínač, popis nebo poznámku…',
+    'aria-label': 'Hledat v příkazech OS',
+    oninput: (ev) => { osCmdState.q = ev.target.value; renderCmdGrid(); }
+  });
+  const countEl = h('p', { class: 'filter-count', id: 'os-cmd-count' });
+
+  const catChips = [
+    h('button', {
+      class: 'chip' + (osCmdState.cat === 'all' ? ' active' : ''),
+      id: 'os-cat-all',
+      type: 'button',
+      'data-cat': 'all',
+      'aria-pressed': osCmdState.cat === 'all' ? 'true' : 'false',
+      onclick: () => { osCmdState.cat = 'all'; updateCatChips(); renderCmdGrid(); }
+    }, 'Vše (' + cmds.length + ')')
+  ].concat(categories.map((cat) => {
+    const cnt = cmds.filter((c) => c.cat === cat).length;
+    return h('button', {
+      class: 'chip' + (osCmdState.cat === cat ? ' active' : ''),
+      id: 'os-cat-' + asciiSlug(cat),
+      type: 'button',
+      'data-cat': cat,
+      'aria-pressed': osCmdState.cat === cat ? 'true' : 'false',
+      onclick: () => { osCmdState.cat = cat; updateCatChips(); renderCmdGrid(); }
+    }, cat + ' (' + cnt + ')');
+  }));
+
+  const catsRow = h('div', { class: 'chip-row', id: 'os-cmd-cats', role: 'group', 'aria-label': 'Kategorie příkazů' }, catChips);
+
+  function updateCatChips() {
+    catsRow.querySelectorAll('[data-cat]').forEach((b) => {
+      const on = b.dataset.cat === osCmdState.cat;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  main.appendChild(h('section', { class: 'filters', 'aria-label': 'Filtrování příkazů' },
+    h('div', { class: 'filter-top' }, searchIn, countEl),
+    catsRow
+  ));
+
+  const grid = h('div', { class: 'cmd-grid', id: 'os-cmd-grid' });
+  main.appendChild(grid);
+
+  function renderCmdGrid() {
+    clear(grid);
+    const qLower = osCmdState.q.trim().toLowerCase();
+    const filtered = cmds.filter((item) => {
+      if (osCmdState.cat !== 'all' && item.cat !== osCmdState.cat) return false;
+      if (qLower) {
+        const hay = [item.cmd, item.desc, item.note, item.cat, item.qid ? 'otazka ' + item.qid : '']
+          .join(' ').toLowerCase();
+        if (!hay.includes(qLower)) return false;
+      }
+      return true;
+    });
+
+    countEl.textContent = 'Zobrazeno ' + filtered.length + ' z ' + cmds.length;
+
+    if (!filtered.length) {
+      grid.appendChild(h('section', { class: 'panel empty cmd-empty', id: 'os-cmd-no-results' },
+        h('h2', { text: 'Žádný příkaz neodpovídá filtru' }),
+        h('button', {
+          class: 'btn',
+          id: 'btn-os-filter-reset',
+          type: 'button',
+          onclick: () => {
+            osCmdState.cat = 'all';
+            osCmdState.q = '';
+            searchIn.value = '';
+            updateCatChips();
+            renderCmdGrid();
+          }
+        }, 'Zrušit filtry')
+      ));
+      return;
+    }
+
+    filtered.forEach((item) => {
+      const isRev = !osCmdState.recall || osCmdState.revealed.has(item.id);
+      const qTopic = item.qid ? baseQ(item.qid, 'os') : null;
+      const copyBtn = h('button', {
+        class: 'btn btn-quiet btn-xs cmd-copy-btn',
+        type: 'button',
+        hidden: !isRev,
+        onclick: (ev) => copyTextToClipboard(item.cmd, ev.currentTarget)
+      }, 'Kopírovat');
+
+      const codeNode = osCmdState.recall
+        ? h('button', {
+            class: 'recall-cover' + (isRev ? ' is-revealed' : ''),
+            type: 'button',
+            'aria-expanded': isRev ? 'true' : 'false',
+            'aria-label': isRev ? 'Skrýt příkaz ' + item.cmd : 'Odhalit příkaz z hlavy',
+            onclick: () => {
+              if (osCmdState.revealed.has(item.id)) osCmdState.revealed.delete(item.id);
+              else osCmdState.revealed.add(item.id);
+              paintRecallControls();
+              renderCmdGrid();
+            }
+          },
+            h('span', { class: 'recall-content cmd-code-row' },
+              h('code', { class: 'cmd-code', text: item.cmd })
+            ),
+            h('span', { class: 'recall-hint', text: 'Klikni pro odhalení příkazu' })
+          )
+        : h('div', { class: 'cmd-code-row' },
+            h('code', { class: 'cmd-code', text: item.cmd })
+          );
+
+      grid.appendChild(h('article', { class: 'panel cmd-card', id: 'os-cmd-' + item.id },
+        h('div', { class: 'cmd-card-head' },
+          h('div', { class: 'cmd-card-meta' },
+            item.cat ? h('span', { class: 'tag tag-group', text: item.cat }) : null,
+            item.qid ? h('a', {
+              class: 'tag tag-num',
+              href: '#/otazka/' + item.qid,
+              title: qTopic ? qTopic.nazev : 'Otázka ' + item.qid,
+              text: 'Ot. ' + pad2(item.qid)
+            }) : null
+          ),
+          copyBtn
+        ),
+        codeNode,
+        h('p', { class: 'cmd-desc' }, renderRich(item.desc || '', { leadIn: false })),
+        item.note ? h('p', { class: 'muted-hint cmd-note' }, renderRich(item.note, { leadIn: false })) : null
+      ));
+    });
+  }
+
+  renderCmdGrid();
+}
+
+function viewAsGuides() {
+  setTitle('Průvodce a zkratky AS');
+  const guides = Array.isArray(window.AS_GUIDES) ? window.AS_GUIDES.slice().sort((a, b) => Number(a.qid) - Number(b.qid)) : [];
+
+  function asProgGroup(raw) {
+    const s = String(raw || '');
+    if (/Word/i.test(s)) return 'Word';
+    if (/Excel/i.test(s)) return 'Excel';
+    if (/Access/i.test(s)) return 'Access';
+    if (/PowerPoint/i.test(s)) return 'PowerPoint';
+    return 'Windows & Média';
+  }
+
+  const allEntries = [];
+  guides.forEach((g) => {
+    const qObj = baseQ(g.qid, 'as');
+    const progGrp = asProgGroup(g.program);
+    const callouts = Array.isArray(g.callouts) ? g.callouts.slice().sort((a, b) => Number(a.pin) - Number(b.pin)) : [];
+    callouts.forEach((c) => {
+      allEntries.push({
+        key: String(g.qid) + '-' + String(c.pin),
+        qid: g.qid,
+        progGroup: progGrp,
+        program: g.program || 'AS',
+        qTitle: qObj ? qObj.nazev : (g.windowTitle || ''),
+        path: c.path || '',
+        desc: c.desc || '',
+        shortcut: c.shortcut || ''
+      });
+    });
+  });
+
+  if (guides.length && !guides.some((g) => g.qid === asGuideState.selectedQid)) {
+    asGuideState.selectedQid = guides[0].qid;
+  }
+
+  const recallBtn = h('button', {
+    class: 'btn' + (asGuideState.recall ? ' btn-primary' : ''),
+    id: 'btn-as-recall',
+    type: 'button',
+    'aria-pressed': asGuideState.recall ? 'true' : 'false'
+  }, asGuideState.recall ? 'Zkoušení z hlavy: Zapnuto' : 'Zkoušení z hlavy');
+
+  const hideAllBtn = h('button', {
+    class: 'btn btn-quiet',
+    id: 'btn-as-recall-hide',
+    type: 'button',
+    hidden: !asGuideState.recall || asGuideState.revealed.size === 0 || asGuideState.tab !== 'zkratky',
+    onclick: () => {
+      asGuideState.revealed.clear();
+      paintAsRecallControls();
+      renderCheatList();
+    }
+  }, 'Skrýt vše');
+
+  function paintAsRecallControls() {
+    recallBtn.className = 'btn' + (asGuideState.recall ? ' btn-primary' : '');
+    recallBtn.setAttribute('aria-pressed', asGuideState.recall ? 'true' : 'false');
+    recallBtn.textContent = asGuideState.recall ? 'Zkoušení z hlavy: Zapnuto' : 'Zkoušení z hlavy';
+    hideAllBtn.hidden = !asGuideState.recall || asGuideState.revealed.size === 0 || asGuideState.tab !== 'zkratky';
+  }
+
+  main.appendChild(h('section', { class: 'page-head' },
+    h('div', { class: 'page-head-copy' },
+      h('p', { class: 'eyebrow', text: 'Tahák klávesových zkratek, cest v menu a ' + guides.length + ' map prostředí · Aplikační software' }),
+      h('h1', { text: 'Průvodce a zkratky AS' })
+    ),
+    h('div', { class: 'page-head-actions' }, recallBtn, hideAllBtn)
+  ));
+
+  if (!guides.length) {
+    main.appendChild(h('section', { class: 'panel empty', id: 'as-guides-empty' },
+      h('h2', { text: 'Průvodci AS nejsou načtení' }),
+      h('p', { text: 'Zkontroluj soubory content/as_guides_a.js a content/as_guides_b.js a přestav aplikaci.' }),
+      h('a', { class: 'btn btn-primary', href: '#/', text: 'Zpět na přehled' })
+    ));
+    return;
+  }
+
+  const tabZkratkyBtn = h('button', {
+    class: 'as-guide-tab' + (asGuideState.tab === 'zkratky' ? ' active' : ''),
+    id: 'as-tab-zkratky',
+    type: 'button',
+    role: 'tab',
+    'aria-selected': asGuideState.tab === 'zkratky' ? 'true' : 'false',
+    'aria-controls': 'as-pane-zkratky',
+    onclick: () => setAsTab('zkratky')
+  }, 'Tahák zkratek a cest (' + allEntries.length + ')');
+
+  const tabMapyBtn = h('button', {
+    class: 'as-guide-tab' + (asGuideState.tab === 'mapy' ? ' active' : ''),
+    id: 'as-tab-mapy',
+    type: 'button',
+    role: 'tab',
+    'aria-selected': asGuideState.tab === 'mapy' ? 'true' : 'false',
+    'aria-controls': 'as-pane-mapy',
+    onclick: () => setAsTab('mapy')
+  }, 'Vizuální mapy prostředí (' + guides.length + ')');
+
+  const paneZkratky = h('div', {
+    class: 'as-guide-pane',
+    id: 'as-pane-zkratky',
+    role: 'tabpanel',
+    'aria-labelledby': 'as-tab-zkratky',
+    hidden: asGuideState.tab !== 'zkratky'
+  });
+
+  const paneMapy = h('div', {
+    class: 'as-guide-pane',
+    id: 'as-pane-mapy',
+    role: 'tabpanel',
+    'aria-labelledby': 'as-tab-mapy',
+    hidden: asGuideState.tab !== 'mapy'
+  });
+
+  function setAsTab(nextTab) {
+    asGuideState.tab = nextTab === 'mapy' ? 'mapy' : 'zkratky';
+    tabZkratkyBtn.classList.toggle('active', asGuideState.tab === 'zkratky');
+    tabZkratkyBtn.setAttribute('aria-selected', asGuideState.tab === 'zkratky' ? 'true' : 'false');
+    tabMapyBtn.classList.toggle('active', asGuideState.tab === 'mapy');
+    tabMapyBtn.setAttribute('aria-selected', asGuideState.tab === 'mapy' ? 'true' : 'false');
+    paneZkratky.hidden = asGuideState.tab !== 'zkratky';
+    paneMapy.hidden = asGuideState.tab !== 'mapy';
+    paintAsRecallControls();
+  }
+
+  recallBtn.addEventListener('click', () => {
+    asGuideState.recall = !asGuideState.recall;
+    if (!asGuideState.recall) asGuideState.revealed.clear();
+    else if (asGuideState.tab !== 'zkratky') setAsTab('zkratky');
+    paintAsRecallControls();
+    renderCheatList();
+  });
+
+  /* ---- Tab 1: Tahák zkratek a cest ---- */
+  const progGroups = ['Word', 'Excel', 'Access', 'PowerPoint', 'Windows & Média'];
+  const shortcutCount = allEntries.filter((e) => !!e.shortcut).length;
+
+  const searchIn = h('input', {
+    class: 'input search-input',
+    id: 'as-guide-search',
+    type: 'search',
+    value: asGuideState.q,
+    placeholder: 'Hledat program, klávesovou zkratku, cestu v menu nebo funkci…',
+    'aria-label': 'Hledat v průvodci AS',
+    oninput: (ev) => { asGuideState.q = ev.target.value; renderCheatList(); }
+  });
+  const countEl = h('p', { class: 'filter-count', id: 'as-guide-count' });
+
+  const progChipsWrap = h('div', { class: 'chip-row', id: 'as-prog-filters', role: 'group', 'aria-label': 'Filtr podle programu' },
+    [
+      h('button', {
+        class: 'chip' + (asGuideState.prog === 'all' ? ' active' : ''),
+        id: 'as-prog-all',
+        type: 'button',
+        'data-prog': 'all',
+        'aria-pressed': asGuideState.prog === 'all' ? 'true' : 'false',
+        onclick: () => { asGuideState.prog = 'all'; updateAsFilters(); renderCheatList(); }
+      }, 'Vše (' + allEntries.length + ')')
+    ].concat(progGroups.map((pg) => {
+      const cnt = allEntries.filter((e) => e.progGroup === pg).length;
+      return h('button', {
+        class: 'chip' + (asGuideState.prog === pg ? ' active' : ''),
+        id: 'as-prog-' + asciiSlug(pg),
+        type: 'button',
+        'data-prog': pg,
+        'aria-pressed': asGuideState.prog === pg ? 'true' : 'false',
+        onclick: () => { asGuideState.prog = pg; updateAsFilters(); renderCheatList(); }
+      }, pg + ' (' + cnt + ')');
+    })).concat([
+      h('button', {
+        class: 'chip' + (asGuideState.onlyShortcuts ? ' active' : ''),
+        id: 'as-filter-shortcuts',
+        type: 'button',
+        'aria-pressed': asGuideState.onlyShortcuts ? 'true' : 'false',
+        onclick: () => { asGuideState.onlyShortcuts = !asGuideState.onlyShortcuts; updateAsFilters(); renderCheatList(); }
+      }, 'Jen klávesové zkratky (' + shortcutCount + ')')
+    ])
+  );
+
+  function updateAsFilters() {
+    progChipsWrap.querySelectorAll('[data-prog]').forEach((b) => {
+      const on = b.dataset.prog === asGuideState.prog;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    const scBtn = $('#as-filter-shortcuts', progChipsWrap);
+    if (scBtn) {
+      scBtn.classList.toggle('active', asGuideState.onlyShortcuts);
+      scBtn.setAttribute('aria-pressed', asGuideState.onlyShortcuts ? 'true' : 'false');
+    }
+  }
+
+  const cheatList = h('div', { class: 'kbd-cheat-list cmd-grid', id: 'as-cheat-list' });
+  paneZkratky.appendChild(h('section', { class: 'filters guide-toolbar', 'aria-label': 'Filtrování zkratek a cest AS' },
+    h('div', { class: 'filter-top' }, searchIn, countEl),
+    progChipsWrap
+  ));
+  paneZkratky.appendChild(cheatList);
+
+  function renderCheatList() {
+    clear(cheatList);
+    const qLower = asGuideState.q.trim().toLowerCase();
+    const filtered = allEntries.filter((entry) => {
+      if (asGuideState.prog !== 'all' && entry.progGroup !== asGuideState.prog) return false;
+      if (asGuideState.onlyShortcuts && !entry.shortcut) return false;
+      if (qLower) {
+        const hay = [entry.program, entry.progGroup, entry.path, entry.desc, entry.shortcut, entry.qTitle, 'otazka ' + entry.qid]
+          .join(' ').toLowerCase();
+        if (!hay.includes(qLower)) return false;
+      }
+      return true;
+    });
+
+    countEl.textContent = 'Zobrazeno ' + filtered.length + ' z ' + allEntries.length;
+
+    if (!filtered.length) {
+      cheatList.appendChild(h('section', { class: 'panel empty cmd-empty', id: 'as-cheat-empty' },
+        h('h2', { text: 'Žádná položka neodpovídá filtru' }),
+        h('button', {
+          class: 'btn',
+          id: 'btn-as-filter-reset',
+          type: 'button',
+          onclick: () => {
+            asGuideState.prog = 'all';
+            asGuideState.onlyShortcuts = false;
+            asGuideState.q = '';
+            searchIn.value = '';
+            updateAsFilters();
+            renderCheatList();
+          }
+        }, 'Zrušit filtry')
+      ));
+      return;
+    }
+
+    filtered.forEach((entry) => {
+      const isRev = !asGuideState.recall || asGuideState.revealed.has(entry.key);
+      const copyBtn = h('button', {
+        class: 'btn btn-quiet btn-xs cmd-copy-btn',
+        type: 'button',
+        hidden: !isRev,
+        onclick: (ev) => copyTextToClipboard(entry.shortcut ? entry.shortcut + ' (' + entry.path + ')' : entry.path, ev.currentTarget)
+      }, 'Kopírovat');
+
+      const pathContent = [
+        entry.shortcut ? h('kbd', { class: 'ui-kbd cmd-kbd', text: entry.shortcut }) : null,
+        h('code', { class: 'cmd-code', text: entry.path })
+      ];
+
+      const answerBox = asGuideState.recall
+        ? h('button', {
+            class: 'recall-cover' + (isRev ? ' is-revealed' : ''),
+            type: 'button',
+            'aria-expanded': isRev ? 'true' : 'false',
+            'aria-label': isRev ? 'Skrýt cestu a zkratku' : 'Odhalit cestu a zkratku z hlavy',
+            onclick: () => {
+              if (asGuideState.revealed.has(entry.key)) asGuideState.revealed.delete(entry.key);
+              else asGuideState.revealed.add(entry.key);
+              paintAsRecallControls();
+              renderCheatList();
+            }
+          },
+            h('span', { class: 'recall-content cmd-code-row' }, pathContent),
+            h('span', { class: 'recall-hint', text: 'Klikni pro odhalení cesty a zkratky' })
+          )
+        : h('div', { class: 'cmd-code-row' }, pathContent);
+
+      cheatList.appendChild(h('article', { class: 'panel cmd-card', id: 'as-cheat-' + entry.key },
+        h('div', { class: 'cmd-card-head' },
+          h('div', { class: 'cmd-card-meta' },
+            h('span', { class: 'tag tag-group', text: entry.program }),
+            h('a', {
+              class: 'tag tag-num',
+              href: '#/otazka/' + entry.qid,
+              title: entry.qTitle,
+              text: 'Ot. ' + pad2(entry.qid)
+            })
+          ),
+          copyBtn
+        ),
+        answerBox,
+        h('p', { class: 'cmd-desc', text: entry.desc }),
+        entry.qTitle ? h('p', { class: 'muted-hint cmd-note', text: entry.qTitle }) : null
+      ));
+    });
+  }
+
+  /* ---- Tab 2: 23 vizuálních map prostředí ---- */
+  const mapSelect = h('select', {
+    class: 'input',
+    id: 'as-guide-select',
+    'aria-label': 'Vybrat okruh pro vizuální mapu prostředí'
+  }, guides.map((g) => {
+    const qObj = baseQ(g.qid, 'as');
+    return h('option', {
+      value: String(g.qid),
+      selected: g.qid === asGuideState.selectedQid,
+      text: pad2(g.qid) + '. ' + (g.program || 'AS') + (qObj ? ' – ' + qObj.nazev : '')
+    });
+  }));
+
+  const mapPrevBtn = h('button', {
+    class: 'btn btn-sm',
+    id: 'as-map-prev',
+    type: 'button',
+    onclick: () => {
+      const idx = guides.findIndex((g) => g.qid === asGuideState.selectedQid);
+      if (idx > 0) {
+        asGuideState.selectedQid = guides[idx - 1].qid;
+        renderMapStage();
+      }
+    }
+  }, '← Předchozí');
+
+  const mapNextBtn = h('button', {
+    class: 'btn btn-sm',
+    id: 'as-map-next',
+    type: 'button',
+    onclick: () => {
+      const idx = guides.findIndex((g) => g.qid === asGuideState.selectedQid);
+      if (idx >= 0 && idx < guides.length - 1) {
+        asGuideState.selectedQid = guides[idx + 1].qid;
+        renderMapStage();
+      }
+    }
+  }, 'Další →');
+
+  const mapTopicLink = h('a', {
+    class: 'btn btn-quiet btn-sm',
+    id: 'as-map-topic-link',
+    href: '#/otazka/' + asGuideState.selectedQid,
+    text: 'Otevřít osnovu →'
+  });
+
+  const mapMount = h('div', { class: 'as-guide-map-mount', id: 'as-guide-map-mount' });
+
+  mapSelect.addEventListener('change', () => {
+    const qid = parseInt(mapSelect.value, 10);
+    if (guides.some((g) => g.qid === qid)) {
+      asGuideState.selectedQid = qid;
+      renderMapStage();
+    }
+  });
+
+  function renderMapStage() {
+    clear(mapMount);
+    const idx = guides.findIndex((g) => g.qid === asGuideState.selectedQid);
+    const curGuide = idx >= 0 ? guides[idx] : guides[0];
+    if (!curGuide) return;
+    asGuideState.selectedQid = curGuide.qid;
+    mapSelect.value = String(curGuide.qid);
+    mapPrevBtn.disabled = idx <= 0;
+    mapNextBtn.disabled = idx < 0 || idx >= guides.length - 1;
+    mapTopicLink.href = '#/otazka/' + curGuide.qid;
+    mapMount.appendChild(renderUiGuide(curGuide));
+  }
+
+  paneMapy.appendChild(h('section', { class: 'panel as-guide-picker', id: 'as-map-picker' },
+    h('label', { class: 'sr-only', for: 'as-guide-select', text: 'Vybrat vizuální mapu (1–23)' }),
+    mapSelect,
+    mapPrevBtn,
+    mapNextBtn,
+    mapTopicLink
+  ));
+  paneMapy.appendChild(mapMount);
+
+  main.appendChild(h('div', {
+    class: 'as-guide-tabs',
+    role: 'tablist',
+    'aria-label': 'Režimy průvodce AS'
+  }, tabZkratkyBtn, tabMapyBtn));
+  main.appendChild(paneZkratky);
+  main.appendChild(paneMapy);
+
+  renderCheatList();
+  renderMapStage();
+}
+
+/* ======================================================================
    Veřejné rozhraní pro moduly (src/cetba.js) & Start
    ====================================================================== */
 const getStore = () => store;
@@ -10331,7 +11280,8 @@ const appBridgeApi = {
   eff,
   route,
   navigate,
-  onLeave
+  onLeave,
+  paintBottomNavBadges
 };
 
 try {
@@ -10362,6 +11312,8 @@ route();
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', () => {
+    bindBottomNavBounce();
+    paintSubjectUI();
     const r = parseRoute();
     const isRozbor = r.name === 'kviz' && typeof r.arg === 'string' && r.arg.indexOf('rozbor-') === 0;
     if (r.name === 'cetba' || r.name === 'trener' || isRozbor || activeSubjectKey() === 'cj') {

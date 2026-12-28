@@ -2773,8 +2773,8 @@
 
     if (excerptPreview) {
       reportEl.appendChild(h('div', { class: 'cj-trener-ex', id: 'cj-rozbor-excerpt-preview' },
-        h('strong', { text: 'Ukázka výňatku: ' }),
-        excerptPreview
+        h('strong', { text: 'Ukázka výňatku:' }),
+        h('p', { class: 'cj-read-excerpt', style: 'margin:4px 0 0', text: excerptPreview })
       ));
     }
 
@@ -3778,108 +3778,30 @@
   }
 
   /* ======================================================================
-     Styly pro moduly ČJL (odvozené čistě z tokenů src/app.css, bez fialové/border-left)
+     Styly pro moduly ČJL (harmonizované se src/app.css pod nižší prioritou)
      ====================================================================== */
   function injectStyles() {
     if (typeof document === 'undefined' || document.getElementById('cj-cetba-styles')) return;
     var css = [
-      '.cj-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px}',
-      '.cj-field{display:flex;flex-direction:column;gap:5px;min-width:0}',
-      '.cj-field label{font-size:13.5px;font-weight:650;color:var(--ink-2)}',
-      '.cj-check-wrap{margin-top:12px}',
-      '.cj-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}',
-      '.cj-toolbar .btn{flex:0 1 auto}',
-      '.cj-rules-panel{margin:16px 0;display:flex;flex-direction:column;gap:12px}',
-      '.cj-rules-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
-      '.cj-status-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid transparent}',
-      '.cj-status-pill.is-ok{background:var(--ok-soft);color:var(--term-ok-ink,var(--ok));border-color:color-mix(in srgb,var(--ok) 35%,var(--line))}',
-      '.cj-status-pill.is-warn{background:var(--warn-soft);color:var(--term-wait-ink,var(--warn));border-color:color-mix(in srgb,var(--warn) 35%,var(--line))}',
-      '.cj-status-pill.is-err{background:var(--danger-soft);color:var(--term-err-ink,var(--danger));border-color:color-mix(in srgb,var(--danger) 35%,var(--line))}',
-      '.cj-rules-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,125px),1fr));gap:8px}',
-      '.cj-rule-cell{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg);min-width:0}',
-      '.cj-rule-cell.is-met{background:var(--ok-soft);border-color:color-mix(in srgb,var(--ok) 38%,var(--line))}',
-      '.cj-rule-cell.is-miss{background:var(--warn-soft);border-color:color-mix(in srgb,var(--warn) 38%,var(--line))}',
-      '.cj-rule-code{font-size:12px;font-weight:700;color:var(--ink-2)}',
-      '.cj-rule-val{font-family:var(--mono);font-size:15px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--ink)}',
-      '.cj-rule-cell.is-met .cj-rule-val{color:var(--term-ok-ink,var(--ok))}',
-      '.cj-rule-cell.is-miss .cj-rule-val{color:var(--term-wait-ink,var(--warn))}',
-      '.cj-rule-sub{font-size:11.5px;color:var(--ink-2)}',
-      '.cj-msg-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}',
-      '.cj-msg-item{padding:8px 11px;border-radius:var(--radius-sm);font-size:13.5px;font-weight:600;border:1px solid var(--line)}',
-      '.cj-msg-item.is-err{background:var(--danger-soft);color:var(--term-err-ink,var(--danger));border-color:color-mix(in srgb,var(--danger) 40%,var(--line))}',
-      '.cj-msg-item.is-warn{background:var(--warn-soft);color:var(--term-wait-ink,var(--warn));border-color:color-mix(in srgb,var(--warn) 40%,var(--line))}',
-      '.cj-import-summary{margin:12px 0;padding:12px 14px;border-radius:var(--radius-sm);border:1px solid var(--line-strong);background:var(--bg-elev);display:flex;flex-direction:column;gap:8px}',
-      '.cj-import-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
-      '.cj-import-actions{display:flex;gap:8px;flex-wrap:wrap}',
-      '.cj-rows-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:18px 0 10px}',
-      '.cj-rows-ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}',
-      '.cj-row-card{display:flex;flex-direction:column;gap:10px;padding:12px 14px}',
-      '.cj-row-card.is-err{border-color:color-mix(in srgb,var(--danger) 55%,var(--line))}',
-      '.cj-row-card.is-custom{border-color:color-mix(in srgb,var(--warn) 55%,var(--line))}',
-      '.cj-row-main{display:grid;grid-template-columns:38px minmax(0,1fr) auto;gap:10px;align-items:center}',
-      '.cj-row-num{width:38px;height:38px;border-radius:9px;display:grid;place-items:center;background:var(--bg-muted);color:var(--ink);font-family:var(--mono);font-weight:750;font-size:14px;font-variant-numeric:tabular-nums}',
-      '.cj-ac-wrap{position:relative;min-width:0}',
-      '.cj-ac-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;margin:0;padding:4px;list-style:none;max-height:270px;overflow-y:auto;background:var(--bg-elev);border:1px solid var(--line-strong);border-radius:var(--radius-sm);box-shadow:var(--shadow-md)}',
-      '.cj-ac-item{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:8px 10px;border:none;border-radius:6px;background:transparent;color:var(--ink);text-align:left;cursor:pointer;font-size:14px;line-height:1.35}',
-      '.cj-ac-item:hover,.cj-ac-item.is-active{background:var(--accent-soft)}',
-      '.cj-ac-item-main{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}',
-      '.cj-ac-title{font-weight:650;color:var(--ink);overflow-wrap:anywhere}',
-      '.cj-ac-sub{font-size:12px;color:var(--ink-2);overflow-wrap:anywhere}',
-      '.cj-ac-badges{display:inline-flex;gap:4px;flex:0 0 auto;align-items:center}',
-      '.cj-ac-custom{border-top:1px solid var(--line);margin-top:4px;padding-top:8px;color:var(--accent);font-weight:650}',
-      '.cj-row-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
-      '.cj-row-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding-left:48px}',
-      '.cj-row-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px;color:var(--ink-2);min-width:0}',
-      '.cj-row-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}',
-      '.cj-custom-box{padding-left:48px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));gap:8px}',
-      '.cj-badge-lz{background:var(--accent-soft);color:var(--accent)}',
-      '.cj-badge-k{background:var(--bg-muted);color:var(--ink);border:1px solid var(--line)}',
-      '.cj-badge-ok{background:var(--ok-soft);color:var(--term-ok-ink,var(--ok))}',
-      '.cj-badge-warn{background:var(--warn-soft);color:var(--term-wait-ink,var(--warn))}',
-      '.cj-badge-err{background:var(--danger-soft);color:var(--term-err-ink,var(--danger))}',
-      '.cj-trener-top,.cj-trener-rozbor-card{display:flex;flex-direction:column;gap:12px}',
-      '.cj-trener-rozbor-card{margin-top:16px}',
-      '.cj-trener-work-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}',
-      '.cj-trener-work-row .cj-field{flex:1 1 260px}',
-      '.cj-trener-actions,.cj-diff-launch-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}',
-      '.cj-rozbor-report{display:flex;flex-direction:column;gap:12px;margin-top:8px;background:var(--bg);border:1px solid var(--line-strong)}',
-      '.cj-mistake-list{display:flex;flex-direction:column;gap:8px}',
-      '.cj-mistake-alert{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid color-mix(in srgb,var(--danger) 42%,var(--line));background:var(--danger-soft);color:var(--ink)}',
-      '.cj-mistake-alert.is-resolved{border-color:color-mix(in srgb,var(--warn) 42%,var(--line));background:var(--warn-soft)}',
-      '.cj-mistake-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}',
-      '.cj-mistake-diff{display:flex;flex-direction:column;gap:3px;font-size:13.5px;color:var(--ink)}',
-      '.cj-mistake-user{color:var(--term-err-ink,var(--danger))}',
-      '.cj-mistake-canon{color:var(--term-ok-ink,var(--ok))}',
-      '.cj-mistake-exp{margin:0;font-size:13.5px;color:var(--ink);line-height:1.45}',
-      '.cj-rozbor-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:8px}',
-      '.cj-rozbor-part{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg)}',
-      '.cj-rozbor-part h3{margin:0;font-size:14px;color:var(--accent)}',
-      '.cj-rozbor-dl{margin:0;display:flex;flex-direction:column;gap:5px;font-size:13px}',
-      '.cj-rozbor-dl div{display:flex;flex-direction:column;gap:1px}',
-      '.cj-rozbor-dl dt{font-weight:700;color:var(--ink-2);font-size:12px}',
-      '.cj-rozbor-dl dd{margin:0;color:var(--ink);overflow-wrap:anywhere}',
-      '.cj-trener-steps{display:flex;flex-direction:column;gap:12px;margin-top:16px}',
-      '.cj-trener-step{display:flex;flex-direction:column;gap:8px}',
-      '.cj-trener-step.is-done{border-color:color-mix(in srgb,var(--ok) 45%,var(--line))}',
-      '.cj-trener-step-head{display:flex;align-items:flex-start;gap:10px;cursor:pointer}',
-      '.cj-trener-step-head input{width:20px;height:20px;margin-top:2px;flex:0 0 auto;accent-color:var(--accent)}',
-      '.cj-trener-step-copy{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1 1 auto}',
-      '.cj-trener-step-cat{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:0.04em;color:var(--accent)}',
-      '.cj-trener-step-q{font-size:15px;font-weight:680;color:var(--ink);line-height:1.4}',
-      '.cj-trener-hint{margin:0;font-size:13px;color:var(--ink-2)}',
-      '.cj-trener-ex{margin:0;font-size:13px;color:var(--ink-2);padding:7px 10px;border-radius:var(--radius-sm);background:var(--bg);border:1px solid var(--line)}',
-      '.cj-worksheet-box{display:flex;flex-direction:column;gap:12px}',
-      '.cj-ws-steps{display:flex;flex-direction:column;gap:8px;margin-top:4px}',
-      '.cj-ws-item{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg)}',
-      '.cj-ws-item-lbl{display:flex;align-items:flex-start;gap:10px;cursor:pointer}',
-      '.cj-ws-item-lbl input{width:19px;height:19px;margin-top:2px;flex:0 0 auto;accent-color:var(--accent)}',
-      '.cj-ws-item-txt{display:flex;flex-direction:column;gap:2px;min-width:0;font-size:14px}',
-      '@media (max-width:680px){',
-      '  .cj-row-main{grid-template-columns:34px minmax(0,1fr)}',
-      '  .cj-row-num{width:34px;height:34px;font-size:13px}',
-      '  .cj-row-badges{grid-column:1 / -1;padding-left:0}',
-      '  .cj-row-foot,.cj-custom-box{padding-left:0}',
-      '  .cj-toolbar .btn{width:100%;justify-content:center}',
+      '@layer cj-fallback {',
+      '  .cj-toolbar-group{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1 1 260px;min-width:0;max-width:100%}',
+      '  .cj-toolbar-lbl{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--ink-3);margin-right:2px;flex:0 0 auto}',
+      '  .cj-trener-head-nav{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:6px}',
+      '  .cj-trener-head-nav .back-link{margin-bottom:0}',
+      '  .cj-trener-work-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}',
+      '  .cj-read-excerpt,.cj-trener-excerpt-read{font-family:var(--font-serif,Georgia,"Times New Roman",Charter,serif);font-size:15.5px;line-height:1.68;color:var(--ink);overflow-wrap:anywhere}',
+      '  .cj-read-excerpt p,.cj-trener-excerpt-read p{margin:0;white-space:pre-line}',
+      '  .cj-read-excerpt p+p,.cj-trener-excerpt-read p+p{margin-top:10px}',
+      '  .cj-trener-excerpt-box{border:1px solid var(--line-strong);border-radius:var(--radius-sm);background:var(--bg);padding:11px 14px;min-width:0;max-width:100%}',
+      '  .cj-trener-excerpt-box .cj-trener-excerpt-read{margin-top:8px;padding-top:10px;border-top:1px solid var(--line);max-height:280px;overflow-y:auto}',
+      '  .cj-trener-rozbor-card{display:flex;flex-direction:column;gap:12px;margin-top:16px}',
+      '  .cj-rozbor-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-top:8px}',
+      '  .cj-rozbor-part{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--line);background:var(--bg)}',
+      '  .cj-rozbor-part h3{margin:0;font-size:14px;color:var(--accent)}',
+      '  .cj-rozbor-dl{margin:0;display:flex;flex-direction:column;gap:5px;font-size:13px}',
+      '  .cj-rozbor-dl div{display:flex;flex-direction:column;gap:1px}',
+      '  .cj-rozbor-dl dt{font-weight:700;color:var(--ink-2);font-size:12px}',
+      '  .cj-rozbor-dl dd{margin:0;color:var(--ink);overflow-wrap:anywhere}',
       '}'
     ].join('\n');
     var styleEl = document.createElement('style');
@@ -3903,6 +3825,12 @@
     var lastUndoSnapshot = null;
     var lastImportReport = null;
 
+    function notifyNavBadges() {
+      if (typeof window !== 'undefined' && typeof window.paintBottomNavBadges === 'function') {
+        window.paintBottomNavBadges();
+      }
+    }
+
     var openCustomRows = Object.create(null);
     for (var ri = 0; ri < TOTAL_WORKS; ri++) {
       if (cj.seznam[ri] && cj.seznam[ri].custom && !cj.seznam[ri].workId) {
@@ -3916,7 +3844,8 @@
         h('h1', { text: 'Seznam literárních děl k ústní maturitní zkoušce z ČJL' })
       ),
       h('div', { class: 'page-head-actions' },
-        h('a', { class: 'btn btn-primary', id: 'cj-link-trener', href: '#/trener', text: 'Trenér rozboru výňatku →' })
+        h('a', { class: 'btn btn-primary', id: 'cj-link-trener', href: '#/trener', text: 'Trenér rozboru výňatku →' }),
+        h('a', { class: 'btn', id: 'cj-link-kviz', href: '#/kviz/rozbor-seznam', text: 'Kvíz rozborů →' })
       )
     );
 
@@ -3957,7 +3886,11 @@
     );
     var odevzdanoChk = h('input', {
       type: 'checkbox', id: 'cj-odevzdano', checked: cj.odevzdano,
-      onchange: function (ev) { cj.odevzdano = ev.target.checked; saveSoon(); }
+      onchange: function (ev) {
+        cj.odevzdano = ev.target.checked;
+        saveSoon();
+        notifyNavBadges();
+      }
     });
 
     var studentPanel = h('section', { class: 'panel', id: 'cj-student-panel', 'aria-label': 'Údaje žáka a pravidla' },
@@ -4050,6 +3983,8 @@
         }
         rulesPanel.appendChild(msgList);
       }
+
+      notifyNavBadges();
     }
 
     /* Souhrn importu (s možností Vrátit zpět) */
@@ -4164,7 +4099,7 @@
     var importBtn = h('button', {
       class: 'btn', id: 'cj-import-docx-btn', type: 'button',
       onclick: function () { importInput.click(); }
-    }, 'Nahrát vyplněný formulář (.docx)');
+    }, 'Nahrát formulář (.docx)');
 
     var exportBtn = h('button', {
       class: 'btn btn-primary', id: 'cj-export-docx-btn', type: 'button',
@@ -4184,7 +4119,7 @@
           exportBtn.textContent = origText;
         }
       }
-    }, 'Stáhnout vyplněný formulář (.docx)');
+    }, 'Stáhnout formulář (.docx)');
 
     var sampleBtn = h('button', {
       class: 'btn', id: 'cj-fill-sample-btn', type: 'button',
@@ -4225,12 +4160,18 @@
       }
     }, 'Vyčistit');
 
-    var toolbar = h('section', { class: 'cj-toolbar', id: 'cj-toolbar', 'aria-label': 'Akce formuláře' },
-      importBtn,
-      importInput,
-      exportBtn,
-      sampleBtn,
-      clearBtn
+    var toolbar = h('section', { class: 'panel cj-toolbar', id: 'cj-toolbar', 'aria-label': 'Akce formuláře' },
+      h('div', { class: 'cj-toolbar-group', role: 'group', 'aria-label': 'Dokument .docx' },
+        h('span', { class: 'cj-toolbar-lbl', text: 'Dokument .docx' }),
+        exportBtn,
+        importBtn,
+        importInput
+      ),
+      h('div', { class: 'cj-toolbar-group is-secondary', role: 'group', 'aria-label': 'Správa seznamu' },
+        h('span', { class: 'cj-toolbar-lbl', text: 'Seznam' }),
+        sampleBtn,
+        clearBtn
+      )
     );
 
     /* 20 interaktivních řádků */
@@ -4689,16 +4630,30 @@
       ? parsedOpt
       : (myIds.length ? myIds[0] : (works.length ? works[0].id : 1));
 
-    var backNav = h('div', { class: 'cj-row-badges', style: 'margin-bottom:8px' },
+    var curWork = findWorkById(selectedId);
+    var entry = ensureVynatekEntry(selectedId);
+    var steps = getTrenerSteps();
+    var initRozborData = cjGetRozbor(selectedId);
+    var inMyList = myIds.indexOf(selectedId) !== -1;
+
+    var backNav = h('nav', { class: 'cj-trener-head-nav', 'aria-label': 'Drobečková navigace' },
       h('a', { class: 'back-link', id: 'cj-trener-back-cetba', href: '#/cetba', text: '← Formulář četby' }),
       h('a', { class: 'back-link', id: 'cj-trener-back-overview', href: '#/', text: '← Přehled děl' })
     );
 
     var headSection = h('header', { class: 'page-head' },
       h('div', { class: 'page-head-copy' },
-        backNav,
         h('p', { class: 'eyebrow', text: 'Český jazyk a literatura · Příprava na analýzu uměleckého textu' }),
-        h('h1', { text: 'Trenér rozboru výňatku' })
+        h('h1', { text: 'Trenér rozboru výňatku' }),
+        curWork ? h('p', {
+          class: 'muted-hint',
+          id: 'cj-trener-work-subtitle',
+          text: pad2(curWork.id) + '. ' + displayAuthor(curWork.autor) + ' – ' + curWork.nazev
+        }) : null
+      ),
+      h('div', { class: 'page-head-actions' },
+        h('a', { class: 'btn', id: 'cj-trener-osnova-link', href: '#/otazka/' + selectedId, text: 'Osnova díla →' }),
+        h('a', { class: 'btn btn-primary', id: 'cj-trener-exam-link', href: '#/zkouska/' + selectedId, text: 'Zkouška nanečisto →' })
       )
     );
 
@@ -4754,10 +4709,6 @@
       }
     }, selectOpts);
 
-    var curWork = findWorkById(selectedId);
-    var entry = ensureVynatekEntry(selectedId);
-    var steps = getTrenerSteps();
-
     var progressPill = h('span', { class: 'cj-status-pill is-warn', id: 'cj-trener-progress' });
     var meterBar = h('div', { class: 'meter', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(steps.length) },
       h('span', { class: 'meter-seg meter-umim', id: 'cj-trener-meter-fill', style: 'width:0%' })
@@ -4776,6 +4727,45 @@
       if (fill) fill.style.width = (total > 0 ? Math.round((done / total) * 100) : 0) + '%';
     }
 
+    var excerptReadSummary = h('summary', {
+      class: 'quiz-excerpt-summary',
+      id: 'cj-trener-excerpt-summary'
+    });
+    var excerptReadBody = h('div', {
+      class: 'cj-read-excerpt cj-trener-excerpt-read',
+      id: 'cj-trener-excerpt-read'
+    });
+    var excerptReadBox = h('details', {
+      class: 'quiz-excerpt-box cj-trener-excerpt-box',
+      id: 'cj-trener-excerpt-box',
+      open: true
+    },
+      excerptReadSummary,
+      excerptReadBody
+    );
+
+    function paintExcerptRead() {
+      var customTxt = String(entry.text || '').trim();
+      var rozborNow = cjGetRozbor(selectedId);
+      var fallbackTxt = String((rozborNow && rozborNow.vynatekText) || '').trim();
+      var shownTxt = customTxt || fallbackTxt;
+      excerptReadSummary.textContent = customTxt
+        ? 'Výňatek z díla (vlastní text)'
+        : 'Výňatek z díla (ukázkový maturitní text)';
+      clearEl(excerptReadBody);
+      if (!shownTxt) {
+        excerptReadBox.hidden = true;
+        return;
+      }
+      excerptReadBox.hidden = false;
+      var paras = shownTxt.split(/\n\s*\n/).filter(Boolean);
+      if (!paras.length) paras = [shownTxt];
+      for (var pi = 0; pi < paras.length; pi++) {
+        excerptReadBody.appendChild(h('p', { text: paras[pi].trim() }));
+      }
+    }
+    paintExcerptRead();
+
     var excerptTa = h('textarea', {
       class: 'input auto notes-area', id: 'cj-trener-text', rows: '6',
       value: entry.text,
@@ -4784,6 +4774,7 @@
         entry.text = ev.target.value;
         entry.updatedAt = new Date().toISOString();
         autosizeTa(ev.target);
+        paintExcerptRead();
         saveSoon();
       }
     });
@@ -4847,19 +4838,17 @@
         h('div', { class: 'cj-field' },
           h('label', { for: 'cj-trener-work', text: 'Vyber literární dílo' }),
           workSelect
-        ),
-        h('div', { class: 'cj-row-actions' },
-          h('a', { class: 'btn btn-quiet btn-sm', id: 'cj-trener-osnova-link', href: '#/otazka/' + selectedId, text: 'Osnova díla →' }),
-          h('a', { class: 'btn btn-quiet btn-sm', id: 'cj-trener-exam-link', href: '#/zkouska/' + selectedId, text: 'Zkouška nanečisto →' })
         )
       ),
-      curWork ? h('div', { class: 'cj-row-badges' },
+      curWork ? h('div', { class: 'cj-trener-work-meta' },
         h('span', { class: 'tag cj-badge-lz', text: LZ_LABELS[curWork.lz] || curWork.lz }),
         h('span', { class: 'tag cj-badge-k', text: curWork.k + ' – ' + (K_LABELS[curWork.k] || '') }),
+        inMyList ? h('span', { class: 'tag tag-cj-my', id: 'cj-trener-my-badge', text: '★ Můj seznam' }) : null,
         curWork.preklad ? h('span', { class: 'tag', text: 'Překlad: ' + curWork.preklad + (curWork.rv ? ' (' + curWork.rv + ')' : '') }) : null
       ) : null,
+      excerptReadBox,
       h('div', { class: 'cj-field' },
-        h('label', { for: 'cj-trener-text', text: 'Vlastní výňatek (ukázka textu)' }),
+        h('label', { for: 'cj-trener-text', text: 'Vlastní výňatek (ukázka textu k úpravě)' }),
         excerptTa
       ),
       h('div', { class: 'cj-rules-head' },
@@ -4929,7 +4918,6 @@
     var rozborStatusPill = h('span', { class: 'cj-status-pill is-ok', id: 'cj-trener-rozbor-status' });
     var rozborImportBox = h('div', { class: 'cj-trener-import-box', id: 'cj-trener-import-box', hidden: true });
     var rozborSummaryBody = h('div', { class: 'cj-rozbor-summary-grid', id: 'cj-trener-rozbor-summary-grid' });
-    var initRozborData = cjGetRozbor(selectedId);
     var rozborSummaryEl = h('details', {
       class: 'peek-panel',
       id: 'cj-trener-rozbor-summary',
@@ -5028,6 +5016,7 @@
     function syncTrenerFieldsFromEntry() {
       excerptTa.value = entry.text;
       autosizeTa(excerptTa);
+      paintExcerptRead();
       for (var i = 0; i < steps.length; i++) {
         var stp = steps[i];
         var sid = String(stp.id || i).replace(/[^a-zA-Z0-9_-]/g, '-');
@@ -5124,6 +5113,7 @@
     renderTrenerReport();
 
     updateProgress();
+    target.appendChild(backNav);
     target.appendChild(headSection);
     target.appendChild(workPanel);
     target.appendChild(rozborCard);
@@ -5139,6 +5129,7 @@
     var id = Number(workId) || 1;
     var entry = ensureVynatekEntry(id);
     var steps = getTrenerSteps();
+    var wsRozbor = cjGetRozbor(id);
 
     var progressBadge = h('span', { class: 'cj-status-pill is-warn', id: 'cj-ws-progress' });
     function paintWsProgress() {
@@ -5151,6 +5142,44 @@
     }
     paintWsProgress();
 
+    var wsExcerptReadSummary = h('summary', {
+      class: 'quiz-excerpt-summary',
+      id: 'cj-ws-excerpt-summary'
+    });
+    var wsExcerptReadBody = h('div', {
+      class: 'cj-read-excerpt cj-trener-excerpt-read',
+      id: 'cj-ws-excerpt-read'
+    });
+    var wsExcerptReadBox = h('details', {
+      class: 'quiz-excerpt-box cj-trener-excerpt-box',
+      id: 'cj-ws-excerpt-box',
+      open: true
+    },
+      wsExcerptReadSummary,
+      wsExcerptReadBody
+    );
+
+    function paintWsExcerptRead() {
+      var customTxt = String(entry.text || '').trim();
+      var fallbackTxt = String((wsRozbor && wsRozbor.vynatekText) || '').trim();
+      var shownTxt = customTxt || fallbackTxt;
+      wsExcerptReadSummary.textContent = customTxt
+        ? 'Výňatek z díla (vlastní text)'
+        : 'Výňatek z díla (ukázkový maturitní text)';
+      clearEl(wsExcerptReadBody);
+      if (!shownTxt) {
+        wsExcerptReadBox.hidden = true;
+        return;
+      }
+      wsExcerptReadBox.hidden = false;
+      var paras = shownTxt.split(/\n\s*\n/).filter(Boolean);
+      if (!paras.length) paras = [shownTxt];
+      for (var pi = 0; pi < paras.length; pi++) {
+        wsExcerptReadBody.appendChild(h('p', { text: paras[pi].trim() }));
+      }
+    }
+    paintWsExcerptRead();
+
     var wsTa = h('textarea', {
       class: 'input auto notes-area', id: 'cj-worksheet-text', rows: '5',
       value: entry.text,
@@ -5160,6 +5189,7 @@
         entry.text = ev.target.value;
         entry.updatedAt = new Date().toISOString();
         autosizeTa(ev.target);
+        paintWsExcerptRead();
         saveSoon();
       }
     });
@@ -5219,8 +5249,9 @@
           h('a', { class: 'btn btn-quiet btn-xs', id: 'cj-ws-trener-link', href: '#/trener/' + id, text: 'Otevřít v Trenérovi →' })
         )
       ),
+      wsExcerptReadBox,
       h('div', { class: 'cj-field' },
-        h('label', { for: 'cj-worksheet-text', text: 'Text výňatku (synchronizováno s Trenérem)' }),
+        h('label', { for: 'cj-worksheet-text', text: 'Vlastní text výňatku (synchronizováno s Trenérem)' }),
         wsTa
       ),
       stepsEl
