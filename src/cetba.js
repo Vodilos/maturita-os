@@ -146,6 +146,12 @@
     return el;
   }
 
+  function cetbaIcon(name, fallback) {
+    return (root.MaturitaApp && typeof root.MaturitaApp.uiSvg === 'function')
+      ? root.MaturitaApp.uiSvg(name)
+      : (fallback || '');
+  }
+
   function pad2(n) {
     var num = Number(n);
     return isFinite(num) && num < 10 && num >= 0 ? '0' + num : String(n);
@@ -3844,8 +3850,8 @@
         h('h1', { text: 'Seznam literárních děl k ústní maturitní zkoušce z ČJL' })
       ),
       h('div', { class: 'page-head-actions' },
-        h('a', { class: 'btn btn-primary', id: 'cj-link-trener', href: '#/trener', text: 'Trenér rozboru výňatku →' }),
-        h('a', { class: 'btn', id: 'cj-link-kviz', href: '#/kviz/rozbor-seznam', text: 'Kvíz rozborů →' })
+        h('a', { class: 'btn btn-primary', id: 'cj-link-trener', href: '#/trener' }, 'Trenér rozboru výňatku ', cetbaIcon('arrow-right', '→')),
+        h('a', { class: 'btn', id: 'cj-link-kviz', href: '#/kviz/rozbor-seznam' }, 'Kvíz rozborů ', cetbaIcon('arrow-right', '→'))
       )
     );
 
@@ -4516,12 +4522,12 @@
           var actionsEl = h('div', { class: 'cj-row-actions' },
             curWork ? h('a', {
               class: 'btn btn-quiet btn-xs', id: 'cj-row-osnova-' + rowNum,
-              href: '#/otazka/' + curWork.id, text: 'Osnova →'
-            }) : null,
+              href: '#/otazka/' + curWork.id
+            }, 'Osnova ', cetbaIcon('arrow-right', '→')) : null,
             curWork ? h('a', {
               class: 'btn btn-quiet btn-xs', id: 'cj-row-trener-' + rowNum,
-              href: '#/trener/' + curWork.id, text: 'Výňatek →'
-            }) : null,
+              href: '#/trener/' + curWork.id
+            }, 'Výňatek ', cetbaIcon('arrow-right', '→')) : null,
             h('button', {
               class: 'btn btn-quiet btn-xs', id: 'cj-row-custom-btn-' + rowNum, type: 'button',
               onclick: function () {
@@ -4549,7 +4555,7 @@
                 paintValidation();
                 paintRows();
               }
-            }, '×') : null
+            }, cetbaIcon('close', '×')) : null
           );
 
           rowLi.appendChild(h('div', { class: 'cj-row-foot' }, warnSpan, actionsEl));
@@ -4637,8 +4643,8 @@
     var inMyList = myIds.indexOf(selectedId) !== -1;
 
     var backNav = h('nav', { class: 'cj-trener-head-nav', 'aria-label': 'Drobečková navigace' },
-      h('a', { class: 'back-link', id: 'cj-trener-back-cetba', href: '#/cetba', text: '← Formulář četby' }),
-      h('a', { class: 'back-link', id: 'cj-trener-back-overview', href: '#/', text: '← Přehled děl' })
+      h('a', { class: 'back-link', id: 'cj-trener-back-cetba', href: '#/cetba' }, cetbaIcon('arrow-left', '←'), ' Formulář četby'),
+      h('a', { class: 'back-link', id: 'cj-trener-back-overview', href: '#/' }, cetbaIcon('arrow-left', '←'), ' Přehled děl')
     );
 
     var headSection = h('header', { class: 'page-head' },
@@ -4652,8 +4658,8 @@
         }) : null
       ),
       h('div', { class: 'page-head-actions' },
-        h('a', { class: 'btn', id: 'cj-trener-osnova-link', href: '#/otazka/' + selectedId, text: 'Osnova díla →' }),
-        h('a', { class: 'btn btn-primary', id: 'cj-trener-exam-link', href: '#/zkouska/' + selectedId, text: 'Zkouška nanečisto →' })
+        h('a', { class: 'btn', id: 'cj-trener-osnova-link', href: '#/otazka/' + selectedId }, 'Osnova díla ', cetbaIcon('arrow-right', '→')),
+        h('a', { class: 'btn btn-primary', id: 'cj-trener-exam-link', href: '#/zkouska/' + selectedId }, 'Zkouška nanečisto ', cetbaIcon('arrow-right', '→'))
       )
     );
 
@@ -5124,15 +5130,17 @@
   /* ======================================================================
      Widget pro Zkoušku nanečisto (viewExam v src/app.js): pracovní list s výňatkem
      ====================================================================== */
-  function cjRenderWorksheetExcerptBox(workId) {
+  function cjRenderWorksheetExcerptBox(workId, opts) {
     injectStyles();
     var id = Number(workId) || 1;
+    var strictMode = !!(opts && opts.strictMode);
     var entry = ensureVynatekEntry(id);
     var steps = getTrenerSteps();
     var wsRozbor = cjGetRozbor(id);
 
-    var progressBadge = h('span', { class: 'cj-status-pill is-warn', id: 'cj-ws-progress' });
+    var progressBadge = null;
     function paintWsProgress() {
+      if (!progressBadge) return;
       var done = 0;
       for (var i = 0; i < steps.length; i++) {
         if (entry.checks[steps[i].id]) done++;
@@ -5140,7 +5148,10 @@
       progressBadge.textContent = 'Splněno ' + done + ' / ' + steps.length;
       progressBadge.className = 'cj-status-pill ' + (steps.length > 0 && done === steps.length ? 'is-ok' : 'is-warn');
     }
-    paintWsProgress();
+    if (!strictMode) {
+      progressBadge = h('span', { class: 'cj-status-pill is-warn', id: 'cj-ws-progress' });
+      paintWsProgress();
+    }
 
     var wsExcerptReadSummary = h('summary', {
       class: 'quiz-excerpt-summary',
@@ -5195,7 +5206,7 @@
     });
 
     var stepsEl = null;
-    if (steps.length) {
+    if (!strictMode && steps.length) {
       stepsEl = h('details', { class: 'peek-panel', id: 'cj-ws-steps-panel', open: true },
         h('summary', { id: 'cj-ws-steps-summary', text: 'Osnova rozboru výňatku (checklist ke zkoušce)' }),
         h('div', { class: 'cj-ws-steps', id: 'cj-ws-steps' },
@@ -5245,8 +5256,12 @@
       h('div', { class: 'panel-head' },
         h('h2', { text: 'Pracovní list – vlastní výňatek' }),
         h('div', { class: 'cj-row-badges' },
-          progressBadge,
-          h('a', { class: 'btn btn-quiet btn-xs', id: 'cj-ws-trener-link', href: '#/trener/' + id, text: 'Otevřít v Trenérovi →' })
+          strictMode
+            ? h('span', { class: 'tag cj-badge-warn', id: 'cj-ws-strict-badge', text: 'Ostrý režim – bez osnovy rozboru' })
+            : progressBadge,
+          !strictMode
+            ? h('a', { class: 'btn btn-quiet btn-xs', id: 'cj-ws-trener-link', href: '#/trener/' + id }, 'Otevřít v Trenérovi výňatků ', cetbaIcon('arrow-right', '→'))
+            : null
         )
       ),
       wsExcerptReadBox,

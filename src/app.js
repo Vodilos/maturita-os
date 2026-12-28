@@ -33,6 +33,10 @@ function h(tag, props) {
   return el;
 }
 function append(el, kid) {
+  if (arguments.length > 2) {
+    for (let i = 1; i < arguments.length; i++) append(el, arguments[i]);
+    return;
+  }
   if (kid == null || kid === false) return;
   if (Array.isArray(kid)) kid.forEach((k) => append(el, k));
   else if (kid instanceof Node) el.appendChild(kid);
@@ -648,7 +652,7 @@ function sanitizeSandboxStore(raw) {
 }
 
 function emptyQuizStore() {
-  return { stats: {}, edits: {}, custom: {}, deleted: [], last: { len: 10, mode: 'mix' } };
+  return { stats: {}, edits: {}, custom: {}, deleted: [], last: { len: 10, mode: 'mix', cards: false } };
 }
 function emptySubjectStore() {
   return { edits: {}, notes: {}, progress: {}, attempts: [], quiz: emptyQuizStore(), code: {} };
@@ -741,7 +745,8 @@ function emptyStore() {
     activeSubject: 'os',
     subjects: { os: emptySubjectStore(), as: emptySubjectStore(), prg: emptySubjectStore(), cj: emptySubjectStore() },
     sandbox: emptySandboxStore(),
-    cj: emptyCjStore()
+    cj: emptyCjStore(),
+    ui: { readFontSize: 'md' }
   };
 }
 function sanitizeQuizStat(st) {
@@ -821,6 +826,7 @@ function sanitizeQuizStore(q) {
     const len = Number(q.last.len);
     res.last.len = len === 5 || len === 10 || len === 20 ? len : 10;
     if (typeof q.last.mode === 'string' && q.last.mode) res.last.mode = q.last.mode;
+    res.last.cards = Boolean(q.last.cards);
   }
   return res;
 }
@@ -879,6 +885,10 @@ function sanitizeStore(o) {
   }
   s.sandbox = sanitizeSandboxStore(o.sandbox);
   s.cj = sanitizeCjStore(o.cj);
+  const rawReadSize = o.ui && typeof o.ui === 'object' ? o.ui.readFontSize : null;
+  s.ui = {
+    readFontSize: (rawReadSize === 'sm' || rawReadSize === 'lg') ? rawReadSize : 'md'
+  };
   return s;
 }
 let store;
@@ -1961,8 +1971,8 @@ function viewOverview() {
         h('p', { class: 'muted-hint', id: 'cj-overview-val-hint', text: valText })
       ),
       h('div', { class: 'cj-banner-actions' },
-        h('a', { class: 'btn btn-primary btn-sm', id: 'btn-cj-goto-cetba', href: '#/cetba', text: 'Formulář četby →' }),
-        h('a', { class: 'btn btn-sm', id: 'btn-cj-goto-trener', href: '#/trener', text: 'Trenér výňatku →' })
+        h('a', { class: 'btn btn-primary btn-sm', id: 'btn-cj-goto-cetba', href: '#/cetba' }, 'Formulář četby ', uiSvg('arrow-right')),
+        h('a', { class: 'btn btn-sm', id: 'btn-cj-goto-trener', href: '#/trener' }, 'Trenér výňatku ', uiSvg('arrow-right'))
       )
     );
   }
@@ -1993,6 +2003,107 @@ function viewOverview() {
       h('span', { class: 'meter-seg meter-nacvicuji', style: 'width:' + pctNac + '%' })
     ),
     cjBanner
+  );
+
+  const heatmapCountsEl = h('span', { class: 'tag heatmap-counts', id: 'overview-heatmap-counts' });
+  const heatmapGrid = h('div', { class: 'heatmap-grid', id: 'overview-heatmap-grid' });
+  const cjSeznam = isLit && store.cj && Array.isArray(store.cj.seznam) && store.cj.seznam.length === 20
+    ? store.cj.seznam
+    : (isLit ? emptyCjSeznam() : []);
+
+  function paintHeatmapCounts(c) {
+    if (isLit) {
+      let umimSlots = 0;
+      cjSeznam.forEach((row) => {
+        if (row && row.workId && statusOf(Number(row.workId)) === 'umim') umimSlots += 1;
+      });
+      heatmapCountsEl.textContent = umimSlots + ' / 20 v seznamu';
+      heatmapCountsEl.className = 'tag ' + (umimSlots === 20 ? 'tag-status-umim' : 'heatmap-counts');
+    } else {
+      heatmapCountsEl.textContent = c.umim + ' / ' + total + ' umím';
+      heatmapCountsEl.className = 'tag ' + (total > 0 && c.umim === total ? 'tag-status-umim' : 'heatmap-counts');
+    }
+  }
+
+  if (isLit) {
+    for (let i = 0; i < 20; i++) {
+      const row = cjSeznam[i];
+      const slotNum = i + 1;
+      if (row && row.workId) {
+        const wId = Number(row.workId);
+        const w = baseQ(wId);
+        const st = statusOf(wId);
+        const sym = st === 'umim' ? '✓' : st === 'nacvicuji' ? '~' : '–';
+        heatmapGrid.appendChild(h('a', {
+          class: 'heat-cell is-' + st,
+          id: 'heat-slot-' + slotNum,
+          href: '#/otazka/' + wId,
+          'data-qid': String(wId),
+          'data-slot': pad2(slotNum),
+          title: 'Pozice ' + pad2(slotNum) + ' · Dílo č. ' + wId + (w ? ': ' + w.nazev : '') + ' (' + statusLabel(st) + ')',
+          'aria-label': 'Pozice ' + slotNum + ', dílo ' + wId + (w ? ' ' + w.nazev : '') + ' – ' + statusLabel(st)
+        },
+          h('span', { class: 'heat-num', text: pad2(slotNum) + '/' + wId }),
+          h('span', { class: 'heat-mark', 'aria-hidden': 'true', text: sym })
+        ));
+      } else if (row && row.custom && (row.custom.autor || row.custom.nazev)) {
+        const customLbl = [row.custom.autor, row.custom.nazev].filter(Boolean).join(': ');
+        heatmapGrid.appendChild(h('a', {
+          class: 'heat-cell is-nenacviceno',
+          id: 'heat-slot-' + slotNum,
+          href: '#/cetba',
+          title: 'Pozice ' + pad2(slotNum) + ' · Vlastní dílo: ' + customLbl,
+          'aria-label': 'Pozice ' + slotNum + ', vlastní dílo ' + customLbl + ' – upravit v Četbě'
+        },
+          h('span', { class: 'heat-num', text: pad2(slotNum) }),
+          h('span', { class: 'heat-mark', 'aria-hidden': 'true', text: '–' })
+        ));
+      } else {
+        heatmapGrid.appendChild(h('a', {
+          class: 'heat-cell is-empty',
+          id: 'heat-slot-' + slotNum,
+          href: '#/cetba',
+          title: 'Pozice ' + pad2(slotNum) + ' · Volný slot v seznamu četby (vybrat dílo)',
+          'aria-label': 'Pozice ' + slotNum + ' v seznamu četby je volná – vybrat dílo'
+        },
+          h('span', { class: 'heat-num', text: pad2(slotNum) }),
+          h('span', { class: 'heat-mark', 'aria-hidden': 'true', text: '+' })
+        ));
+      }
+    }
+  } else {
+    questions.forEach((q) => {
+      const st = statusOf(q.id);
+      const sym = st === 'umim' ? '✓' : st === 'nacvicuji' ? '~' : '–';
+      heatmapGrid.appendChild(h('a', {
+        class: 'heat-cell is-' + st,
+        id: 'heat-cell-' + q.id,
+        href: '#/otazka/' + q.id,
+        'data-qid': String(q.id),
+        title: pad2(q.id) + '. ' + q.nazev + ' (' + statusLabel(st) + ')',
+        'aria-label': 'Otázka ' + q.id + ': ' + q.nazev + ' – ' + statusLabel(st)
+      },
+        h('span', { class: 'heat-num', text: pad2(q.id) }),
+        h('span', { class: 'heat-mark', 'aria-hidden': 'true', text: sym })
+      ));
+    });
+  }
+  paintHeatmapCounts(counts);
+
+  const heatmapLegend = h('div', { class: 'heatmap-legend', 'aria-label': 'Legenda mapy zvládnutí' },
+    h('span', { class: 'heatmap-leg-item is-umim' }, h('span', { class: 'heatmap-leg-mark', 'aria-hidden': 'true', text: '✓' }), h('span', { text: 'Umím' })),
+    h('span', { class: 'heatmap-leg-item is-nacvicuji' }, h('span', { class: 'heatmap-leg-mark', 'aria-hidden': 'true', text: '~' }), h('span', { text: 'Nacvičuji' })),
+    h('span', { class: 'heatmap-leg-item is-nenacviceno' }, h('span', { class: 'heatmap-leg-mark', 'aria-hidden': 'true', text: '–' }), h('span', { text: 'Nenacvičeno' })),
+    isLit ? h('span', { class: 'heatmap-leg-item is-empty' }, h('span', { class: 'heatmap-leg-mark', 'aria-hidden': 'true', text: '+' }), h('span', { text: 'Volný slot' })) : null
+  );
+
+  const heatmapPanel = h('section', { class: 'panel overview-heatmap', id: 'overview-heatmap', 'aria-labelledby': 'overview-heatmap-heading' },
+    h('div', { class: 'panel-head heatmap-head' },
+      h('h2', { id: 'overview-heatmap-heading', text: 'Mapa zvládnutí' }),
+      heatmapCountsEl
+    ),
+    heatmapLegend,
+    heatmapGrid
   );
 
   const searchInput = h('input', {
@@ -2183,6 +2294,20 @@ function viewOverview() {
     const meter = $('.meter', summary);
     meter.children[0].style.width = (total ? (c.umim / total) * 100 : 0) + '%';
     meter.children[1].style.width = (total ? (c.nacvicuji / total) * 100 : 0) + '%';
+    heatmapGrid.querySelectorAll('[data-qid]').forEach((tile) => {
+      const qid = Number(tile.dataset.qid);
+      const st = statusOf(qid);
+      const sym = st === 'umim' ? '✓' : st === 'nacvicuji' ? '~' : '–';
+      tile.className = 'heat-cell is-' + st;
+      const markEl = $('.heat-mark', tile);
+      if (markEl) markEl.textContent = sym;
+      const qb = baseQ(qid);
+      if (qb) {
+        tile.title = (tile.dataset.slot ? 'Pozice ' + tile.dataset.slot + ' · Dílo č. ' + qid + ': ' : pad2(qid) + '. ') + qb.nazev + ' (' + statusLabel(st) + ')';
+        tile.setAttribute('aria-label', (tile.dataset.slot ? 'Pozice ' + Number(tile.dataset.slot) + ', dílo ' + qid + ' ' : 'Otázka ' + qid + ': ') + qb.nazev + ' – ' + statusLabel(st));
+      }
+    });
+    paintHeatmapCounts(c);
   }
 
   function renderList() {
@@ -2303,6 +2428,7 @@ function viewOverview() {
 
   main.appendChild(header);
   main.appendChild(summary);
+  main.appendChild(heatmapPanel);
   main.appendChild(filters);
   main.appendChild(list);
   renderList();
@@ -2363,8 +2489,36 @@ const GUIDE_ICON_SVG = {
 function svgIcon(name) {
   const wrap = h('span', { class: 'ui-tool-ico', 'aria-hidden': 'true' });
   const body = GUIDE_ICON_SVG[name] || GUIDE_ICON_SVG.page;
-  wrap.innerHTML = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
+  wrap.innerHTML = '<svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
   return wrap;
+}
+
+const UI_ICON_SVG = {
+  'arrow-left': '<path d="M19 12H5"/><path d="m12 19-7-7 7-7"/>',
+  'arrow-right': '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  'close': '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  'check': '<path d="M20 6 9 17l-5-5"/>',
+  'eye': '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  'eye-off': '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+  'flip': '<path d="M3 12a9 9 0 0 1 15.364-6.364L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.364 6.364L3 16"/><path d="M3 21v-5h5"/>',
+  'lock': '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  'lightbulb': '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>'
+};
+
+function uiSvg(name, extraCls) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'btn-ico' + (extraCls ? ' ' + extraCls : ''));
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('width', '16');
+  svg.setAttribute('height', '16');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.85');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = UI_ICON_SVG[name] || UI_ICON_SVG['arrow-right'];
+  return svg;
 }
 
 function renderUiGuide(guide) {
@@ -5630,11 +5784,41 @@ function renderPrgIde(q, opts) {
 
   const regCleanup = (opts && opts.registerCleanup) || onLeave;
 
+  const isStrictExam = !!(opts && opts.strictMode);
+  let solutionUnlocked = !isSandbox && !isStrictExam && currentPreset() === 'solution';
+
   const section = h('section', { class: 'panel prg-ide', id: 'prg-ide', 'aria-labelledby': 'prg-ide-heading' });
   const modeBlankBtn = !isSandbox ? h('button', { class: 'ide-mode-btn', id: 'ide-mode-blank', type: 'button', text: 'Prázdný soubor (od nuly)' }) : null;
   const modeSkelBtn = !isSandbox ? h('button', { class: 'ide-mode-btn', id: 'ide-mode-skeleton', type: 'button', text: 'Základní kostra' }) : null;
-  const modeSolBtn = !isSandbox ? h('button', { class: 'ide-mode-btn', id: 'ide-mode-solution', type: 'button', text: 'Načíst vzorové řešení' }) : null;
+  const modeSolBtn = (!isSandbox && !isStrictExam) ? h('button', {
+    class: 'ide-mode-btn', id: 'ide-mode-solution', type: 'button',
+    hidden: !solutionUnlocked,
+    text: 'Načíst vzorové řešení'
+  }) : null;
+  const toggleSolBtn = (!isSandbox && !isStrictExam) ? h('button', {
+    class: 'ide-mode-btn ide-sol-toggle-btn', id: 'btn-ide-toggle-solution', type: 'button',
+    'aria-pressed': solutionUnlocked ? 'true' : 'false'
+  }) : null;
+  const solLockNote = (!isSandbox && isStrictExam) ? h('span', {
+    class: 'ide-sol-lock-note', id: 'ide-sol-lock-note'
+  }, uiSvg('lock'), ' Ostrý režim: vzorové řešení uzamčeno') : null;
   const resetSbBtn = isSandbox ? h('button', { class: 'ide-mode-btn', id: 'btn-ide-reset-sandbox', type: 'button', text: 'Obnovit výchozí projekt' }) : null;
+
+  function paintSolToggle() {
+    if (!toggleSolBtn || !modeSolBtn) return;
+    modeSolBtn.hidden = !solutionUnlocked;
+    toggleSolBtn.setAttribute('aria-pressed', solutionUnlocked ? 'true' : 'false');
+    toggleSolBtn.classList.toggle('active', solutionUnlocked);
+    clear(toggleSolBtn);
+    append(toggleSolBtn, uiSvg(solutionUnlocked ? 'eye-off' : 'eye'), solutionUnlocked ? ' Skrýt vzorové řešení' : ' Odhalit vzorové řešení');
+  }
+  if (toggleSolBtn) {
+    paintSolToggle();
+    toggleSolBtn.addEventListener('click', () => {
+      solutionUnlocked = !solutionUnlocked;
+      paintSolToggle();
+    });
+  }
 
   const fileTabsEl = h('div', { class: 'ide-file-tabs', id: 'ide-file-tabs', role: 'tablist', 'aria-label': 'Soubory projektu' });
   const gutterEl = h('div', { class: 'ide-gutter', id: 'ide-line-gutter', 'aria-hidden': 'true' });
@@ -5648,10 +5832,30 @@ function renderPrgIde(q, opts) {
   const codeStageEl = h('div', { class: 'ide-code-stage' }, highlightPreEl, codeTa);
   const diagBarEl = h('button', { class: 'ide-diag-bar is-ok', id: 'ide-diag-bar', type: 'button', text: '✓ Bez syntaktických chyb' });
 
+  const IDE_SYMBOLS = ['{', '}', '(', ')', ';', '=', '<', '>', '[', ']', '&', '*', '$'];
+  const symBarEl = h('div', {
+    class: 'ide-sym-bar', id: 'ide-sym-bar', role: 'toolbar',
+    'aria-label': 'Rychlé programátorské znaky'
+  }, IDE_SYMBOLS.map((sym, idx) => h('button', {
+    class: 'ide-sym-btn',
+    id: 'ide-sym-' + idx,
+    type: 'button',
+    'aria-label': 'Vložit znak ' + sym,
+    onmousedown: (ev) => ev.preventDefault(),
+    onclick: () => {
+      const val = codeTa.value || '';
+      const s = codeTa.selectionStart != null ? codeTa.selectionStart : val.length;
+      const e = codeTa.selectionEnd != null ? codeTa.selectionEnd : s;
+      applyTextEdit(val.slice(0, s) + sym + val.slice(e), s + sym.length, s + sym.length);
+      codeTa.focus();
+    }
+  }, sym)));
+
   const runnerPane = h('div', { class: 'ide-runner-pane', id: 'ide-runner-pane' });
   const checkResultsEl = !isSandbox ? h('div', { class: 'ide-check-results', id: 'ide-check-results', hidden: true }) : null;
   const workbenchEl = h('div', { class: 'ide-workbench' },
     h('div', { class: 'ide-editor-col' },
+      symBarEl,
       h('div', { class: 'ide-editor-shell' }, gutterEl, codeStageEl),
       diagBarEl
     ),
@@ -5773,9 +5977,9 @@ function renderPrgIde(q, opts) {
   function paintModeButtons() {
     if (isSandbox) return;
     const preset = currentPreset();
-    modeBlankBtn.classList.toggle('active', preset === 'blank');
-    modeSkelBtn.classList.toggle('active', preset === 'skeleton');
-    modeSolBtn.classList.toggle('active', preset === 'solution');
+    if (modeBlankBtn) modeBlankBtn.classList.toggle('active', preset === 'blank');
+    if (modeSkelBtn) modeSkelBtn.classList.toggle('active', preset === 'skeleton');
+    if (modeSolBtn) modeSolBtn.classList.toggle('active', preset === 'solution');
   }
 
   function paintFileTabs() {
@@ -5841,9 +6045,9 @@ function renderPrgIde(q, opts) {
   }
 
   if (!isSandbox) {
-    modeBlankBtn.addEventListener('click', () => applyStarterMode('prazdny', 'Vyprázdnit soubory (od nuly)'));
-    modeSkelBtn.addEventListener('click', () => applyStarterMode('kostra', 'Načíst základní kostru'));
-    modeSolBtn.addEventListener('click', () => applyStarterMode('vzor', 'Načíst vzorové řešení'));
+    if (modeBlankBtn) modeBlankBtn.addEventListener('click', () => applyStarterMode('prazdny', 'Vyprázdnit soubory (od nuly)'));
+    if (modeSkelBtn) modeSkelBtn.addEventListener('click', () => applyStarterMode('kostra', 'Načíst základní kostru'));
+    if (modeSolBtn) modeSolBtn.addEventListener('click', () => applyStarterMode('vzor', 'Načíst vzorové řešení'));
   } else if (resetSbBtn) {
     resetSbBtn.addEventListener('click', async () => {
       const ok = await confirmDialog({
@@ -6608,7 +6812,7 @@ function renderPrgIde(q, opts) {
     ));
   }
   section.appendChild(h('div', { class: 'ide-modes', role: 'group', 'aria-label': isSandbox ? 'Správa šablony pískoviště' : 'Startovní šablona editoru' },
-    isSandbox ? resetSbBtn : [modeBlankBtn, modeSkelBtn, modeSolBtn]
+    isSandbox ? resetSbBtn : (isStrictExam ? [modeBlankBtn, modeSkelBtn, solLockNote] : [modeBlankBtn, modeSkelBtn, toggleSolBtn, modeSolBtn])
   ));
   section.appendChild(h('div', { class: 'ide-tabs-bar' },
     fileTabsEl,
@@ -6744,7 +6948,7 @@ function viewEditor(presetQid) {
             }
             location.hash = '#/otazka/' + pq.id;
           }
-        }, 'Otevřít osnovu a poznámky úlohy →'));
+        }, 'Otevřít osnovu a poznámky úlohy ', uiSvg('arrow-right')));
 
         const ideEl = renderPrgIde(pq, {
           inEditor: true,
@@ -6810,7 +7014,9 @@ function viewDetail(id) {
   }
   setTitle(pad2(base.id) + ' ' + base.nazev);
 
-  let editMode = false;
+  let detailViewMode = 'read';
+  const revealedPoints = new Set();
+  const revealedExtras = new Set();
 
   // Pracovní kopie pro editaci (prázdné položky zůstanou viditelné dokud uživatel píše)
   function getWorking() { return eff(id, false); }
@@ -6822,13 +7028,13 @@ function viewDetail(id) {
     saveSoon();
     paintTimeline();
     paintEditedState();
-    if (!editMode) paintReadView();
+    if (detailViewMode !== 'edit') paintReadView();
   }
 
   let data = getWorking();
   const guide = guideFor(id);
 
-  const backLink = h('a', { class: 'back-link', id: 'btn-back-overview', href: '#/', text: '← Přehled otázek' });
+  const backLink = h('a', { class: 'back-link', id: 'btn-back-overview', href: '#/' }, uiSvg('arrow-left'), ' Přehled otázek');
   const editedBadge = h('span', { class: 'tag tag-edited', id: 'detail-edited-badge', text: 'Vlastní úpravy', hidden: !isEdited(id) });
 
   const statusSel = h('select', {
@@ -6937,8 +7143,12 @@ function viewDetail(id) {
     )
   );
 
-  /* Karta literárního díla (pouze ČJ díla 1–117) */
+  /* Karta literárního díla + ČJ Rozbor I.–III. (pouze ČJ díla 1–117) */
   let cjWorkCard = null;
+  let cjRozborPanel = null;
+  function paintDetailRozbor() { /* no-op pro ne-ČJ */ }
+  let paintDetailRozborFn = paintDetailRozbor;
+
   if (isLit && dilo && id >= 1 && id <= 117) {
     const toggleWrap = h('div', { class: 'cj-work-actions' });
     function paintWorkCardToggle() {
@@ -6988,17 +7198,15 @@ function viewDetail(id) {
         toggleWrap.appendChild(h('a', {
           class: 'btn btn-quiet btn-sm',
           id: 'btn-cj-manage-list',
-          href: '#/cetba',
-          text: 'Upravit seznam →'
-        }));
+          href: '#/cetba'
+        }, 'Upravit seznam ', uiSvg('arrow-right')));
       }
 
       toggleWrap.appendChild(h('a', {
         class: 'btn btn-primary btn-sm',
         id: 'btn-cj-work-trener',
-        href: '#/trener/' + id,
-        text: 'Rozbor výňatku →'
-      }));
+        href: '#/trener/' + id
+      }, 'Rozbor výňatku ', uiSvg('arrow-right')));
     }
 
     const metaItems = [
@@ -7010,6 +7218,115 @@ function viewDetail(id) {
     metaItems.push({ label: 'LŽ (literární druh/žánr)', val: dilo.lz + (cjLzLabel(dilo.lz) ? ' – ' + cjLzLabel(dilo.lz) : '') });
     metaItems.push({ label: 'K (období)', val: dilo.k + ' · ' + base.skupina });
 
+    cjRozborPanel = h('section', {
+      class: 'panel read-rozbor-card',
+      id: 'cj-rozbor-detail-panel',
+      'aria-labelledby': 'cj-rozbor-detail-heading'
+    });
+
+    function appendRozborDl(dl, label, val) {
+      const clean = String(val == null ? '' : val).trim();
+      if (!clean) return;
+      dl.appendChild(h('div', null,
+        h('dt', { text: label }),
+        h('dd', { text: clean })
+      ));
+    }
+
+    paintDetailRozborFn = function () {
+      if (!cjRozborPanel) return;
+      clear(cjRozborPanel);
+      const dataObj = typeof window.cjGetRozbor === 'function' ? window.cjGetRozbor(id) : null;
+      const effR = dataObj && dataObj.effective;
+      const hasCustom = !!(dataObj && dataObj.hasCustom);
+      const warns = (dataObj && Array.isArray(dataObj.warnings)) ? dataObj.warnings : [];
+      const useFix = !hasCustom || !dataObj.custom || dataObj.custom.useCanonicalCorrections !== false;
+
+      let pillText = 'Rozbor díla';
+      let pillCls = 'tag';
+      if (hasCustom) {
+        if (!warns.length) {
+          pillText = 'Vlastní .docx bez chyb';
+          pillCls = 'tag tag-status-umim';
+        } else if (useFix) {
+          pillText = 'Vlastní .docx · ' + warns.length + ' ' + (warns.length === 1 ? 'oprava' : warns.length <= 4 ? 'opravy' : 'oprav');
+          pillCls = 'tag tag-status-umim';
+        } else {
+          pillText = 'Vlastní .docx · ' + warns.length + ' upozornění';
+          pillCls = 'tag tag-edited';
+        }
+      } else if (effR) {
+        pillText = 'Ověřený rozbor';
+        pillCls = 'tag tag-status-umim';
+      }
+
+      cjRozborPanel.appendChild(h('div', { class: 'panel-head' },
+        h('h2', { id: 'cj-rozbor-detail-heading', text: 'Maturitní rozbor díla (I.–III. část)' }),
+        h('span', { class: pillCls, id: 'cj-rozbor-detail-badge', text: pillText })
+      ));
+
+      if (!effR) {
+        cjRozborPanel.appendChild(h('p', {
+          class: 'muted-hint',
+          text: typeof window.cjGetRozbor === 'function'
+            ? 'Pro toto dílo zatím není k dispozici strukturovaný rozbor I.–III. části.'
+            : 'Modul rozborů (src/cetba.js) není načten.'
+        }));
+        return;
+      }
+
+      const c1 = effR.cast1 || {};
+      const c2 = effR.cast2 || {};
+      const c3 = effR.cast3 || {};
+      const ctx = c3.kontext || {};
+
+      const dl1 = h('dl', { class: 'cj-rozbor-dl' });
+      appendRozborDl(dl1, 'Zasazení výňatku', c1.zasazeni);
+      appendRozborDl(dl1, 'Téma', c1.tema);
+      appendRozborDl(dl1, 'Motivy', Array.isArray(c1.motivy) ? c1.motivy.join(', ') : '');
+      appendRozborDl(dl1, 'Časoprostor', c1.casoprostor);
+      appendRozborDl(dl1, 'Kompozice', c1.kompozice);
+      appendRozborDl(dl1, 'Literární druh', c1.druh);
+      appendRozborDl(dl1, 'Literární forma', c1.forma);
+      appendRozborDl(dl1, 'Literární žánr', c1.zanr);
+
+      const postavyStr = (Array.isArray(c2.postavy) ? c2.postavy : [])
+        .map((p) => (typeof p === 'string' ? p.trim() : ((p && p.jmeno ? p.jmeno.trim() : '') + (p && p.popis ? ' – ' + p.popis.trim() : ''))))
+        .filter(Boolean)
+        .join('; ');
+      const dl2 = h('dl', { class: 'cj-rozbor-dl' });
+      appendRozborDl(dl2, 'Vypravěč / subjekt', c2.vypravec);
+      appendRozborDl(dl2, 'Vyprávěcí forma', c2.vypraveciForma);
+      appendRozborDl(dl2, 'Hlavní postavy', postavyStr);
+      appendRozborDl(dl2, 'Vyprávěcí způsoby', c2.vypraveciZpusoby);
+      appendRozborDl(dl2, 'Typy promluv', c2.typyPromluv);
+      appendRozborDl(dl2, 'Veršová výstavba', c2.versovaVystavba);
+
+      const dl3 = h('dl', { class: 'cj-rozbor-dl' });
+      appendRozborDl(dl3, 'Jazykové prostředky', Array.isArray(c3.jazyk) ? c3.jazyk.join('; ') : '');
+      appendRozborDl(dl3, 'Tropy a figury', Array.isArray(c3.tropyFigury) ? c3.tropyFigury.join('; ') : '');
+      appendRozborDl(dl3, 'Literární směr', ctx.smer);
+      appendRozborDl(dl3, 'Století / doba', ctx.stoleti);
+      appendRozborDl(dl3, 'O autorovi', ctx.autorInfo);
+      appendRozborDl(dl3, 'Další díla', Array.isArray(ctx.dalsiDila) ? ctx.dalsiDila.join(', ') : '');
+      appendRozborDl(dl3, 'Současníci', Array.isArray(ctx.soucasnici) ? ctx.soucasnici.join(', ') : '');
+
+      cjRozborPanel.appendChild(h('div', { class: 'cj-rozbor-summary-grid', id: 'cj-rozbor-detail-grid' },
+        h('section', { class: 'cj-rozbor-part', id: 'cj-detail-rozbor-part-1' },
+          h('h3', { text: 'I. část – Dílo a výňatek' }),
+          dl1
+        ),
+        h('section', { class: 'cj-rozbor-part', id: 'cj-detail-rozbor-part-2' },
+          h('h3', { text: 'II. část – Vypravěč a postavy' }),
+          dl2
+        ),
+        h('section', { class: 'cj-rozbor-part', id: 'cj-detail-rozbor-part-3' },
+          h('h3', { text: 'III. část – Jazyk a kontext' }),
+          dl3
+        )
+      ));
+    };
+
     const detailImportBox = h('div', { class: 'cj-detail-import-box', id: 'cj-detail-import-box', hidden: true });
     const detailUploadInput = h('input', {
       type: 'file',
@@ -7019,7 +7336,11 @@ function viewDetail(id) {
       onchange: async (ev) => {
         const file = ev.target.files && ev.target.files[0];
         ev.target.value = '';
-        await handleRozborDocxUpload(file, detailImportBox, { fallbackWorkId: id });
+        await handleRozborDocxUpload(file, detailImportBox, {
+          fallbackWorkId: id,
+          onApplied: () => paintDetailRozborFn(),
+          onReportAction: () => paintDetailRozborFn()
+        });
       }
     });
     const detailUploadBtn = h('button', {
@@ -7041,7 +7362,7 @@ function viewDetail(id) {
     );
 
     if (store.cj && store.cj.customRozbory && store.cj.customRozbory[id] && typeof window.cjRenderRozborImportReport === 'function') {
-      renderRozborReportInto(detailImportBox, id);
+      renderRozborReportInto(detailImportBox, id, () => paintDetailRozborFn());
     }
 
     cjWorkCard = h('section', { class: 'panel cj-work-card', id: 'cj-work-card', 'aria-labelledby': 'cj-work-card-heading' },
@@ -7059,6 +7380,7 @@ function viewDetail(id) {
       detailImportBox
     );
     paintWorkCardToggle();
+    paintDetailRozborFn();
   }
 
   /* Časová osa */
@@ -7095,7 +7417,7 @@ function viewDetail(id) {
         style: 'flex-grow:' + Math.max(m, 0.2) + ';--seg-h:' + hue,
         title: start + '–' + end + ' · ' + (b.nadpis || 'Blok ' + (i + 1)) + ' (' + fmtMin(m) + ')',
         onclick: () => {
-          const target = $(editMode ? '#block-card-' + i : '#read-block-' + i);
+          const target = $(detailViewMode === 'edit' ? '#block-card-' + i : '#read-block-' + i);
           if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       },
@@ -7110,8 +7432,17 @@ function viewDetail(id) {
     });
   }
 
-  /* Přepínač Čtecí / Editační režim */
-  const readViewEl = h('div', { class: 'detail-read-view', id: 'detail-read-view', hidden: false });
+  /* Přepínač Čtecí / Zpaměti / Editační režim + velikost písma */
+  if (!store.ui || typeof store.ui !== 'object') store.ui = { readFontSize: 'md' };
+  const readSizeVal = (store.ui.readFontSize === 'sm' || store.ui.readFontSize === 'lg') ? store.ui.readFontSize : 'md';
+  store.ui.readFontSize = readSizeVal;
+
+  const readViewEl = h('div', {
+    class: 'detail-read-view',
+    id: 'detail-read-view',
+    'data-read-size': readSizeVal,
+    hidden: false
+  });
   const editWrapEl = h('div', { class: 'detail-edit-wrap', id: 'detail-edit-wrap', hidden: true });
 
   const modeReadBtn = h('button', {
@@ -7119,32 +7450,88 @@ function viewDetail(id) {
     id: 'btn-detail-mode-read',
     type: 'button',
     'aria-pressed': 'true',
-    onclick: () => setDetailMode(false)
+    onclick: () => setDetailMode('read')
   }, 'Čtecí režim');
+  const modeRecallBtn = h('button', {
+    class: 'mode-switch-btn',
+    id: 'btn-detail-mode-recall',
+    type: 'button',
+    'aria-pressed': 'false',
+    onclick: () => setDetailMode('recall')
+  }, 'Zpaměti');
   const modeEditBtn = h('button', {
     class: 'mode-switch-btn',
     id: 'btn-detail-mode-edit',
     type: 'button',
     'aria-pressed': 'false',
-    onclick: () => setDetailMode(true)
+    onclick: () => setDetailMode('edit')
   }, 'Upravit osnovu');
 
-  const modeBar = h('div', { class: 'detail-mode-bar', id: 'detail-mode-bar', style: 'margin:4px 0 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;' },
+  const fontDefs = [
+    { key: 'sm', id: 'btn-font-sm', label: 'A-', title: 'Menší písmo pro čtení' },
+    { key: 'md', id: 'btn-font-md', label: 'A', title: 'Výchozí velikost písma' },
+    { key: 'lg', id: 'btn-font-lg', label: 'A+', title: 'Větší písmo pro čtení' }
+  ];
+  const fontSwitch = h('div', {
+    class: 'mode-switch read-font-switch',
+    id: 'read-font-switch',
+    role: 'group',
+    'aria-label': 'Velikost písma při čtení'
+  }, fontDefs.map((fd) => h('button', {
+    class: 'mode-switch-btn read-font-btn' + (store.ui.readFontSize === fd.key ? ' active' : ''),
+    id: fd.id,
+    type: 'button',
+    title: fd.title,
+    'aria-label': fd.title,
+    'aria-pressed': store.ui.readFontSize === fd.key ? 'true' : 'false',
+    onclick: () => {
+      if (!store.ui || typeof store.ui !== 'object') store.ui = { readFontSize: 'md' };
+      store.ui.readFontSize = fd.key;
+      readViewEl.dataset.readSize = fd.key;
+      saveSoon();
+      fontDefs.forEach((x) => {
+        const b = $('#' + x.id, fontSwitch);
+        if (b) {
+          const on = x.key === fd.key;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        }
+      });
+    }
+  }, fd.label)));
+
+  const modeBar = h('div', { class: 'detail-mode-bar', id: 'detail-mode-bar' },
     h('div', { class: 'mode-switch', role: 'group', 'aria-label': 'Režim zobrazení osnovy' },
       modeReadBtn,
+      modeRecallBtn,
       modeEditBtn
-    )
+    ),
+    h('div', { class: 'detail-mode-tools' }, fontSwitch)
   );
 
-  function setDetailMode(nextEdit) {
-    editMode = !!nextEdit;
-    modeReadBtn.classList.toggle('active', !editMode);
-    modeReadBtn.setAttribute('aria-pressed', !editMode ? 'true' : 'false');
-    modeEditBtn.classList.toggle('active', editMode);
-    modeEditBtn.setAttribute('aria-pressed', editMode ? 'true' : 'false');
-    readViewEl.hidden = editMode;
-    editWrapEl.hidden = !editMode;
-    if (!editMode) {
+  function setDetailMode(nextMode) {
+    let mode = nextMode;
+    if (mode === true) mode = 'edit';
+    else if (mode === false) mode = 'read';
+    detailViewMode = (mode === 'recall' || mode === 'edit') ? mode : 'read';
+
+    const isRead = detailViewMode === 'read';
+    const isRecall = detailViewMode === 'recall';
+    const isEdit = detailViewMode === 'edit';
+
+    modeReadBtn.classList.toggle('active', isRead);
+    modeReadBtn.setAttribute('aria-pressed', isRead ? 'true' : 'false');
+    modeRecallBtn.classList.toggle('active', isRecall);
+    modeRecallBtn.setAttribute('aria-pressed', isRecall ? 'true' : 'false');
+    modeEditBtn.classList.toggle('active', isEdit);
+    modeEditBtn.setAttribute('aria-pressed', isEdit ? 'true' : 'false');
+
+    readViewEl.hidden = isEdit;
+    editWrapEl.hidden = !isEdit;
+    fontSwitch.hidden = isEdit;
+    if (cjRozborPanel) cjRozborPanel.hidden = isRecall;
+
+    if (!isEdit) {
       paintReadView();
     } else {
       fitAll(editWrapEl);
@@ -7155,6 +7542,63 @@ function viewDetail(id) {
   function paintReadView() {
     clear(readViewEl);
     const q = eff(id, true);
+    const isRecall = detailViewMode === 'recall';
+
+    let totalPts = 0;
+    const validKeys = new Set();
+    q.bloky.forEach((b, bi) => {
+      b.body.forEach((_, pi) => {
+        totalPts += 1;
+        validKeys.add(bi + '-' + pi);
+      });
+    });
+
+    let recallCountEl = null;
+    let recallToggleAllBtn = null;
+
+    function syncRecallBar() {
+      if (!isRecall || !recallCountEl || !recallToggleAllBtn) return;
+      let revCount = 0;
+      revealedPoints.forEach((k) => { if (validKeys.has(k)) revCount += 1; });
+      recallCountEl.textContent = 'Odhaleno ' + revCount + ' / ' + totalPts + ' bodů';
+      const allRev = totalPts > 0 && revCount >= totalPts;
+      recallToggleAllBtn.disabled = totalPts === 0;
+      clear(recallToggleAllBtn);
+      append(recallToggleAllBtn, uiSvg(allRev ? 'eye-off' : 'eye'), allRev ? ' Skrýt vše' : ' Odhalit vše');
+    }
+
+    if (isRecall) {
+      recallCountEl = h('span', { class: 'recall-count', id: 'recall-revealed-count' });
+      recallToggleAllBtn = h('button', {
+        class: 'btn btn-sm',
+        id: 'btn-recall-toggle-all',
+        type: 'button',
+        onclick: () => {
+          let revCount = 0;
+          revealedPoints.forEach((k) => { if (validKeys.has(k)) revCount += 1; });
+          const allRev = totalPts > 0 && revCount >= totalPts;
+          if (allRev) {
+            revealedPoints.clear();
+            revealedExtras.clear();
+          } else {
+            validKeys.forEach((k) => revealedPoints.add(k));
+            q.bloky.forEach((_, bi) => revealedExtras.add('block-' + bi));
+            revealedExtras.add('followups');
+            revealedExtras.add('notes');
+          }
+          paintReadView();
+        }
+      });
+      syncRecallBar();
+      readViewEl.appendChild(h('section', { class: 'panel recall-bar', id: 'recall-controls-bar', 'aria-label': 'Ovládání zkoušení zpaměti' },
+        h('div', { class: 'recall-status' },
+          h('strong', { text: 'Režim Zpaměti' }),
+          recallCountEl
+        ),
+        recallToggleAllBtn
+      ));
+    }
+
     let cum = 0;
     const blocksEl = h('div', { class: 'read-blocks' });
     q.bloky.forEach((b, i) => {
@@ -7162,6 +7606,83 @@ function viewDetail(id) {
       cum += Number(b.minuty) || 0;
       const endSec = cum * 60;
       const hue = blockHue(i, q.bloky.length);
+
+      let pointsNode = null;
+      if (b.body.length) {
+        if (!isRecall) {
+          pointsNode = h('ul', { class: 'read-points' }, b.body.map((pt) => h('li', null, renderRich(pt))));
+        } else {
+          pointsNode = h('ul', { class: 'recall-list' }, b.body.map((pt, pi) => {
+            const pKey = i + '-' + pi;
+            const isRev = revealedPoints.has(pKey);
+            const colonIdx = findLeadInEnd(pt);
+            let leadNode;
+            let maskNode;
+            let restNode;
+            if (colonIdx !== -1) {
+              leadNode = h('strong', { class: 'lead-in' });
+              appendInlineCode(leadNode, pt.slice(0, colonIdx + 1));
+              maskNode = h('span', { class: 'recall-mask', hidden: isRev, text: ' [klikni pro odhalení zbytku…]' });
+              restNode = h('span', { class: 'recall-point-rest', hidden: !isRev });
+              appendInlineCode(restNode, pt.slice(colonIdx + 1));
+            } else {
+              leadNode = h('strong', { class: 'lead-in', text: 'Klíčový bod #' + (pi + 1) });
+              maskNode = h('span', { class: 'recall-mask', hidden: isRev, text: ' [klikni pro odhalení bodu…]' });
+              restNode = h('span', { class: 'recall-point-rest', hidden: !isRev }, ' ', renderRich(pt, { leadIn: false }));
+            }
+            const ptBtn = h('button', {
+              class: 'recall-point' + (isRev ? ' is-revealed' : ''),
+              id: 'recall-point-' + i + '-' + pi,
+              type: 'button',
+              'aria-expanded': isRev ? 'true' : 'false',
+              onclick: () => {
+                if (revealedPoints.has(pKey)) revealedPoints.delete(pKey);
+                else revealedPoints.add(pKey);
+                const nowRev = revealedPoints.has(pKey);
+                ptBtn.classList.toggle('is-revealed', nowRev);
+                ptBtn.setAttribute('aria-expanded', nowRev ? 'true' : 'false');
+                maskNode.hidden = nowRev;
+                restNode.hidden = !nowRev;
+                syncRecallBar();
+              }
+            }, leadNode, maskNode, restNode);
+            return h('li', null, ptBtn);
+          }));
+        }
+      }
+
+      const inlineVisualEl = guide ? renderBlockInlineVisual(guide, i, id, 'inline-fig-read') : null;
+      const codeCardsEl = renderBlockCodeCards(q, i);
+      const examplesEl = b.priklady.length ? h('div', { class: 'exam-examples' },
+        h('div', { class: 'exam-examples-label', text: 'Příklady a důkazy:' }),
+        h('ul', { class: 'exam-examples-list' }, b.priklady.map((ex) => h('li', null, renderRich(ex))))
+      ) : null;
+
+      let extrasBlockEl = null;
+      if (!isRecall) {
+        extrasBlockEl = [inlineVisualEl, codeCardsEl, examplesEl];
+      } else if (inlineVisualEl || codeCardsEl || examplesEl) {
+        const exKey = 'block-' + i;
+        const isExRev = revealedExtras.has(exKey);
+        const extraBody = h('div', { class: 'recall-extra-body', hidden: !isExRev }, inlineVisualEl, codeCardsEl, examplesEl);
+        const extraBtn = h('button', {
+          class: 'btn btn-quiet btn-sm recall-extra-btn',
+          id: 'btn-recall-extra-' + i,
+          type: 'button',
+          'aria-expanded': isExRev ? 'true' : 'false',
+          onclick: () => {
+            if (revealedExtras.has(exKey)) revealedExtras.delete(exKey);
+            else revealedExtras.add(exKey);
+            const nowRev = revealedExtras.has(exKey);
+            extraBody.hidden = !nowRev;
+            extraBtn.setAttribute('aria-expanded', nowRev ? 'true' : 'false');
+            clear(extraBtn);
+            append(extraBtn, uiSvg(nowRev ? 'eye-off' : 'eye'), nowRev ? ' Skrýt příklady a schéma' : ' Odhalit příklady a schéma');
+          }
+        }, uiSvg(isExRev ? 'eye-off' : 'eye'), isExRev ? ' Skrýt příklady a schéma' : ' Odhalit příklady a schéma');
+        extrasBlockEl = h('div', { class: 'recall-extra-wrap' }, h('div', { class: 'recall-extra-bar' }, extraBtn), extraBody);
+      }
+
       blocksEl.appendChild(h('article', {
         class: 'panel read-block-card',
         id: 'read-block-' + i,
@@ -7172,46 +7693,93 @@ function viewDetail(id) {
           h('span', { class: 'block-time', text: fmtClock(startSec) + '–' + fmtClock(endSec) }),
           h('h2', { class: 'read-block-title', text: (i + 1) + '. ' + (b.nadpis || 'Blok ' + (i + 1)) })
         ),
-        b.body.length ? h('ul', { class: 'read-points' }, b.body.map((pt) => h('li', null, renderRich(pt)))) : null,
-        guide ? renderBlockInlineVisual(guide, i, id, 'inline-fig-read') : null,
-        renderBlockCodeCards(q, i),
-        b.priklady.length ? h('div', { class: 'exam-examples' },
-          h('div', { class: 'exam-examples-label', text: 'Příklady a důkazy:' }),
-          h('ul', { class: 'exam-examples-list' }, b.priklady.map((ex) => h('li', null, renderRich(ex))))
-        ) : null
+        pointsNode,
+        extrasBlockEl
       ));
     });
     readViewEl.appendChild(blocksEl);
 
     if (q.doplnujici.length) {
-      readViewEl.appendChild(h('section', { class: 'panel read-followups-card', id: 'read-followup-card' },
-        h('div', { class: 'panel-head' },
-          h('h2', { text: 'Doplňující otázky zkušební komise' })
-        ),
-        h('ol', { class: 'read-followups-list' }, q.doplnujici.map((fq) => h('li', null, renderRich(fq))))
-      ));
+      const fListEl = h('ol', { class: 'read-followups-list' }, q.doplnujici.map((fq) => h('li', null, renderRich(fq))));
+      if (!isRecall) {
+        readViewEl.appendChild(h('section', { class: 'panel read-followups-card', id: 'read-followup-card' },
+          h('div', { class: 'panel-head' },
+            h('h2', { text: 'Doplňující otázky zkušební komise' })
+          ),
+          fListEl
+        ));
+      } else {
+        const isFRev = revealedExtras.has('followups');
+        fListEl.hidden = !isFRev;
+        const fBtn = h('button', {
+          class: 'btn btn-quiet btn-xs recall-extra-btn',
+          id: 'btn-recall-followups',
+          type: 'button',
+          'aria-expanded': isFRev ? 'true' : 'false',
+          onclick: () => {
+            if (revealedExtras.has('followups')) revealedExtras.delete('followups');
+            else revealedExtras.add('followups');
+            const nowRev = revealedExtras.has('followups');
+            fListEl.hidden = !nowRev;
+            fBtn.setAttribute('aria-expanded', nowRev ? 'true' : 'false');
+            clear(fBtn);
+            append(fBtn, uiSvg(nowRev ? 'eye-off' : 'eye'), nowRev ? ' Skrýt doplňující otázky' : ' Odhalit doplňující otázky');
+          }
+        }, uiSvg(isFRev ? 'eye-off' : 'eye'), isFRev ? ' Skrýt doplňující otázky' : ' Odhalit doplňující otázky');
+        readViewEl.appendChild(h('section', { class: 'panel read-followups-card', id: 'read-followup-card' },
+          h('div', { class: 'panel-head' },
+            h('h2', { text: 'Doplňující otázky zkušební komise' }),
+            fBtn
+          ),
+          fListEl
+        ));
+      }
     }
 
     const hasNotes = !!q.poznamky.trim();
+    const notesBodyEl = hasNotes
+      ? h('p', { class: 'read-notes-body', text: q.poznamky.replace(/\s+$/, '') })
+      : h('p', { class: 'muted-hint', text: 'Zatím bez vlastních poznámek. Klikni na „+ Přidat poznámky“ pro vlastní tahák nebo mnemotechnické pomůcky.' });
+    let notesRevealBtn = null;
+    if (isRecall && hasNotes) {
+      const isNRev = revealedExtras.has('notes');
+      notesBodyEl.hidden = !isNRev;
+      notesRevealBtn = h('button', {
+        class: 'btn btn-quiet btn-xs recall-extra-btn',
+        id: 'btn-recall-notes',
+        type: 'button',
+        'aria-expanded': isNRev ? 'true' : 'false',
+        onclick: () => {
+          if (revealedExtras.has('notes')) revealedExtras.delete('notes');
+          else revealedExtras.add('notes');
+          const nowRev = revealedExtras.has('notes');
+          notesBodyEl.hidden = !nowRev;
+          notesRevealBtn.setAttribute('aria-expanded', nowRev ? 'true' : 'false');
+          clear(notesRevealBtn);
+          append(notesRevealBtn, uiSvg(nowRev ? 'eye-off' : 'eye'), nowRev ? ' Skrýt poznámky' : ' Odhalit poznámky');
+        }
+      }, uiSvg(isNRev ? 'eye-off' : 'eye'), isNRev ? ' Skrýt poznámky' : ' Odhalit poznámky');
+    }
     readViewEl.appendChild(h('section', { class: 'panel read-notes-card', id: 'read-notes-card' },
       h('div', { class: 'panel-head' },
         h('h2', { text: 'Moje poznámky' }),
-        h('button', {
-          class: 'btn btn-quiet btn-xs',
-          id: 'btn-read-edit-notes',
-          type: 'button',
-          onclick: () => {
-            setDetailMode(true);
-            requestAnimationFrame(() => {
-              notesArea.focus();
-              notesSec.scrollIntoView({ behavior: 'smooth', block: 'center' });
-            });
-          }
-        }, hasNotes ? 'Upravit poznámky' : '+ Přidat poznámky')
+        h('div', { class: 'detail-mode-tools' },
+          notesRevealBtn,
+          h('button', {
+            class: 'btn btn-quiet btn-xs',
+            id: 'btn-read-edit-notes',
+            type: 'button',
+            onclick: () => {
+              setDetailMode('edit');
+              requestAnimationFrame(() => {
+                notesArea.focus();
+                notesSec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              });
+            }
+          }, hasNotes ? 'Upravit poznámky' : '+ Přidat poznámky')
+        )
       ),
-      hasNotes
-        ? h('p', { class: 'read-notes-body', text: q.poznamky.replace(/\s+$/, '') })
-        : h('p', { class: 'muted-hint', text: 'Zatím bez vlastních poznámek. Klikni na „+ Přidat poznámky“ pro vlastní tahák nebo mnemotechnické pomůcky.' })
+      notesBodyEl
     ));
   }
 
@@ -7260,7 +7828,7 @@ function viewDetail(id) {
             class: 'icon-btn icon-del', id: 'block-' + i + '-point-del-' + j, type: 'button',
             'aria-label': 'Odstranit bod ' + (j + 1), title: 'Odstranit bod',
             onclick: () => { b.body.splice(j, 1); commitEdit(data); renderBlocks(); fitAll(blocksWrap); }
-          }, '×')
+          }, uiSvg('close'))
         ));
       });
 
@@ -7272,13 +7840,13 @@ function viewDetail(id) {
           oninput: (ev) => { b.priklady[j] = ev.target.value; autosize(ev.target); commitEdit(data); }
         });
         exList.appendChild(h('div', { class: 'edit-row' },
-          h('span', { class: 'edit-idx edit-idx-ex', 'aria-hidden': 'true', text: '→' }),
+          h('span', { class: 'edit-idx edit-idx-ex', 'aria-hidden': 'true' }, uiSvg('arrow-right')),
           ta,
           h('button', {
             class: 'icon-btn icon-del', id: 'block-' + i + '-ex-del-' + j, type: 'button',
             'aria-label': 'Odstranit příklad ' + (j + 1), title: 'Odstranit příklad',
             onclick: () => { b.priklady.splice(j, 1); commitEdit(data); renderBlocks(); fitAll(blocksWrap); }
-          }, '×')
+          }, uiSvg('close'))
         ));
       });
 
@@ -7309,7 +7877,7 @@ function viewDetail(id) {
               class: 'icon-btn icon-del', id: 'block-del-' + i, type: 'button', disabled: data.bloky.length <= 1,
               'aria-label': 'Smazat blok ' + (i + 1), title: 'Smazat blok',
               onclick: () => { data.bloky.splice(i, 1); commitEdit(data); renderBlocks(); fitAll(blocksWrap); }
-            }, '×')
+            }, uiSvg('close'))
           )
         ),
         h('div', { class: 'block-section' },
@@ -7367,7 +7935,7 @@ function viewDetail(id) {
           class: 'icon-btn icon-del', id: 'followup-del-' + i, type: 'button',
           'aria-label': 'Odstranit doplňující otázku ' + (i + 1), title: 'Odstranit',
           onclick: () => { data.doplnujici.splice(i, 1); commitEdit(data); renderFollowups(); fitAll(followList); }
-        }, '×')
+        }, uiSvg('close'))
       ));
     });
   }
@@ -7413,14 +7981,15 @@ function viewDetail(id) {
   const prevQ = idx > 0 ? questions[idx - 1] : null;
   const nextQ = idx >= 0 && idx < questions.length - 1 ? questions[idx + 1] : null;
   const pager = h('nav', { class: 'detail-pager', 'aria-label': 'Přechod mezi otázkami' },
-    prevQ ? h('a', { class: 'btn', id: 'btn-prev-question', href: '#/otazka/' + prevQ.id, text: '← ' + pad2(prevQ.id) + '. ' + prevQ.nazev }) : h('span'),
-    nextQ ? h('a', { class: 'btn', id: 'btn-next-question', href: '#/otazka/' + nextQ.id, text: pad2(nextQ.id) + '. ' + nextQ.nazev + ' →' }) : h('span')
+    prevQ ? h('a', { class: 'btn', id: 'btn-prev-question', href: '#/otazka/' + prevQ.id }, uiSvg('arrow-left'), ' ' + pad2(prevQ.id) + '. ' + prevQ.nazev) : h('span'),
+    nextQ ? h('a', { class: 'btn', id: 'btn-next-question', href: '#/otazka/' + nextQ.id }, pad2(nextQ.id) + '. ' + nextQ.nazev + ' ', uiSvg('arrow-right')) : h('span')
   );
 
   const prgIdeEl = activeSubjectKey() === 'prg' ? renderPrgIde(data) : null;
 
   main.appendChild(head);
   if (cjWorkCard) main.appendChild(cjWorkCard);
+  if (cjRozborPanel) main.appendChild(cjRozborPanel);
   main.appendChild(timelineSec);
   if (guide) main.appendChild(renderUiGuide(guide));
   if (prgIdeEl) main.appendChild(prgIdeEl);
@@ -7517,6 +8086,7 @@ function viewExam(presetQid) {
       cjPoints: 21,
       examMin: subjObj.defaultExamMin || 15,
       recordMic: false,
+      strictMode: false,
       paused: false,
       prepElapsed: 0,
       speechElapsed: 0,
@@ -7545,6 +8115,60 @@ function viewExam(presetQid) {
     phaseCleanups = [];
   }
   onLeave(runPhaseCleanups);
+
+  function createStickyTimer(metaText, onTogglePause) {
+    const miniClockEl = h('span', { class: 'exam-mini-clock', id: 'exam-mini-clock' });
+    const miniMetaEl = h('span', { class: 'exam-mini-meta', id: 'exam-mini-meta', text: metaText });
+    const miniPauseBtn = h('button', {
+      class: 'btn btn-sm', id: 'btn-exam-mini-pause', type: 'button',
+      text: exam.paused ? 'Pokračovat' : 'Pozastavit',
+      onclick: onTogglePause
+    });
+    const miniStopBtn = h('button', {
+      class: 'btn btn-quiet btn-sm', id: 'btn-exam-mini-stop', type: 'button',
+      onclick: abortExam
+    }, 'Ukončit');
+    const miniEl = h('div', { class: 'exam-mini-timer', id: 'exam-mini-timer', hidden: true },
+      h('div', { class: 'exam-mini-left' },
+        miniClockEl,
+        miniMetaEl
+      ),
+      h('div', { class: 'exam-mini-actions' },
+        miniPauseBtn,
+        miniStopBtn
+      )
+    );
+    let lastClock = '';
+    let lastMeta = metaText;
+    return {
+      el: miniEl,
+      pauseBtn: miniPauseBtn,
+      syncClock(str) {
+        if (str !== lastClock) {
+          lastClock = str;
+          miniClockEl.textContent = str;
+        }
+      },
+      syncMeta(str) {
+        if (str !== lastMeta) {
+          lastMeta = str;
+          miniMetaEl.textContent = str;
+        }
+      },
+      observe(timerPanelEl) {
+        phaseCleanups.push(() => document.documentElement.classList.remove('has-sticky-timer'));
+        if (typeof IntersectionObserver !== 'function' || !timerPanelEl) return;
+        const io = new IntersectionObserver((entries) => {
+          if (!entries || !entries.length) return;
+          const visible = entries[0].isIntersecting || entries[0].intersectionRatio >= 0.15;
+          miniEl.hidden = visible;
+          document.documentElement.classList.toggle('has-sticky-timer', !visible);
+        }, { threshold: 0.15 });
+        io.observe(timerPanelEl);
+        phaseCleanups.push(() => io.disconnect());
+      }
+    };
+  }
 
   function paint() {
     runPhaseCleanups();
@@ -7731,6 +8355,20 @@ function viewExam(presetQid) {
       );
     }
 
+    const strictToggle = h('input', {
+      type: 'checkbox',
+      id: 'exam-strict-toggle',
+      checked: !!exam.strictMode,
+      onchange: (ev) => { exam.strictMode = ev.target.checked; }
+    });
+    const strictRow = h('label', { class: 'check-row', id: 'exam-strict-row', for: 'exam-strict-toggle' },
+      strictToggle,
+      h('span', null,
+        h('strong', { text: 'Ostrý maturitní režim' }),
+        h('small', { text: 'Skryje nápovědu osnovy, rozborovou kostru i vzorové řešení při přípravě, projevu a praktické zkoušce.' })
+      )
+    );
+
     const setupTitle = isLit && q.dilo
       ? 'Pracovní list č. ' + q.id + ' – ' + q.dilo.autor + ': ' + q.dilo.nazev
       : q.nazev;
@@ -7760,6 +8398,7 @@ function viewExam(presetQid) {
         selectQ
       ),
       extraCtrl,
+      strictRow,
       actionBtns
     ));
   }
@@ -7768,18 +8407,28 @@ function viewExam(presetQid) {
   function paintPrep() {
     const q = eff(exam.qid, true);
     const guide = guideFor(q.id);
-    const timerEl = h('div', { class: 'exam-clock', id: 'exam-timer', text: fmtClock(prepSec - exam.prepElapsed) });
+    const isStrict = !!exam.strictMode;
+    const timerEl = h('div', { class: 'exam-clock' + (exam.paused ? ' is-paused' : ''), id: 'exam-timer', text: fmtClock(prepSec - exam.prepElapsed) });
     const barFill = h('div', { class: 'exam-bar-fill' });
-    const pauseBtn = h('button', {
+    let pauseBtn = null;
+    let mini = null;
+    function togglePrepPause() {
+      exam.paused = !exam.paused;
+      exam.lastTs = performance.now();
+      const lbl = exam.paused ? 'Pokračovat' : 'Pozastavit';
+      if (pauseBtn) pauseBtn.textContent = lbl;
+      if (mini) {
+        mini.pauseBtn.textContent = lbl;
+        mini.el.classList.toggle('is-paused', exam.paused);
+      }
+      timerEl.classList.toggle('is-paused', exam.paused);
+    }
+    pauseBtn = h('button', {
       class: 'btn', id: 'btn-exam-pause', type: 'button',
       text: exam.paused ? 'Pokračovat' : 'Pozastavit',
-      onclick: () => {
-        exam.paused = !exam.paused;
-        exam.lastTs = performance.now();
-        pauseBtn.textContent = exam.paused ? 'Pokračovat' : 'Pozastavit';
-        timerEl.classList.toggle('is-paused', exam.paused);
-      }
+      onclick: togglePrepPause
     });
+    mini = createStickyTimer(isStrict ? 'Příprava · Ostrý režim' : 'Příprava na potítku', togglePrepPause);
 
     const notesTa = h('textarea', {
       class: 'input auto notes-area exam-paper', id: 'exam-prep-notes', rows: '8',
@@ -7791,7 +8440,7 @@ function viewExam(presetQid) {
       oninput: (ev) => { exam.prepNotes = ev.target.value; autosize(ev.target); }
     });
 
-    const outlinePeek = h('details', { class: 'panel peek-panel', id: 'exam-prep-outline-peek' },
+    const outlinePeek = !isStrict ? h('details', { class: 'panel peek-panel', id: 'exam-prep-outline-peek' },
       h('summary', {
         id: 'exam-prep-outline-summary',
         text: isLit ? 'Charakteristika díla a autora – orientační osnova (' + q.bloky.length + ' bloků, rozbalit)' : 'Nahlédnout do osnovy (nápověda při nácviku)'
@@ -7806,33 +8455,37 @@ function viewExam(presetQid) {
           h('ul', { class: 'peek-ex-list' }, b.priklady.map((ex) => h('li', null, renderRich(ex))))
         ) : null
       )))
-    );
+    ) : null;
 
     const excerptBox = isLit && typeof window.cjRenderWorksheetExcerptBox === 'function'
-      ? window.cjRenderWorksheetExcerptBox(q.id)
+      ? window.cjRenderWorksheetExcerptBox(q.id, isStrict ? { strictMode: true } : undefined)
       : null;
 
     const prepHeading = isLit && q.dilo
       ? 'Pracovní list č. ' + q.id + ' – ' + q.dilo.autor + ': ' + q.dilo.nazev
       : q.nazev;
 
+    const timerPanelEl = h('div', { class: 'panel timer-panel' },
+      h('div', { class: 'timer-caption', text: 'Zbývající čas na přípravu' }),
+      timerEl,
+      h('div', { class: 'exam-bar' }, barFill),
+      h('div', { class: 'timer-controls' },
+        pauseBtn,
+        h('button', { class: 'btn btn-primary', id: 'btn-exam-skip-prep', type: 'button', onclick: () => startSpeechPhase() }, 'Přejít k řeči ', uiSvg('arrow-right')),
+        h('button', { class: 'btn btn-quiet', id: 'btn-exam-abort', type: 'button', onclick: abortExam }, 'Ukončit zkoušku')
+      )
+    );
+
     main.appendChild(h('section', { class: 'exam-stage', id: 'exam-prep-stage' },
       h('div', { class: 'exam-top-meta' },
         h('span', { class: 'tag tag-num', text: 'Příprava (' + fmtClock(prepSec) + ') · ' + (isLit && q.dilo ? 'Pracovní list č. ' : 'Otázka ') + pad2(q.id) }),
         h('span', { class: 'tag tag-group', text: q.skupina }),
-        q.dilo && q.dilo.lz ? h('span', { class: 'tag tag-cj-lz', text: q.dilo.lz }) : null
+        q.dilo && q.dilo.lz ? h('span', { class: 'tag tag-cj-lz', text: q.dilo.lz }) : null,
+        isStrict ? h('span', { class: 'tag exam-strict-note', id: 'exam-strict-badge' }, uiSvg('lock'), ' Ostrý režim') : null
       ),
       h('h1', { class: 'exam-h1', text: prepHeading }),
-      h('div', { class: 'panel timer-panel' },
-        h('div', { class: 'timer-caption', text: 'Zbývající čas na přípravu' }),
-        timerEl,
-        h('div', { class: 'exam-bar' }, barFill),
-        h('div', { class: 'timer-controls' },
-          pauseBtn,
-          h('button', { class: 'btn btn-primary', id: 'btn-exam-skip-prep', type: 'button', onclick: () => startSpeechPhase() }, 'Přejít k řeči →'),
-          h('button', { class: 'btn btn-quiet', id: 'btn-exam-abort', type: 'button', onclick: abortExam }, 'Ukončit zkoušku')
-        )
-      ),
+      mini.el,
+      timerPanelEl,
       excerptBox ? h('div', { id: 'cj-worksheet-excerpt-slot' }, excerptBox) : null,
       h('section', { class: 'panel' },
         h('label', { class: 'field-label', for: 'exam-prep-notes', text: 'Potítko – tvoje poznámky' }),
@@ -7841,10 +8494,13 @@ function viewExam(presetQid) {
       outlinePeek
     ));
 
+    mini.observe(timerPanelEl);
     exam.lastTs = performance.now();
     function updatePrepUI() {
       const rem = Math.max(0, prepSec - exam.prepElapsed);
-      timerEl.textContent = fmtClock(rem);
+      const remStr = fmtClock(rem);
+      timerEl.textContent = remStr;
+      mini.syncClock(remStr);
       barFill.style.width = Math.min(100, (exam.prepElapsed / prepSec) * 100) + '%';
     }
     updatePrepUI();
@@ -7898,6 +8554,7 @@ function viewExam(presetQid) {
   function paintSpeech() {
     const q = eff(exam.qid, true);
     const guide = guideFor(q.id);
+    const isStrict = !!exam.strictMode;
     const bloky = q.bloky.length ? q.bloky : [{ nadpis: 'Výklad', minuty: subjObj.defaultExamMin || 15, body: [], priklady: [] }];
     const ranges = [];
     let cum = 0;
@@ -7909,7 +8566,7 @@ function viewExam(presetQid) {
     });
     const planTotalSec = Math.max(1, cum * 60);
 
-    const timerEl = h('div', { class: 'exam-clock', id: 'exam-timer', text: fmtClock(speechSec) });
+    const timerEl = h('div', { class: 'exam-clock' + (exam.paused ? ' is-paused' : ''), id: 'exam-timer', text: fmtClock(speechSec) });
     const elapsedEl = h('div', { class: 'exam-elapsed', id: 'exam-elapsed', text: 'Uplynulo: 0:00 / ' + fmtClock(speechSec) });
     const paceEl = h('div', { class: 'pace-banner pace-ok', id: 'exam-pace', role: 'status', text: 'Jsi v tempu' });
     const playhead = h('div', { class: 'tl-playhead', id: 'exam-playhead' });
@@ -7920,17 +8577,26 @@ function viewExam(presetQid) {
         ? h('div', { class: 'alert alert-warn', id: 'exam-mic-error', role: 'alert', text: exam.recError })
         : null;
 
-    const pauseBtn = h('button', {
+    let pauseBtn = null;
+    let mini = null;
+    function toggleSpeechPause() {
+      exam.paused = !exam.paused;
+      exam.lastTs = performance.now();
+      const lbl = exam.paused ? 'Pokračovat' : 'Pozastavit';
+      if (pauseBtn) pauseBtn.textContent = lbl;
+      if (mini) {
+        mini.pauseBtn.textContent = lbl;
+        mini.el.classList.toggle('is-paused', exam.paused);
+      }
+      timerEl.classList.toggle('is-paused', exam.paused);
+      if (exam.rec) { if (exam.paused) exam.rec.pause(); else exam.rec.resume(); }
+    }
+    pauseBtn = h('button', {
       class: 'btn', id: 'btn-exam-pause', type: 'button',
       text: exam.paused ? 'Pokračovat' : 'Pozastavit',
-      onclick: () => {
-        exam.paused = !exam.paused;
-        exam.lastTs = performance.now();
-        pauseBtn.textContent = exam.paused ? 'Pokračovat' : 'Pozastavit';
-        timerEl.classList.toggle('is-paused', exam.paused);
-        if (exam.rec) { if (exam.paused) exam.rec.pause(); else exam.rec.resume(); }
-      }
+      onclick: toggleSpeechPause
     });
+    mini = createStickyTimer(isStrict ? 'Ústní projev · Ostrý režim' : 'Ústní projev', toggleSpeechPause);
 
     const finishBtn = h('button', {
       class: 'btn btn-primary', id: 'btn-exam-finish-speech', type: 'button',
@@ -7944,27 +8610,32 @@ function viewExam(presetQid) {
 
     const prevBlkBtn = h('button', {
       class: 'btn btn-sm', id: 'btn-exam-prev-block', type: 'button',
-      onclick: () => { if (exam.activeBlock > 0) { exam.activeBlock--; revealCjOutline(); updateSpeechUI(); } }
-    }, '← Předchozí blok');
+      hidden: isStrict,
+      disabled: isStrict,
+      onclick: () => { if (!isStrict && exam.activeBlock > 0) { exam.activeBlock--; revealCjOutline(); updateSpeechUI(); } }
+    }, uiSvg('arrow-left'), ' Předchozí blok');
     const nextBlkBtn = h('button', {
       class: 'btn btn-sm', id: 'btn-exam-next-block', type: 'button',
-      onclick: () => { if (exam.activeBlock < bloky.length - 1) { exam.activeBlock++; revealCjOutline(); updateSpeechUI(); } }
-    }, 'Další blok →');
+      hidden: isStrict,
+      disabled: isStrict,
+      onclick: () => { if (!isStrict && exam.activeBlock < bloky.length - 1) { exam.activeBlock++; revealCjOutline(); updateSpeechUI(); } }
+    }, 'Další blok ', uiSvg('arrow-right'));
 
     const tlBar = h('div', { class: 'timeline-bar exam-tl-bar', id: 'exam-timeline-bar' },
       bloky.map((b, i) => {
         const m = Number(b.minuty) || 0;
         return h('button', {
           class: 'tl-seg' + (m <= 0.75 ? ' tl-seg-narrow' : ''), id: 'exam-tl-seg-' + i, type: 'button',
-          title: fmtClock(ranges[i].start) + '–' + fmtClock(ranges[i].end) + ' · ' + b.nadpis,
+          disabled: isStrict,
+          title: fmtClock(ranges[i].start) + '–' + fmtClock(ranges[i].end) + (isStrict ? '' : ' · ' + b.nadpis),
           style: 'flex-grow:' + Math.max(m, 0.2) + ';--seg-h:' + blockHue(i, bloky.length),
-          onclick: () => { exam.activeBlock = i; revealCjOutline(); updateSpeechUI(); }
+          onclick: () => { if (!isStrict) { exam.activeBlock = i; revealCjOutline(); updateSpeechUI(); } }
         }, h('span', { class: 'tl-seg-num', text: String(i + 1) }), h('span', { class: 'tl-seg-min', text: fmtMin(b.minuty).replace(' min', 'm') }));
       }),
       playhead
     );
 
-    const blockCards = bloky.map((b, i) => {
+    const blockCards = !isStrict ? bloky.map((b, i) => {
       const r = ranges[i];
       const hue = blockHue(i, bloky.length);
       return h('article', {
@@ -7985,49 +8656,55 @@ function viewExam(presetQid) {
           h('ul', { class: 'exam-examples-list' }, b.priklady.map((ex) => h('li', null, renderRich(ex))))
         ) : null
       );
-    });
+    }) : [];
 
-    const blocksSection = isLit
-      ? (cjSpeechOutlinePeek = h('details', { class: 'panel peek-panel', id: 'cj-speech-outline-peek' },
-          h('summary', { id: 'cj-speech-outline-summary', text: 'Charakteristika díla a autora – orientační osnova (' + bloky.length + ' bloků, rozbalit)' }),
-          h('div', { class: 'exam-blocks-list cj-speech-blocks', id: 'exam-blocks-list' }, blockCards)
-        ))
-      : h('div', { class: 'exam-blocks-list', id: 'exam-blocks-list' }, blockCards);
+    const blocksSection = isStrict
+      ? null
+      : (isLit
+        ? (cjSpeechOutlinePeek = h('details', { class: 'panel peek-panel', id: 'cj-speech-outline-peek' },
+            h('summary', { id: 'cj-speech-outline-summary', text: 'Charakteristika díla a autora – orientační osnova (' + bloky.length + ' bloků, rozbalit)' }),
+            h('div', { class: 'exam-blocks-list cj-speech-blocks', id: 'exam-blocks-list' }, blockCards)
+          ))
+        : h('div', { class: 'exam-blocks-list', id: 'exam-blocks-list' }, blockCards));
 
     const excerptBox = isLit && typeof window.cjRenderWorksheetExcerptBox === 'function'
-      ? window.cjRenderWorksheetExcerptBox(q.id)
+      ? window.cjRenderWorksheetExcerptBox(q.id, isStrict ? { strictMode: true } : undefined)
       : null;
 
     const speechHeading = isLit && q.dilo
       ? 'Pracovní list č. ' + q.id + ' – ' + q.dilo.autor + ': ' + q.dilo.nazev
       : q.nazev;
 
+    const timerPanelEl = h('div', { class: 'panel timer-panel' },
+      h('div', { class: 'timer-split' },
+        h('div', null,
+          h('div', { class: 'timer-caption', text: 'Zbývá do konce limitu' }),
+          timerEl,
+          elapsedEl
+        ),
+        paceEl
+      ),
+      tlBar,
+      h('div', { class: 'timer-controls' },
+        prevBlkBtn,
+        nextBlkBtn,
+        pauseBtn,
+        finishBtn,
+        h('button', { class: 'btn btn-quiet', id: 'btn-exam-abort', type: 'button', onclick: abortExam }, 'Ukončit')
+      )
+    );
+
     main.appendChild(h('section', { class: 'exam-stage', id: 'exam-speech-stage' },
       h('div', { class: 'exam-top-meta' },
         h('span', { class: 'tag tag-num', text: (isLit && q.dilo ? 'Ústní zkouška · Pracovní list č. ' : 'Ústní projev · Otázka ') + pad2(q.id) }),
         h('span', { class: 'tag tag-group', text: q.skupina }),
         q.dilo && q.dilo.lz ? h('span', { class: 'tag tag-cj-lz', text: q.dilo.lz }) : null,
+        isStrict ? h('span', { class: 'tag exam-strict-note', id: 'exam-strict-badge' }, uiSvg('lock'), ' Ostrý režim') : null,
         recStatusEl
       ),
       h('h1', { class: 'exam-h1', text: speechHeading }),
-      h('div', { class: 'panel timer-panel' },
-        h('div', { class: 'timer-split' },
-          h('div', null,
-            h('div', { class: 'timer-caption', text: 'Zbývá do konce limitu' }),
-            timerEl,
-            elapsedEl
-          ),
-          paceEl
-        ),
-        tlBar,
-        h('div', { class: 'timer-controls' },
-          prevBlkBtn,
-          nextBlkBtn,
-          pauseBtn,
-          finishBtn,
-          h('button', { class: 'btn btn-quiet', id: 'btn-exam-abort', type: 'button', onclick: abortExam }, 'Ukončit')
-        )
-      ),
+      mini.el,
+      timerPanelEl,
       exam.prepNotes.trim() ? h('section', { class: 'panel exam-notes-recall', id: 'exam-speech-notes' },
         h('h2', { text: 'Tvoje poznámky z potítka' }),
         h('p', { class: 'pre-text', text: exam.prepNotes })
@@ -8035,6 +8712,8 @@ function viewExam(presetQid) {
       excerptBox ? h('div', { id: 'cj-worksheet-excerpt-slot' }, excerptBox) : null,
       blocksSection
     ));
+
+    mini.observe(timerPanelEl);
 
     function clockBlockIdx(t) {
       for (let i = 0; i < ranges.length; i++) {
@@ -8046,12 +8725,15 @@ function viewExam(presetQid) {
     function updateSpeechUI() {
       const t = exam.speechElapsed;
       const rem = Math.max(0, speechSec - t);
-      timerEl.textContent = fmtClock(rem);
+      const remStr = fmtClock(rem);
+      timerEl.textContent = remStr;
+      mini.syncClock(remStr);
       elapsedEl.textContent = 'Uplynulo: ' + fmtClock(t) + ' / ' + fmtClock(speechSec);
       playhead.style.left = Math.min(100, (t / planTotalSec) * 100) + '%';
 
       const cur = ranges[exam.activeBlock] || ranges[0];
       const clkIdx = clockBlockIdx(t);
+      mini.syncMeta(isStrict ? 'Ústní projev · Ostrý režim' : ('Blok ' + (exam.activeBlock + 1) + ' / ' + bloky.length));
 
       if (t > cur.end + TOL_SEC) {
         paceEl.className = 'pace-banner pace-behind';
@@ -8064,8 +8746,8 @@ function viewExam(presetQid) {
         paceEl.textContent = 'Jsi v tempu · blok ' + (exam.activeBlock + 1) + ' z ' + bloky.length;
       }
 
-      prevBlkBtn.disabled = exam.activeBlock <= 0;
-      nextBlkBtn.disabled = exam.activeBlock >= bloky.length - 1;
+      prevBlkBtn.disabled = isStrict || exam.activeBlock <= 0;
+      nextBlkBtn.disabled = isStrict || exam.activeBlock >= bloky.length - 1;
 
       bloky.forEach((_, i) => {
         const card = $('#exam-block-' + i);
@@ -8112,6 +8794,7 @@ function viewExam(presetQid) {
   function paintPractical() {
     const q = eff(exam.qid, true);
     const guide = guideFor(q.id);
+    const isStrict = !!exam.strictMode;
     const totalPracticalSec = Math.max(60, (Number(exam.examMin) || 240) * 60);
     const bloky = q.bloky.length ? q.bloky : [{ nadpis: 'Praktická realizace', minuty: exam.examMin || 240, body: [], priklady: [] }];
     const rawSumMin = Math.max(1, totalMin(bloky));
@@ -8126,28 +8809,38 @@ function viewExam(presetQid) {
       ranges.push({ start: s, end: cumSec, dur: dur });
     });
 
-    const timerEl = h('div', { class: 'exam-clock', id: 'exam-timer', text: fmtClockFull(totalPracticalSec) });
+    const timerEl = h('div', { class: 'exam-clock' + (exam.paused ? ' is-paused' : ''), id: 'exam-timer', text: fmtClockFull(totalPracticalSec) });
     const elapsedEl = h('div', { class: 'exam-elapsed', id: 'exam-elapsed', text: 'Uplynulo: 0:00 / ' + fmtClockFull(totalPracticalSec) });
     const paceEl = h('div', { class: 'pace-banner pace-ok', id: 'exam-pace', role: 'status', text: 'Jsi v tempu' });
     const playhead = h('div', { class: 'tl-playhead', id: 'exam-playhead' });
 
-    const pauseBtn = h('button', {
+    let pauseBtn = null;
+    let mini = null;
+    function togglePracticalPause() {
+      exam.paused = !exam.paused;
+      exam.lastTs = performance.now();
+      const lbl = exam.paused ? 'Pokračovat' : 'Pozastavit';
+      if (pauseBtn) pauseBtn.textContent = lbl;
+      if (mini) {
+        mini.pauseBtn.textContent = lbl;
+        mini.el.classList.toggle('is-paused', exam.paused);
+      }
+      timerEl.classList.toggle('is-paused', exam.paused);
+    }
+    pauseBtn = h('button', {
       class: 'btn', id: 'btn-exam-pause', type: 'button',
       text: exam.paused ? 'Pokračovat' : 'Pozastavit',
-      onclick: () => {
-        exam.paused = !exam.paused;
-        exam.lastTs = performance.now();
-        pauseBtn.textContent = exam.paused ? 'Pokračovat' : 'Pozastavit';
-        timerEl.classList.toggle('is-paused', exam.paused);
-      }
+      onclick: togglePracticalPause
     });
+    mini = createStickyTimer(isStrict ? 'Praktická zkouška · Ostrý režim' : 'Praktická zkouška', togglePracticalPause);
 
     const finishBtn = h('button', {
       class: 'btn btn-primary', id: 'btn-exam-finish-practical', type: 'button',
       onclick: () => finishSpeechPhase()
-    }, 'Ukončit práci a přejít k obhajobě →');
+    }, 'Ukončit práci a přejít k obhajobě ', uiSvg('arrow-right'));
 
     function selectPracticalBlock(nextIdx) {
+      if (isStrict) return;
       exam.activeBlock = Math.max(0, Math.min(bloky.length - 1, nextIdx));
       const det = $('#exam-block-' + exam.activeBlock);
       if (det) det.open = true;
@@ -8156,19 +8849,24 @@ function viewExam(presetQid) {
 
     const prevBlkBtn = h('button', {
       class: 'btn btn-sm', id: 'btn-exam-prev-block', type: 'button',
-      onclick: () => { if (exam.activeBlock > 0) selectPracticalBlock(exam.activeBlock - 1); }
-    }, '← Předchozí fáze');
+      hidden: isStrict,
+      disabled: isStrict,
+      onclick: () => { if (!isStrict && exam.activeBlock > 0) selectPracticalBlock(exam.activeBlock - 1); }
+    }, uiSvg('arrow-left'), ' Předchozí fáze');
     const nextBlkBtn = h('button', {
       class: 'btn btn-sm btn-primary', id: 'btn-exam-next-block', type: 'button',
-      onclick: () => { if (exam.activeBlock < bloky.length - 1) selectPracticalBlock(exam.activeBlock + 1); }
-    }, 'Další fáze →');
+      hidden: isStrict,
+      disabled: isStrict,
+      onclick: () => { if (!isStrict && exam.activeBlock < bloky.length - 1) selectPracticalBlock(exam.activeBlock + 1); }
+    }, 'Další fáze ', uiSvg('arrow-right'));
 
     const tlBar = h('div', { class: 'timeline-bar exam-tl-bar', id: 'exam-timeline-bar' },
       bloky.map((b, i) => {
         const m = Number(b.minuty) || 0;
         return h('button', {
           class: 'tl-seg' + (m <= 5 ? ' tl-seg-narrow' : ''), id: 'exam-tl-seg-' + i, type: 'button',
-          title: fmtClockFull(ranges[i].start) + '–' + fmtClockFull(ranges[i].end) + ' · ' + b.nadpis,
+          disabled: isStrict,
+          title: fmtClockFull(ranges[i].start) + '–' + fmtClockFull(ranges[i].end) + (isStrict ? '' : ' · ' + b.nadpis),
           style: 'flex-grow:' + Math.max(m, 0.2) + ';--seg-h:' + blockHue(i, bloky.length),
           onclick: () => selectPracticalBlock(i)
         }, h('span', { class: 'tl-seg-num', text: String(i + 1) }), h('span', { class: 'tl-seg-min', text: Math.round(ranges[i].dur / 60) + 'm' }));
@@ -8201,9 +8899,9 @@ function viewExam(presetQid) {
       }))
     ) : null;
 
-    const ideEl = renderPrgIde(q, { inExam: true, registerCleanup: (fn) => phaseCleanups.push(fn) });
+    const ideEl = renderPrgIde(q, { inExam: true, strictMode: isStrict, registerCleanup: (fn) => phaseCleanups.push(fn) });
 
-    const blockCards = bloky.map((b, i) => {
+    const blockCards = !isStrict ? bloky.map((b, i) => {
       const r = ranges[i];
       const hue = blockHue(i, bloky.length);
       return h('details', {
@@ -8228,37 +8926,43 @@ function viewExam(presetQid) {
           ) : null
         )
       );
-    });
+    }) : [];
+
+    const timerPanelEl = h('div', { class: 'panel timer-panel' },
+      h('div', { class: 'timer-split' },
+        h('div', null,
+          h('div', { class: 'timer-caption', text: 'Zbývající čas u PC' }),
+          timerEl,
+          elapsedEl
+        ),
+        paceEl
+      ),
+      tlBar,
+      h('div', { class: 'timer-controls' },
+        prevBlkBtn,
+        nextBlkBtn,
+        pauseBtn,
+        finishBtn,
+        h('button', { class: 'btn btn-quiet', id: 'btn-exam-abort', type: 'button', onclick: abortExam }, 'Ukončit')
+      )
+    );
 
     main.appendChild(h('section', { class: 'exam-stage', id: 'exam-practical-stage' },
       h('div', { class: 'exam-top-meta' },
         h('span', { class: 'tag tag-num', text: 'Praktická zkouška u PC · Otázka ' + pad2(q.id) }),
         h('span', { class: 'tag tag-group', text: q.skupina }),
-        h('span', { class: 'tag', text: exam.examMin + ' min' })
+        h('span', { class: 'tag', text: exam.examMin + ' min' }),
+        isStrict ? h('span', { class: 'tag exam-strict-note', id: 'exam-strict-badge' }, uiSvg('lock'), ' Ostrý režim') : null
       ),
       h('h1', { class: 'exam-h1', text: q.nazev }),
-      h('div', { class: 'panel timer-panel' },
-        h('div', { class: 'timer-split' },
-          h('div', null,
-            h('div', { class: 'timer-caption', text: 'Zbývající čas u PC' }),
-            timerEl,
-            elapsedEl
-          ),
-          paceEl
-        ),
-        tlBar,
-        h('div', { class: 'timer-controls' },
-          prevBlkBtn,
-          nextBlkBtn,
-          pauseBtn,
-          finishBtn,
-          h('button', { class: 'btn btn-quiet', id: 'btn-exam-abort', type: 'button', onclick: abortExam }, 'Ukončit')
-        )
-      ),
+      mini.el,
+      timerPanelEl,
       checklistSection,
       ideEl,
-      h('div', { class: 'exam-blocks-list', id: 'exam-blocks-list' }, blockCards)
+      !isStrict ? h('div', { class: 'exam-blocks-list', id: 'exam-blocks-list' }, blockCards) : null
     ));
+
+    mini.observe(timerPanelEl);
 
     function clockBlockIdx(t) {
       for (let i = 0; i < ranges.length; i++) {
@@ -8270,13 +8974,16 @@ function viewExam(presetQid) {
     function updatePracticalUI() {
       const t = exam.speechElapsed;
       const rem = Math.max(0, totalPracticalSec - t);
-      timerEl.textContent = fmtClockFull(rem);
+      const remStr = fmtClockFull(rem);
+      timerEl.textContent = remStr;
+      mini.syncClock(remStr);
       elapsedEl.textContent = 'Uplynulo: ' + fmtClockFull(t) + ' / ' + fmtClockFull(totalPracticalSec);
       playhead.style.left = Math.min(100, (t / totalPracticalSec) * 100) + '%';
 
       const cur = ranges[exam.activeBlock] || ranges[0];
       const clkIdx = clockBlockIdx(t);
       const tol = Math.max(60, Math.round(totalPracticalSec * 0.02));
+      mini.syncMeta(isStrict ? 'Praktická zkouška · Ostrý režim' : ('Fáze ' + (exam.activeBlock + 1) + ' / ' + bloky.length));
 
       if (t > cur.end + tol) {
         paceEl.className = 'pace-banner pace-behind';
@@ -8289,8 +8996,8 @@ function viewExam(presetQid) {
         paceEl.textContent = 'Jsi v tempu · fáze ' + (exam.activeBlock + 1) + ' z ' + bloky.length;
       }
 
-      prevBlkBtn.disabled = exam.activeBlock <= 0;
-      nextBlkBtn.disabled = exam.activeBlock >= bloky.length - 1;
+      prevBlkBtn.disabled = isStrict || exam.activeBlock <= 0;
+      nextBlkBtn.disabled = isStrict || exam.activeBlock >= bloky.length - 1;
 
       bloky.forEach((_, i) => {
         const card = $('#exam-block-' + i);
@@ -8376,6 +9083,89 @@ function viewExam(presetQid) {
   function paintFollowup() {
     const q = eff(exam.qid, true);
     const durSec = Math.round(exam.speechElapsed);
+    const HINT_STOP_WORDS = new Set(['jak', 'kdy', 'kde', 'kdo', 'proc', 'co', 'jsou', 'jako', 'nebo', 'mezi', 'jaky', 'jaka', 'jake', 'pro', 'pri', 'pod', 'nad', 'bez', 'jsi', 'byl', 'byla', 'bylo', 'maji', 'ktery', 'ktera', 'ktere', 'jakeho', 'jakou', 'jakych', 'tim', 'toho', 'tomu', 'jsme', 'jste', 'jejich', 'svoje', 'svych']);
+    function hintTokens(str) {
+      return String(str == null ? '' : str)
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim()
+        .split(/\s+/)
+        .filter((t) => t.length >= 3 && !HINT_STOP_WORDS.has(t));
+    }
+    function tokenOverlap(qToks, textStr) {
+      if (!qToks.length) return 0;
+      const tToks = hintTokens(textStr);
+      if (!tToks.length) return 0;
+      let hits = 0;
+      qToks.forEach((qt) => {
+        const matched = tToks.some((tt) => {
+          if (tt === qt) return true;
+          if (qt.length >= 4 && tt.length >= 4) {
+            return tt.startsWith(qt.slice(0, 4)) || qt.startsWith(tt.slice(0, 4));
+          }
+          return false;
+        });
+        if (matched) hits += 1;
+      });
+      return hits;
+    }
+    function buildFollowupHintContent(fqText) {
+      const qToks = hintTokens(fqText);
+      const bloky = Array.isArray(q.bloky) ? q.bloky : [];
+      if (!bloky.length) {
+        return q.poznamky && q.poznamky.trim()
+          ? [h('p', { class: 'followup-hint-note', text: 'Moje poznámky: ' + q.poznamky.trim().slice(0, 220) })]
+          : [h('p', { class: 'muted-hint', text: 'Pro tuto otázku nejsou k dispozici žádné bloky osnovy.' })];
+      }
+      let bestIdx = 0;
+      let bestScore = -1;
+      bloky.forEach((b, bi) => {
+        const titleScore = tokenOverlap(qToks, b.nadpis) * 3;
+        const bodyScore = b.body.reduce((acc, pt) => acc + tokenOverlap(qToks, pt), 0);
+        const exScore = b.priklady.reduce((acc, ex) => acc + tokenOverlap(qToks, ex), 0);
+        const totalScore = titleScore + bodyScore + exScore;
+        if (totalScore > bestScore) {
+          bestScore = totalScore;
+          bestIdx = bi;
+        }
+      });
+      const bestBlock = bloky[bestIdx];
+      const rankedPts = bestBlock.body
+        .map((pt, idx) => ({ pt: pt, idx: idx, score: tokenOverlap(qToks, pt) }))
+        .sort((a, b) => (b.score - a.score) || (a.idx - b.idx))
+        .slice(0, 4)
+        .sort((a, b) => a.idx - b.idx);
+      const rankedEx = bestBlock.priklady
+        .map((ex, idx) => ({ ex: ex, idx: idx, score: tokenOverlap(qToks, ex) }))
+        .sort((a, b) => (b.score - a.score) || (a.idx - b.idx))
+        .slice(0, 2)
+        .sort((a, b) => a.idx - b.idx);
+
+      const nodes = [
+        h('div', { class: 'followup-hint-head' },
+          h('strong', { text: (bestIdx + 1) + '. ' + (bestBlock.nadpis || 'Blok osnovy') }),
+          bestScore === 0 ? h('span', { class: 'tag', text: 'Výchozí přehled bloku' }) : null
+        )
+      ];
+      if (rankedPts.length) {
+        nodes.push(h('ul', { class: 'followup-hint-list' }, rankedPts.map((x) => h('li', null, renderRich(x.pt)))));
+      }
+      if (rankedEx.length) {
+        nodes.push(h('div', { class: 'followup-hint-ex' },
+          h('span', { class: 'followup-hint-lbl', text: 'Příklady:' }),
+          h('ul', { class: 'followup-hint-list' }, rankedEx.map((x) => h('li', null, renderRich(x.ex))))
+        ));
+      }
+      if (q.poznamky && q.poznamky.trim()) {
+        const noteClean = q.poznamky.trim();
+        nodes.push(h('p', {
+          class: 'followup-hint-note',
+          text: 'Moje poznámky: ' + (noteClean.length > 220 ? noteClean.slice(0, 217) + '…' : noteClean)
+        }));
+      }
+      return nodes;
+    }
 
     const followCards = q.doplnujici.length
       ? q.doplnujici.map((fq, i) => {
@@ -8383,9 +9173,32 @@ function viewExam(presetQid) {
           type: 'checkbox', id: 'exam-followup-chk-' + i, checked: !!exam.checkedFollowups[i],
           onchange: (ev) => { exam.checkedFollowups[i] = ev.target.checked; }
         });
-        return h('label', { class: 'followup-card', for: 'exam-followup-chk-' + i },
-          chk,
-          h('span', { class: 'followup-text' }, renderRich(fq))
+        const hintBox = h('div', {
+          class: 'followup-hint-box',
+          id: 'exam-followup-hint-' + i,
+          hidden: true
+        }, buildFollowupHintContent(fq));
+        const hintBtn = h('button', {
+          class: 'btn btn-quiet btn-sm followup-hint-btn',
+          id: 'exam-followup-hint-btn-' + i,
+          type: 'button',
+          'aria-expanded': 'false',
+          'aria-controls': 'exam-followup-hint-' + i,
+          onclick: () => {
+            const open = hintBox.hidden;
+            hintBox.hidden = !open;
+            hintBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+            clear(hintBtn);
+            append(hintBtn, uiSvg('lightbulb'), open ? ' Skrýt nápovědu z osnovy' : ' Zkontrolovat z osnovy');
+          }
+        }, uiSvg('lightbulb'), ' Zkontrolovat z osnovy');
+        return h('div', { class: 'followup-item' },
+          h('label', { class: 'followup-card', for: 'exam-followup-chk-' + i },
+            chk,
+            h('span', { class: 'followup-text' }, renderRich(fq))
+          ),
+          h('div', { class: 'followup-hint-row' }, hintBtn),
+          hintBox
         );
       })
       : [h('p', { class: 'muted-hint', text: 'U této otázky nejsou žádné doplňující otázky.' })];
@@ -9028,6 +9841,16 @@ function viewQuizLobby() {
   );
 
   let curLen = qzStore.last && QUIZ_LENGTHS.includes(qzStore.last.len) ? qzStore.last.len : 10;
+  let useCards = !!(qzStore.last && qzStore.last.cards);
+  function quizHref(targetMode) {
+    return '#/kviz/' + targetMode + (useCards ? '?cards=1' : '');
+  }
+  function syncLobbyQuizHrefs() {
+    main.querySelectorAll('[data-quiz-mode]').forEach((a) => {
+      a.href = quizHref(a.dataset.quizMode);
+    });
+  }
+
   const lenBtns = QUIZ_LENGTHS.map((n) => h('button', {
     class: 'chip' + (curLen === n ? ' active' : ''),
     id: 'quiz-len-' + n,
@@ -9052,9 +9875,41 @@ function viewQuizLobby() {
     h('div', { class: 'chip-row', role: 'group', 'aria-label': 'Počet otázek v kvízu' }, lenBtns)
   );
 
+  const styleClassicBtn = h('button', {
+    class: 'quiz-style-btn' + (!useCards ? ' active' : ''),
+    id: 'quiz-style-classic',
+    type: 'button',
+    'aria-pressed': !useCards ? 'true' : 'false',
+    onclick: () => setQuizStyle(false)
+  }, 'Klasický kvíz');
+  const styleCardsBtn = h('button', {
+    class: 'quiz-style-btn' + (useCards ? ' active' : ''),
+    id: 'quiz-style-cards',
+    type: 'button',
+    'aria-pressed': useCards ? 'true' : 'false',
+    onclick: () => setQuizStyle(true)
+  }, uiSvg('flip'), ' Kartičky (Flip)');
+
+  function setQuizStyle(cardsFlag) {
+    useCards = !!cardsFlag;
+    subjStore().quiz.last.cards = useCards;
+    saveNow();
+    styleClassicBtn.classList.toggle('active', !useCards);
+    styleClassicBtn.setAttribute('aria-pressed', !useCards ? 'true' : 'false');
+    styleCardsBtn.classList.toggle('active', useCards);
+    styleCardsBtn.setAttribute('aria-pressed', useCards ? 'true' : 'false');
+    syncLobbyQuizHrefs();
+  }
+
+  const stylePanel = h('div', { class: 'quiz-top-len', id: 'quiz-style-panel' },
+    h('span', { class: 'quiz-top-len-label', text: 'Režim:' }),
+    h('div', { class: 'quiz-style-switch', role: 'group', 'aria-label': 'Styl zobrazení kvízu' }, styleClassicBtn, styleCardsBtn)
+  );
+
   const topStrip = h('section', { class: 'panel quiz-top-strip', id: 'quiz-top-strip', 'aria-label': 'Přehled a délka kvízu' },
     summary,
-    lenPanel
+    lenPanel,
+    stylePanel
   );
 
   let cjRozborPanel = null;
@@ -9126,20 +9981,23 @@ function viewQuizLobby() {
       launchRow.appendChild(h('a', {
         class: 'btn btn-primary',
         id: 'cj-start-rozbor-seznam',
-        href: '#/kviz/rozbor-seznam',
+        href: quizHref('rozbor-seznam'),
+        'data-quiz-mode': 'rozbor-seznam',
         text: 'Spustit rozbor: Můj seznam 20 děl'
       }));
       launchRow.appendChild(h('a', {
         class: 'btn',
         id: 'cj-start-rozbor-all',
-        href: '#/kviz/rozbor-all',
+        href: quizHref('rozbor-all'),
+        'data-quiz-mode': 'rozbor-all',
         text: 'Spustit rozbor: Všech 117 děl'
       }));
       if (customCount > 0) {
         launchRow.appendChild(h('a', {
           class: 'btn',
           id: 'cj-start-rozbor-custom',
-          href: '#/kviz/rozbor-custom',
+          href: quizHref('rozbor-custom'),
+          'data-quiz-mode': 'rozbor-custom',
           text: 'Nahrané rozbory (' + customCount + ')'
         }));
       }
@@ -9187,7 +10045,7 @@ function viewQuizLobby() {
         })
       ),
       allItems.length
-        ? h('a', { class: 'btn btn-primary', id: 'quiz-start-mix', href: '#/kviz/mix', text: 'Spustit mix' })
+        ? h('a', { class: 'btn btn-primary', id: 'quiz-start-mix', href: quizHref('mix'), 'data-quiz-mode': 'mix', text: 'Spustit mix' })
         : h('button', { class: 'btn btn-primary', id: 'quiz-start-mix', type: 'button', disabled: true, text: 'Spustit mix' })
     )
   ];
@@ -9208,7 +10066,7 @@ function viewQuizLobby() {
           })
         ),
         myItems.length > 0
-          ? h('a', { class: 'btn btn-primary', id: 'quiz-start-seznam', href: '#/kviz/seznam', text: 'Procvičit můj seznam' })
+          ? h('a', { class: 'btn btn-primary', id: 'quiz-start-seznam', href: quizHref('seznam'), 'data-quiz-mode': 'seznam', text: 'Procvičit můj seznam' })
           : (myWorkIds.size === 0
             ? h('a', { class: 'btn', id: 'quiz-start-seznam', href: '#/cetba', text: 'Vybrat 20 děl' })
             : h('button', { class: 'btn', id: 'quiz-start-seznam', type: 'button', disabled: true, text: 'Procvičit můj seznam' }))
@@ -9225,7 +10083,7 @@ function viewQuizLobby() {
           })
         ),
         theoryItems.length > 0
-          ? h('a', { class: 'btn btn-primary', id: 'quiz-start-teorie', href: '#/kviz/teorie', text: 'Procvičit teorii' })
+          ? h('a', { class: 'btn btn-primary', id: 'quiz-start-teorie', href: quizHref('teorie'), 'data-quiz-mode': 'teorie', text: 'Procvičit teorii' })
           : h('button', { class: 'btn', id: 'quiz-start-teorie', type: 'button', disabled: true, text: 'Procvičit teorii' })
       )
     );
@@ -9244,7 +10102,7 @@ function viewQuizLobby() {
         })
       ),
       wrongItems.length > 0
-        ? h('a', { class: 'btn btn-primary', id: 'quiz-start-chyby', href: '#/kviz/chyby', text: 'Procvičit chyby' })
+        ? h('a', { class: 'btn btn-primary', id: 'quiz-start-chyby', href: quizHref('chyby'), 'data-quiz-mode': 'chyby', text: 'Procvičit chyby' })
         : h('button', { class: 'btn', id: 'quiz-start-chyby', type: 'button', disabled: true, text: 'Procvičit chyby' })
     )
   );
@@ -9356,10 +10214,10 @@ function viewQuizLobby() {
         ),
         h('div', { class: 'quiz-topic-actions' },
           qz.total > 0
-            ? h('a', { class: 'btn btn-primary btn-sm', id: 'quiz-topic-start-' + qid, href: '#/kviz/' + qid, text: 'Spustit kvíz' })
+            ? h('a', { class: 'btn btn-primary btn-sm', id: 'quiz-topic-start-' + qid, href: quizHref(String(qid)), 'data-quiz-mode': String(qid), text: 'Spustit kvíz' })
             : h('button', { class: 'btn btn-primary btn-sm', id: 'quiz-topic-start-' + qid, type: 'button', disabled: true, text: 'Spustit kvíz' }),
           isWorkCard
-            ? h('a', { class: 'btn btn-sm', id: 'quiz-topic-rozbor-' + qid, href: '#/kviz/rozbor-' + qid, text: 'Rozbor I.–III.' })
+            ? h('a', { class: 'btn btn-sm', id: 'quiz-topic-rozbor-' + qid, href: quizHref('rozbor-' + qid), 'data-quiz-mode': 'rozbor-' + qid, text: 'Rozbor I.–III.' })
             : null,
           h('a', { class: 'btn btn-quiet btn-sm', id: 'quiz-topic-manage-' + qid, href: '#/kviz/' + qid + '/sprava', text: 'Upravit' })
         )
@@ -9474,6 +10332,8 @@ function viewQuizLobby() {
 }
 
 function viewQuizPlay(mode) {
+  const rPlay = parseRoute();
+  const isCardsMode = !!(rPlay.params && rPlay.params.get('cards') === '1');
   const isRozborMode = typeof mode === 'string' && mode.indexOf('rozbor-') === 0;
   let rozborScope = null;
   let rozborWorkId = null;
@@ -9621,9 +10481,15 @@ function viewQuizPlay(mode) {
             store.cj.quizDifficulty = o.key;
             saveNow();
             try {
-              if (location.hash.indexOf('?diff=') !== -1 && window.history && typeof window.history.replaceState === 'function') {
-                const baseHash = '#/' + (location.hash || '').replace(/^#\/?/, '').split('?')[0];
-                window.history.replaceState(null, '', baseHash + '?diff=' + o.key);
+              const rawH = location.hash || '';
+              const qPos = rawH.indexOf('?');
+              if (qPos !== -1 && window.history && typeof window.history.replaceState === 'function') {
+                const baseHash = '#/' + rawH.slice(0, qPos).replace(/^#\/?/, '');
+                const sp = new URLSearchParams(rawH.slice(qPos + 1));
+                if (sp.has('diff')) {
+                  sp.set('diff', o.key);
+                  window.history.replaceState(null, '', baseHash + '?' + sp.toString());
+                }
               }
             } catch (e) { /* ignore */ }
             startSession(null);
@@ -9729,18 +10595,62 @@ function viewQuizPlay(mode) {
     paint();
   }
 
+  function syncKartaFlipDOM() {
+    const flipEl = $('#quiz-karta-flip');
+    if (!flipEl || !session) return;
+    const isRev = !!session.revealed;
+    flipEl.classList.toggle('is-flipped', isRev);
+    const frontEl = $('.quiz-karta-front', flipEl);
+    const backEl = $('.quiz-karta-back', flipEl);
+    if (frontEl) frontEl.setAttribute('aria-hidden', isRev ? 'true' : 'false');
+    if (backEl) backEl.setAttribute('aria-hidden', isRev ? 'false' : 'true');
+    const revBtn = $('#quiz-reveal-btn', flipEl);
+    if (revBtn) revBtn.disabled = isRev;
+    const backBtn = $('#quiz-flip-back-btn', flipEl);
+    if (backBtn) {
+      backBtn.hidden = !!session.answered;
+      backBtn.disabled = !isRev || !!session.answered;
+    }
+    const okBtn = $('#quiz-karta-ok', flipEl);
+    const wrongBtn = $('#quiz-karta-wrong', flipEl);
+    if (okBtn) okBtn.disabled = !isRev || !!session.answered;
+    if (wrongBtn) wrongBtn.disabled = !isRev || !!session.answered;
+  }
+
   function revealKarta() {
     if (!session || session.phase !== 'play' || session.answered || session.revealed) return;
     const item = session.deck[session.idx];
-    if (item.typ !== 'karta') return;
+    if (!item || (!isCardsMode && item.typ !== 'karta')) return;
+    const fromBtn = document.activeElement && document.activeElement.id === 'quiz-reveal-btn';
     session.revealed = true;
-    paint();
+    syncKartaFlipDOM();
+    if (fromBtn) {
+      requestAnimationFrame(() => {
+        const okBtn = $('#quiz-karta-ok');
+        if (okBtn && !okBtn.disabled) okBtn.focus();
+      });
+    }
+  }
+
+  function unrevealKarta() {
+    if (!session || session.phase !== 'play' || session.answered || !session.revealed) return;
+    const item = session.deck[session.idx];
+    if (!item || (!isCardsMode && item.typ !== 'karta')) return;
+    const fromBackBtn = document.activeElement && document.activeElement.id === 'quiz-flip-back-btn';
+    session.revealed = false;
+    syncKartaFlipDOM();
+    if (fromBackBtn) {
+      requestAnimationFrame(() => {
+        const revBtn = $('#quiz-reveal-btn');
+        if (revBtn && !revBtn.disabled) revBtn.focus();
+      });
+    }
   }
 
   function gradeKarta(knew) {
     if (!session || session.phase !== 'play' || session.answered || !session.revealed) return;
     const item = session.deck[session.idx];
-    if (item.typ !== 'karta') return;
+    if (!item || (!isCardsMode && item.typ !== 'karta')) return;
     session.answered = true;
     session.chosen = knew;
     session.isCorrect = knew;
@@ -9864,22 +10774,17 @@ function viewQuizPlay(mode) {
     const item = session.deck[session.idx];
     if (!item) return;
 
+    const isCardItem = isCardsMode || item.typ === 'karta';
     if (!session.answered) {
-      if (item.typ === 'rozbor-hard') return;
+      if (!isCardItem && item.typ === 'rozbor-hard') return;
       if (tag === 'BUTTON' && (ev.key === ' ' || ev.key === 'Enter')) {
-        if (item.typ === 'karta' && !session.revealed && target.id === 'quiz-reveal-btn') {
+        if (isCardItem && !session.revealed && target.id === 'quiz-reveal-btn') {
           ev.preventDefault();
           revealKarta();
         }
         return;
       }
-      if (item.typ === 'abcd' && ev.key >= '1' && ev.key <= '4') {
-        ev.preventDefault();
-        answerAbcd(Number(ev.key) - 1);
-      } else if (item.typ === 'pn' && (ev.key === '1' || ev.key === '2')) {
-        ev.preventDefault();
-        answerPn(ev.key === '1');
-      } else if (item.typ === 'karta') {
+      if (isCardItem) {
         if (!session.revealed && (ev.key === ' ' || ev.key === 'Enter')) {
           if (tag === 'A' || (tag === 'BUTTON' && target.id !== 'quiz-reveal-btn')) return;
           ev.preventDefault();
@@ -9888,6 +10793,12 @@ function viewQuizPlay(mode) {
           ev.preventDefault();
           gradeKarta(ev.key === '1');
         }
+      } else if (item.typ === 'abcd' && ev.key >= '1' && ev.key <= '4') {
+        ev.preventDefault();
+        answerAbcd(Number(ev.key) - 1);
+      } else if (item.typ === 'pn' && (ev.key === '1' || ev.key === '2')) {
+        ev.preventDefault();
+        answerPn(ev.key === '1');
       }
     } else {
       if (ev.key === ' ') return;
@@ -9919,9 +10830,19 @@ function viewQuizPlay(mode) {
     const qBase = baseQ(item.qid, isRozborMode ? 'cj' : undefined);
     const blockObj = qBase && item.blok != null && qBase.bloky[item.blok] ? qBase.bloky[item.blok] : null;
     const partBadgeText = item.partLabel || item.rozborPart || '';
+    const renderAsFlipCard = isCardsMode || item.typ === 'karta';
+    const cardBadgeText = item.typ === 'abcd'
+      ? 'ABCD → Kartička'
+      : item.typ === 'pn'
+        ? 'P/N → Kartička'
+        : item.typ === 'rozbor-normal'
+          ? 'Skládání → Kartička'
+          : item.typ === 'rozbor-hard'
+            ? 'Rozbor → Kartička'
+            : 'Kartička';
 
     const head = h('section', { class: 'quiz-play-head' },
-      h('a', { class: 'back-link', id: 'quiz-back-lobby', href: '#/kviz', text: '← Zpět na kvíz' }),
+      h('a', { class: 'back-link', id: 'quiz-back-lobby', href: '#/kviz' }, uiSvg('arrow-left'), ' Zpět na kvíz'),
       h('div', { class: 'quiz-head-row' },
         h('h1', { text: modeTitle }),
         h('span', { class: 'quiz-counter', id: 'quiz-counter', text: curNum + ' / ' + total })
@@ -9937,7 +10858,7 @@ function viewQuizPlay(mode) {
 
     const tags = h('div', { class: 'quiz-card-tags' },
       h('span', { class: 'tag tag-group', text: qBase ? pad2(qBase.id) + ' · ' + (qBase.nazev && isRozborMode ? qBase.nazev : qBase.skupina) : 'Okruh ' + pad2(item.qid) }),
-      h('span', { class: 'tag', text: quizTypeLabel(item.typ) }),
+      h('span', { class: 'tag', text: renderAsFlipCard ? cardBadgeText : quizTypeLabel(item.typ) }),
       partBadgeText ? h('span', { class: 'tag tag-cj-part', id: 'quiz-part-badge', text: partBadgeText }) : null,
       blockObj ? h('span', { class: 'tag', text: blockObj.nadpis }) : null
     );
@@ -9953,10 +10874,97 @@ function viewQuizPlay(mode) {
       );
     }
 
-    const promptEl = h('div', { class: 'quiz-prompt', id: 'quiz-prompt' }, renderRich(item.otazka, { leadIn: false }));
+    const promptEl = renderAsFlipCard
+      ? null
+      : h('div', { class: 'quiz-prompt', id: 'quiz-prompt' }, renderRich(item.otazka, { leadIn: false }));
 
     const interaction = h('div', { class: 'quiz-interaction', id: 'quiz-interaction' });
-    if (item.typ === 'abcd') {
+    if (renderAsFlipCard) {
+      const revealBtn = h('button', {
+        class: 'btn btn-primary btn-lg quiz-reveal-btn',
+        id: 'quiz-reveal-btn',
+        type: 'button',
+        disabled: !!session.revealed,
+        onclick: (ev) => { ev.stopPropagation(); revealKarta(); }
+      }, uiSvg('flip'), ' Otočit kartičku');
+
+      const frontFace = h('div', {
+        class: 'quiz-karta-face quiz-karta-front',
+        'aria-hidden': session.revealed ? 'true' : 'false',
+        onclick: (ev) => {
+          if (session.revealed || session.answered) return;
+          if (ev.target && ev.target.closest && ev.target.closest('button, a')) return;
+          revealKarta();
+        }
+      },
+        h('div', { class: 'quiz-karta-head' },
+          h('span', { class: 'tag', text: cardBadgeText })
+        ),
+        h('div', { class: 'quiz-karta-prompt-face', id: 'quiz-prompt' }, renderRich(item.otazka, { leadIn: false })),
+        h('div', { class: 'quiz-karta-foot' },
+          revealBtn,
+          h('p', { class: 'muted-hint', text: 'Zkratka: Mezerník nebo Enter' })
+        )
+      );
+
+      const flipBackBtn = h('button', {
+        class: 'btn btn-quiet btn-xs',
+        id: 'quiz-flip-back-btn',
+        type: 'button',
+        hidden: !!session.answered,
+        disabled: !session.revealed || !!session.answered,
+        onclick: unrevealKarta
+      }, uiSvg('flip'), ' Otočit zpět');
+
+      const gradeWrap = h('div', {
+        class: 'quiz-pn-grid quiz-karta-grade',
+        id: 'quiz-karta-grade',
+        role: 'group',
+        'aria-label': 'Sebehodnocení kartičky'
+      },
+        h('button', {
+          class: 'quiz-opt' + (session.answered && session.chosen === true ? ' is-correct' : ''),
+          id: 'quiz-karta-ok',
+          type: 'button',
+          disabled: !session.revealed || !!session.answered,
+          onclick: () => gradeKarta(true)
+        },
+          h('span', { class: 'quiz-key', 'aria-hidden': 'true', text: '1' }),
+          h('span', { class: 'quiz-opt-text', text: 'Věděl jsem' })
+        ),
+        h('button', {
+          class: 'quiz-opt' + (session.answered && session.chosen === false ? ' is-wrong' : ''),
+          id: 'quiz-karta-wrong',
+          type: 'button',
+          disabled: !session.revealed || !!session.answered,
+          onclick: () => gradeKarta(false)
+        },
+          h('span', { class: 'quiz-key', 'aria-hidden': 'true', text: '2' }),
+          h('span', { class: 'quiz-opt-text', text: 'Nevěděl jsem' })
+        )
+      );
+
+      const backFace = h('div', {
+        class: 'quiz-karta-face quiz-karta-back',
+        id: 'quiz-karta-answer',
+        'aria-hidden': session.revealed ? 'false' : 'true'
+      },
+        h('div', { class: 'quiz-karta-head' },
+          h('div', { class: 'quiz-karta-label', text: 'Odpověď' }),
+          flipBackBtn
+        ),
+        h('div', { class: 'quiz-karta-text' }, renderRich(quizCorrectText(item), { leadIn: item.typ === 'karta' })),
+        item.vysvetleni ? h('p', { class: 'quiz-karta-exp' }, renderRich(item.vysvetleni)) : null,
+        gradeWrap
+      );
+
+      interaction.appendChild(h('div', { class: 'quiz-karta-scene' },
+        h('div', {
+          class: 'quiz-karta-flip' + (session.revealed ? ' is-flipped' : ''),
+          id: 'quiz-karta-flip'
+        }, frontFace, backFace)
+      ));
+    } else if (item.typ === 'abcd') {
       const optsWrap = h('div', { class: 'quiz-opts', id: 'quiz-abcd-opts', role: 'group', 'aria-label': 'Možnosti odpovědi' });
       (item.moznosti || []).forEach((opt, i) => {
         let cls = 'quiz-opt';
@@ -10122,54 +11130,15 @@ function viewQuizPlay(mode) {
         });
         interaction.appendChild(resBox);
       }
-    } else {
-      if (!session.revealed) {
-        interaction.appendChild(h('div', { class: 'quiz-karta-start' },
-          h('button', {
-            class: 'btn btn-primary btn-lg quiz-reveal-btn',
-            id: 'quiz-reveal-btn',
-            type: 'button',
-            onclick: revealKarta
-          }, 'Ukázat odpověď'),
-          h('p', { class: 'muted-hint', text: 'Zkratka: Mezerník nebo Enter' })
-        ));
-      } else {
-        interaction.appendChild(h('div', { class: 'quiz-karta-answer', id: 'quiz-karta-answer' },
-          h('div', { class: 'quiz-karta-label', text: 'Odpověď' }),
-          h('div', { class: 'quiz-karta-text' }, renderRich(item.odpoved))
-        ));
-        const gradeWrap = h('div', { class: 'quiz-pn-grid quiz-karta-grade', id: 'quiz-karta-grade', role: 'group', 'aria-label': 'Sebehodnocení kartičky' },
-          h('button', {
-            class: 'quiz-opt' + (session.answered && session.chosen === true ? ' is-correct' : ''),
-            id: 'quiz-karta-ok',
-            type: 'button',
-            disabled: session.answered,
-            onclick: () => gradeKarta(true)
-          },
-            h('span', { class: 'quiz-key', 'aria-hidden': 'true', text: '1' }),
-            h('span', { class: 'quiz-opt-text', text: 'Věděl jsem' })
-          ),
-          h('button', {
-            class: 'quiz-opt' + (session.answered && session.chosen === false ? ' is-wrong' : ''),
-            id: 'quiz-karta-wrong',
-            type: 'button',
-            disabled: session.answered,
-            onclick: () => gradeKarta(false)
-          },
-            h('span', { class: 'quiz-key', 'aria-hidden': 'true', text: '2' }),
-            h('span', { class: 'quiz-opt-text', text: 'Nevěděl jsem' })
-          )
-        );
-        interaction.appendChild(gradeWrap);
-      }
     }
 
     let feedbackEl = null;
     if (session.answered) {
       const ok = session.isCorrect;
+      const isKartaUi = renderAsFlipCard;
       const feedbackTitle = ok
-        ? (item.typ === 'rozbor-hard' && session.hardEval ? 'Výborně! (' + session.hardEval.scorePct + ' %)' : 'Správně!')
-        : (item.typ === 'karta'
+        ? (item.typ === 'rozbor-hard' && !isKartaUi && session.hardEval ? 'Výborně! (' + session.hardEval.scorePct + ' %)' : 'Správně!')
+        : (isKartaUi
           ? 'Označeno k zopakování'
           : item.typ === 'rozbor-hard' && session.hardEval
             ? 'Doplň klíčové pojmy (' + session.hardEval.scorePct + ' %)'
@@ -10180,21 +11149,21 @@ function viewQuizPlay(mode) {
         role: 'status'
       },
         h('div', { class: 'quiz-feedback-title', id: 'quiz-feedback-title', text: feedbackTitle }),
-        !ok && item.typ !== 'karta' && item.typ !== 'rozbor-hard' ? h('p', { class: 'quiz-feedback-correct' },
+        !ok && !isKartaUi && item.typ !== 'rozbor-hard' ? h('p', { class: 'quiz-feedback-correct' },
           h('strong', { text: 'Správná odpověď: ' }),
           renderRich(quizCorrectText(item), { leadIn: false })
         ) : null,
-        item.typ === 'rozbor-normal' && session.normalEval && session.normalEval.wrongTexts.length ? h('p', { class: 'quiz-feedback-correct' },
+        !isKartaUi && item.typ === 'rozbor-normal' && session.normalEval && session.normalEval.wrongTexts.length ? h('p', { class: 'quiz-feedback-correct' },
           h('strong', { text: 'Navíc vybrané nesprávné pojmy: ' }),
           session.normalEval.wrongTexts.join(', ')
         ) : null,
-        item.vysvetleni ? h('p', { class: 'quiz-feedback-exp', id: 'quiz-feedback-exp' }, renderRich(item.vysvetleni)) : null,
+        !isKartaUi && item.vysvetleni ? h('p', { class: 'quiz-feedback-exp', id: 'quiz-feedback-exp' }, renderRich(item.vysvetleni)) : null,
         h('div', { class: 'quiz-feedback-actions' },
           h('a', { class: 'btn btn-quiet', id: 'quiz-show-topic', href: '#/otazka/' + item.qid, text: 'Zobrazit v okruhu' }),
           h('button', {
             class: 'btn btn-primary', id: 'quiz-next-btn', type: 'button',
             onclick: nextStep
-          }, curNum < total ? 'Další otázka →' : 'Zobrazit výsledky →')
+          }, curNum < total ? 'Další otázka ' : 'Zobrazit výsledky ', uiSvg('arrow-right'))
         )
       );
     }
@@ -10216,7 +11185,7 @@ function viewQuizPlay(mode) {
     const acc = total > 0 ? Math.round((correct / total) * 100) : 0;
 
     main.appendChild(h('section', { class: 'quiz-play-head' },
-      h('a', { class: 'back-link', id: 'quiz-result-top-back', href: '#/kviz', text: '← Zpět na kvíz' }),
+      h('a', { class: 'back-link', id: 'quiz-result-top-back', href: '#/kviz' }, uiSvg('arrow-left'), ' Zpět na kvíz'),
       h('p', { class: 'eyebrow', text: modeTitle }),
       h('h1', { text: 'Výsledek kvízu' }),
       renderPlayDiffBar()
@@ -10267,7 +11236,7 @@ function viewQuizPlay(mode) {
             h('span', { class: 'tag', text: quizTypeLabel(m.item.typ) })
           ),
           h('p', { class: 'quiz-missed-q' }, renderRich(m.item.otazka, { leadIn: false })),
-          m.item.typ !== 'karta' ? h('p', { class: 'quiz-missed-line' },
+          m.item.typ !== 'karta' && !isCardsMode ? h('p', { class: 'quiz-missed-line' },
             h('strong', { text: 'Tvoje odpověď: ' }),
             renderRich(m.userAnswerText, { leadIn: false })
           ) : null,
@@ -10484,7 +11453,7 @@ function viewQuizManage(topicId) {
     const changed = hasTopicQuizChanges(topicId);
 
     const head = h('section', { class: 'detail-head' },
-      h('a', { class: 'back-link', id: 'quiz-manage-back', href: '#/kviz', text: '← Zpět na kvíz' }),
+      h('a', { class: 'back-link', id: 'quiz-manage-back', href: '#/kviz' }, uiSvg('arrow-left'), ' Zpět na kvíz'),
       h('div', { class: 'detail-tags' },
         h('span', { class: 'tag tag-num', text: 'Okruh ' + pad2(base.id) }),
         h('span', { class: 'tag tag-group', text: base.skupina }),
@@ -11184,7 +12153,7 @@ function viewAsGuides() {
         renderMapStage();
       }
     }
-  }, '← Předchozí');
+  }, uiSvg('arrow-left'), ' Předchozí');
 
   const mapNextBtn = h('button', {
     class: 'btn btn-sm',
@@ -11197,14 +12166,13 @@ function viewAsGuides() {
         renderMapStage();
       }
     }
-  }, 'Další →');
+  }, 'Další ', uiSvg('arrow-right'));
 
   const mapTopicLink = h('a', {
     class: 'btn btn-quiet btn-sm',
     id: 'as-map-topic-link',
-    href: '#/otazka/' + asGuideState.selectedQid,
-    text: 'Otevřít osnovu →'
-  });
+    href: '#/otazka/' + asGuideState.selectedQid
+  }, 'Otevřít osnovu ', uiSvg('arrow-right'));
 
   const mapMount = h('div', { class: 'as-guide-map-mount', id: 'as-guide-map-mount' });
 
@@ -11281,7 +12249,8 @@ const appBridgeApi = {
   route,
   navigate,
   onLeave,
-  paintBottomNavBadges
+  paintBottomNavBadges,
+  uiSvg
 };
 
 try {
