@@ -807,7 +807,7 @@ textarea.input { resize: vertical; overflow-y: hidden; }
   margin: 0; font-size: 1.06rem; font-weight: 740; color: var(--ink); flex: 1 1 200px;
 }
 .read-points {
-  margin: 2px 0 0; padding-left: 20px; max-width: 70ch;
+  margin: 2px 0 0; padding-left: 20px; width: 100%;
   font-size: 15.5px; line-height: 1.66; color: var(--ink); overflow-wrap: break-word;
 }
 .read-points li + li { margin-top: 7px; }
@@ -815,14 +815,15 @@ textarea.input { resize: vertical; overflow-y: hidden; }
   margin-top: 0 !important;
   display: flex; flex-direction: column; gap: 10px;
 }
+.read-notes-card .panel-head, .read-followups-card .panel-head { margin-bottom: 0; }
 .read-notes-body {
-  margin: 0; white-space: pre-wrap; max-width: 70ch;
+  margin: 0; white-space: pre-wrap; width: 100%;
   font-size: 15px; line-height: 1.62; color: var(--ink);
   padding: 12px 14px; border-radius: var(--radius-sm);
   background: var(--bg); border: 1px solid var(--line); overflow-wrap: break-word;
 }
 .read-followups-list {
-  margin: 0; padding-left: 22px; max-width: 70ch;
+  margin: 0; padding-left: 22px; width: 100%;
   font-size: 15px; line-height: 1.6;
   display: flex; flex-direction: column; gap: 7px; overflow-wrap: break-word;
 }
@@ -846,13 +847,12 @@ textarea.input { resize: vertical; overflow-y: hidden; }
   font-variant-numeric: tabular-nums;
 }
 .recall-list {
-  list-style: none; margin: 2px 0 0; padding: 0;
+  list-style: none; margin: 2px 0 0; padding: 0; width: 100%;
   display: flex; flex-direction: column; gap: 8px;
-  max-width: 70ch;
 }
 .recall-point {
   display: block;
-  width: 100%; max-width: 70ch; text-align: left;
+  width: 100%; text-align: left;
   min-height: 44px; padding: 10px 13px;
   border-radius: var(--radius-sm);
   border: 1.5px dashed var(--line-strong);
@@ -1115,10 +1115,10 @@ textarea.input { resize: vertical; overflow-y: hidden; }
 .exam-block-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .exam-block-head h2 { flex: 1 1 200px; font-size: 1rem; }
 .exam-block-badge { font-size: 12px; font-weight: 700; color: var(--accent); }
-.exam-points { margin: 10px 0 0; padding-left: 20px; font-size: 14.5px; line-height: 1.6; overflow-wrap: break-word; }
+.exam-points { margin: 10px 0 0; padding-left: 20px; width: 100%; font-size: 14.5px; line-height: 1.6; overflow-wrap: break-word; }
 .exam-points li + li { margin-top: 6px; }
 .exam-examples {
-  margin-top: 12px; padding: 10px 12px; border-radius: var(--radius-sm);
+  margin-top: 12px; width: 100%; padding: 10px 12px; border-radius: var(--radius-sm);
   background: var(--bg-muted); border-left: 3px solid var(--accent);
   font-size: 13.5px; color: var(--ink-2); overflow-wrap: break-word;
 }
@@ -2527,12 +2527,12 @@ body.has-ide-fullscreen { overflow: hidden; }
   gap: 10px; margin-top: 8px;
 }
 .cj-rozbor-part {
-  display: flex; flex-direction: column; gap: 6px;
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
   padding: 10px 12px; border-radius: var(--radius-sm);
   border: 1px solid var(--line); background: var(--bg);
 }
 .cj-rozbor-part h3 { margin: 0; font-size: 14px; color: var(--accent); }
-.cj-rozbor-dl { margin: 0; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.cj-rozbor-dl { margin: 0; width: 100%; display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
 .cj-rozbor-dl div { display: flex; flex-direction: column; gap: 1px; }
 .cj-rozbor-dl dt { font-weight: 700; color: var(--ink-2); font-size: 12px; }
 .cj-rozbor-dl dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
@@ -2584,6 +2584,7 @@ body.has-ide-fullscreen { overflow: hidden; }
 }
 .cj-read-excerpt {
   margin: 6px 0 0;
+  width: 100%;
   padding: 12px 15px;
   font-size: 1rem;
   border-radius: var(--radius-sm);
@@ -2596,6 +2597,7 @@ body.has-ide-fullscreen { overflow: hidden; }
   border-radius: var(--radius-sm);
   background: var(--bg);
   padding: 11px 14px;
+  width: 100%;
   min-width: 0;
   max-width: 100%;
 }
@@ -2706,7 +2708,7 @@ body.has-ide-fullscreen { overflow: hidden; }
 
 .quiz-excerpt-box {
   border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
-  background: var(--bg); padding: 10px 12px; min-width: 0; max-width: 100%;
+  background: var(--bg); padding: 10px 12px; width: 100%; min-width: 0; max-width: 100%;
 }
 .quiz-excerpt-summary {
   cursor: pointer; font-weight: 680; font-size: 13.5px; color: var(--ink-2);
