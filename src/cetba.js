@@ -3790,8 +3790,10 @@
     if (typeof document === 'undefined' || document.getElementById('cj-cetba-styles')) return;
     var css = [
       '@layer cj-fallback {',
-      '  .cj-toolbar-group{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1 1 260px;min-width:0;max-width:100%}',
-      '  .cj-toolbar-lbl{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--ink-3);margin-right:2px;flex:0 0 auto}',
+      '  .cj-toolbar{display:grid;grid-template-columns:minmax(0,auto) minmax(0,auto);align-items:end;justify-content:space-between;gap:14px 24px}',
+      '  .cj-toolbar-group{display:flex;flex-direction:column;align-items:flex-start;gap:6px;min-width:0;max-width:100%}',
+      '  .cj-toolbar-lbl{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-3);flex:0 0 auto}',
+      '  .cj-toolbar-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}',
       '  .cj-trener-head-nav{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:6px}',
       '  .cj-trener-head-nav .back-link{margin-bottom:0}',
       '  .cj-trener-work-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}',
@@ -4169,14 +4171,11 @@
     var toolbar = h('section', { class: 'panel cj-toolbar', id: 'cj-toolbar', 'aria-label': 'Akce formuláře' },
       h('div', { class: 'cj-toolbar-group', role: 'group', 'aria-label': 'Dokument .docx' },
         h('span', { class: 'cj-toolbar-lbl', text: 'Dokument .docx' }),
-        exportBtn,
-        importBtn,
-        importInput
+        h('div', { class: 'cj-toolbar-btns' }, exportBtn, importBtn, importInput)
       ),
       h('div', { class: 'cj-toolbar-group is-secondary', role: 'group', 'aria-label': 'Správa seznamu' },
         h('span', { class: 'cj-toolbar-lbl', text: 'Seznam' }),
-        sampleBtn,
-        clearBtn
+        h('div', { class: 'cj-toolbar-btns' }, sampleBtn, clearBtn)
       )
     );
 
