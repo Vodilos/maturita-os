@@ -1225,8 +1225,19 @@ textarea.input { resize: vertical; overflow-y: hidden; }
   min-height: 40px; padding: 7px 16px;
   border-radius: 8px; border: 1px solid transparent;
   text-decoration: none; font-size: 14px; font-weight: 650; color: var(--ink-2);
+  white-space: nowrap; min-width: 0;
   transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
+.subnav-ico { flex: 0 0 auto; }
+.subnav-lbl { min-width: 0; }
+.subnav-count {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px;
+  font-family: var(--mono); font-size: 11.5px; font-weight: 760; line-height: 1;
+  font-variant-numeric: tabular-nums; flex: 0 0 auto;
+  background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink-2);
+}
+.subnav-count[hidden] { display: none; }
 .prog-subnav-link:hover:not(.active),
 .prog-subnav > a:hover:not(.active) {
   color: var(--ink);
@@ -1236,6 +1247,10 @@ textarea.input { resize: vertical; overflow-y: hidden; }
 .prog-subnav > a.active {
   background: var(--bg-elev); color: var(--accent);
   border-color: var(--line); box-shadow: var(--shadow-sm); font-weight: 720;
+}
+.prog-subnav-link.active .subnav-count,
+.prog-subnav > a.active .subnav-count {
+  background: var(--accent-soft); color: var(--accent);
 }
 
 .backup-panel { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 16px 0; }
@@ -3112,6 +3127,13 @@ body.has-ide-fullscreen { overflow: hidden; }
   .segmented-tabs, .as-guide-tabs, .prog-subnav {
     width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .prog-subnav-link,
+  .prog-subnav > a {
+    min-height: 44px; padding: 6px 8px; font-size: 12.5px; gap: 5px;
+  }
+  .prog-subnav .subnav-lbl { overflow: hidden; text-overflow: ellipsis; }
+  .prog-subnav .subnav-ico { width: 14px; height: 14px; }
+  .prog-subnav .subnav-count { min-width: 18px; height: 18px; padding: 0 5px; font-size: 11px; }
   .heatmap-grid {
     grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
     gap: 8px;
@@ -3194,6 +3216,11 @@ body.has-ide-fullscreen { overflow: hidden; }
   .brand-text small { display: none; }
   .theme-toggle-label { display: none; }
   .theme-toggle { padding: 0 9px; min-width: 36px; }
+  .prog-subnav-link,
+  .prog-subnav > a {
+    padding: 6px 5px; font-size: 12px; gap: 4px;
+  }
+  .prog-subnav .subnav-ico { display: none; }
 }
 
 @media (max-width: 420px) {

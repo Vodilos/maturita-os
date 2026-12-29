@@ -1393,7 +1393,40 @@ const DB = {
   },
   add(rec) { return this.run('readwrite', (s) => s.add(rec)); },
   all() { return this.run('readonly', (s) => s.getAll()).then((a) => (a || []).sort((x, y) => String(y.created).localeCompare(String(x.created)))); },
-  del(id) { return this.run('readwrite', (s) => s.delete(id)); }
+  del(id) { return this.run('readwrite', (s) => s.delete(id)); },
+  countBySubject(subjKey) {
+    if (!this.available) return Promise.resolve(0);
+    return this.open().then((db) => new Promise((resolve) => {
+      let n = 0;
+      let settled = false;
+      const done = (val) => {
+        if (!settled) {
+          settled = true;
+          resolve(val);
+        }
+      };
+      try {
+        const tx = db.transaction('recs', 'readonly');
+        const st = tx.objectStore('recs');
+        const req = st.openCursor();
+        tx.oncomplete = () => done(n);
+        tx.onerror = tx.onabort = () => done(0);
+        req.onerror = () => done(0);
+        req.onsuccess = () => {
+          try {
+            const cur = req.result;
+            if (!cur) return;
+            if (((cur.value && cur.value.subject) || 'os') === subjKey) n += 1;
+            cur.continue();
+          } catch (e) {
+            done(0);
+          }
+        };
+      } catch (e) {
+        done(0);
+      }
+    })).catch(() => 0);
+  }
 };
 
 /* ======================================================================
@@ -1738,15 +1771,14 @@ function route() {
     paintSubjectUI();
   }
   routeName = r.name;
-  const activeNavKey = r.name === 'otazka' ? 'prehled' : r.name === 'trener' ? 'cetba' : r.name;
-  const activeBnavKey = r.name === 'nahravky' ? 'pokrok' : activeNavKey;
+  const activeNavKey = r.name === 'otazka' ? 'prehled' : r.name === 'trener' ? 'cetba' : r.name === 'nahravky' ? 'pokrok' : r.name;
   document.querySelectorAll('.nav-link').forEach((a) => {
     const on = a.dataset.route === activeNavKey;
     a.classList.toggle('active', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
   document.querySelectorAll('.bottom-nav-link').forEach((a) => {
-    const on = a.dataset.route === activeBnavKey;
+    const on = a.dataset.route === activeNavKey;
     a.classList.toggle('active', on);
     if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
@@ -2497,7 +2529,9 @@ const UI_ICON_SVG = {
   'eye-off': '<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
   'flip': '<path d="M3 12a9 9 0 0 1 15.364-6.364L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.364 6.364L3 16"/><path d="M3 21v-5h5"/>',
   'lock': '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
-  'lightbulb': '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>'
+  'lightbulb': '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/>',
+  'chart': '<rect x="4" y="12" width="4" height="8" rx="1"/><rect x="10" y="7" width="4" height="13" rx="1"/><rect x="16" y="4" width="4" height="16" rx="1"/>',
+  'mic': '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M8.5 21h7"/>'
 };
 
 function uiSvg(name, extraCls) {
@@ -8285,7 +8319,7 @@ function viewExam(presetQid) {
         recToggle,
         h('span', null,
           h('strong', { text: 'Nahrávat mluvenou část mikrofonem' }),
-          h('small', { text: 'Zvuková stopa se uloží offline do záložky Nahrávky pro zpětný poslech.' })
+          h('small', { text: 'Zvuková stopa se uloží offline do sekce Hlasové nahrávky (pod Pokrokem) pro zpětný poslech.' })
         )
       );
       actionBtns = h('div', { class: 'exam-actions' },
@@ -9347,7 +9381,10 @@ function viewExam(presetQid) {
           onclick: () => { exam = null; viewExam(null); }
         }, 'Vylosovat další zkoušku'),
         h('a', { class: 'btn', id: 'btn-exam-to-detail', href: '#/otazka/' + qid, text: 'Upravit osnovu otázky' }),
-        h('a', { class: 'btn', id: 'btn-exam-to-progress', href: '#/pokrok', text: 'Zobrazit pokrok' })
+        h('a', { class: 'btn', id: 'btn-exam-to-progress', href: '#/pokrok', text: 'Zobrazit pokrok' }),
+        exam.savedRecId
+          ? h('a', { class: 'btn', id: 'btn-exam-to-recordings', href: '#/nahravky' }, uiSvg('mic'), 'Otevřít nahrávku')
+          : null
       )
     ));
   }
@@ -9367,23 +9404,57 @@ function isValidBackupObject(o) {
   return false;
 }
 
-function renderProgSubnav(activeKey) {
-  return h('nav', { class: 'prog-subnav', 'aria-label': 'Pokrok a nahrávky' },
+function applySubnavCount(navEl, n) {
+  if (!navEl) return;
+  const count = isFinite(n) ? Math.max(0, Math.floor(Number(n) || 0)) : 0;
+  navEl._countSeq = (navEl._countSeq || 0) + 1;
+  const badge = navEl.querySelector('#subnav-nahravky-count');
+  const sr = navEl.querySelector('#subnav-nahravky-sr');
+  if (badge) {
+    badge.textContent = String(count);
+    badge.hidden = count <= 0;
+  }
+  if (sr) {
+    sr.textContent = count > 0 ? ' (' + plural(count, ['uložená', 'uložené', 'uložených']) + ')' : '';
+  }
+}
+
+function renderProgSubnav(activeKey, knownCount) {
+  const nav = h('nav', { class: 'prog-subnav', 'aria-label': 'Pokrok a nahrávky' },
     h('a', {
       class: 'prog-subnav-link' + (activeKey === 'pokrok' ? ' active' : ''),
       id: 'subnav-pokrok',
       href: '#/pokrok',
-      'aria-current': activeKey === 'pokrok' ? 'page' : false,
-      text: 'Pokrok a statistiky'
-    }),
+      'aria-current': activeKey === 'pokrok' ? 'page' : false
+    },
+      uiSvg('chart', 'subnav-ico'),
+      h('span', { class: 'subnav-lbl', text: 'Pokrok a statistiky' })
+    ),
     h('a', {
       class: 'prog-subnav-link' + (activeKey === 'nahravky' ? ' active' : ''),
       id: 'subnav-nahravky',
       href: '#/nahravky',
-      'aria-current': activeKey === 'nahravky' ? 'page' : false,
-      text: 'Hlasové nahrávky'
-    })
+      'aria-current': activeKey === 'nahravky' ? 'page' : false
+    },
+      uiSvg('mic', 'subnav-ico'),
+      h('span', { class: 'subnav-lbl', text: 'Hlasové nahrávky' }),
+      h('span', { class: 'subnav-count', id: 'subnav-nahravky-count', 'aria-hidden': 'true', hidden: true }),
+      h('span', { class: 'sr-only', id: 'subnav-nahravky-sr' })
+    )
   );
+  nav._countSeq = 0;
+  const updateFn = (n) => applySubnavCount(nav, n);
+  nav.updateCount = updateFn;
+  if (typeof knownCount === 'number') {
+    updateFn(knownCount);
+  } else {
+    const subjKey = activeSubjectKey();
+    const reqSeq = nav._countSeq;
+    DB.countBySubject(subjKey).then((n) => {
+      if (nav.isConnected && activeSubjectKey() === subjKey && nav._countSeq === reqSeq) updateFn(n);
+    });
+  }
+  return nav;
 }
 
 function viewProgress() {
@@ -9484,7 +9555,7 @@ function viewProgress() {
           onclick: async () => {
             const ok = await confirmDialog({
               title: 'Vymazat všechna uložená data?',
-              text: 'Smaže úpravy osnov, poznámky, uložený kód i soubory pískoviště, seznam četby i výňatky, stavy, historii pokusů a výsledky kvízů u všech předmětů (OS, AS, PRG i ČJ). Hlasové nahrávky zůstávají v záložce Nahrávky.',
+              text: 'Smaže úpravy osnov, poznámky, uložený kód i soubory pískoviště, seznam četby i výňatky, stavy, historii pokusů a výsledky kvízů u všech předmětů (OS, AS, PRG i ČJ). Hlasové nahrávky zůstávají v sekci Hlasové nahrávky.',
               ok: 'Vymazat vše',
               danger: true
             });
@@ -9654,6 +9725,7 @@ function viewRecordings() {
     try {
       const allRecs = await DB.all();
       const recs = allRecs.filter((r) => (r.subject || 'os') === sSubj.key);
+      subnav.updateCount(recs.length);
       if (!recs.length) {
         listEl.appendChild(h('section', { class: 'panel empty' },
           h('h2', { text: 'Zatím žádné nahrávky' }),
@@ -9696,11 +9768,13 @@ function viewRecordings() {
         ));
       });
     } catch (err) {
+      subnav.updateCount(0);
       listEl.appendChild(h('div', { class: 'alert alert-warn', text: 'Nepodařilo se otevřít úložiště nahrávek (IndexedDB): ' + (err && err.message || err) }));
     }
   }
 
-  main.appendChild(renderProgSubnav('nahravky'));
+  const subnav = renderProgSubnav('nahravky');
+  main.appendChild(subnav);
 
   main.appendChild(h('section', { class: 'page-head' },
     h('div', { class: 'page-head-copy' },
